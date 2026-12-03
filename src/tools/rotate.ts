@@ -56,7 +56,7 @@ async function preview(ctx: Ctx) {
 }
 
 export const rotate: ToolDef = {
-  id: "rotate", title: "Rotate PDF", group: "Organize",
+  id: "rotate", title: "Rotate PDF", group: "Pages and files",
   blurb: "Turn pages the right way up.",
   lede: "Turn every page, or only some, so they read the right way up. Your original is never changed.",
   how: "Add a PDF, choose a turn and the pages, then save the rotated copy.",

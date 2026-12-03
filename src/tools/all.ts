@@ -2,6 +2,9 @@
 import "../ui/icondata";
 import { merge } from "./merge";
 import { split } from "./split";
+import { convert } from "./convert";
+import { password } from "./password";
+import { pages } from "./page-editor";
 import { organize } from "./organize";
 import { extract } from "./extract";
 import { imagesToPdf } from "./images-to-pdf";
@@ -43,7 +46,7 @@ import { registerSaved, registry, wfCustom } from "./wf-custom";
 import type { ToolDef } from "./types";
 export { workspace } from "../ui/workspace"; // tool-page shell: only needed once a tool opens, so it rides with the tools (D25)
 
-export const DEFS: ToolDef[] = [wfEmail, wfShare, wfApply, wfCustom, merge, split, organize, extract, imagesToPdf, pdfToImages, compress, pageNumbers, watermark, metadata, protect, unprotect, safetyScan, repair, fill, createFormTool, sign, ocr, redact, photo, compare, a11yCheck, edit, rotate, crop, nup, addPages, pdfToText, pdfToWord, pdfToExcel, pdfToPpt, pdfToMarkdown, flatten, removeBlank, bookmarks, extractImagesTool];
+export const DEFS: ToolDef[] = [convert, password, pages, wfEmail, wfShare, wfApply, wfCustom, merge, split, organize, extract, imagesToPdf, pdfToImages, compress, pageNumbers, watermark, metadata, protect, unprotect, safetyScan, repair, fill, createFormTool, sign, ocr, redact, photo, compare, a11yCheck, edit, rotate, crop, nup, addPages, pdfToText, pdfToWord, pdfToExcel, pdfToPpt, pdfToMarkdown, flatten, removeBlank, bookmarks, extractImagesTool];
 
 DEFS.forEach((d) => registry.set(d.id, d));
 /** The router reads this map; saved workflows join it. */

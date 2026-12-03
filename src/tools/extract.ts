@@ -24,7 +24,7 @@ function typedPages(ctx: Ctx): number[] | null {
 }
 
 export const extract: ToolDef = {
-  id: "extract", title: "Extract pages", group: "Organize",
+  id: "extract", title: "Extract pages", group: "Pages and files",
   blurb: "Keep only the pages you pick.",
   lede: "Pick the pages you want to keep. Your original is never changed.",
   how: "Add a PDF, tick the pages you want, then save only those.",

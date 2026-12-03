@@ -68,6 +68,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     pagesOpen: gridOpts?.open ?? true,
     setPagesOpen(open) { ctx.pagesOpen = open; update(); },
     syncGrid() { grid?.sync(); },
+    params: new URLSearchParams(location.hash.split("?")[1] ?? ""),
     get producerCredit() { return prefs.producerCredit; },
     refresh: () => update(),
     local: <T,>(init: () => T) => (local ??= init()) as T,

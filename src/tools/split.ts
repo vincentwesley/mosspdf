@@ -49,7 +49,7 @@ function plan(ctx: Ctx): { mode: SplitMode; parts: number[][] | null } | null {
 }
 
 export const split: ToolDef = {
-  id: "split", title: "Split", heading: "Split a PDF", group: "Organize",
+  id: "split", title: "Split", heading: "Split a PDF", group: "Pages and files",
   blurb: "Cut a PDF into parts.",
   lede: "Cut one PDF into several smaller files.",
   how: "Add a PDF, choose how to cut it, then save the parts.",

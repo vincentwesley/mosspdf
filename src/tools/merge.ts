@@ -11,7 +11,7 @@ const ui = (ctx: Ctx) => ctx.local(() => ({
 }));
 
 export const merge: ToolDef = {
-  id: "merge", title: "Merge", heading: "Merge PDFs", group: "Organize",
+  id: "merge", title: "Merge", heading: "Merge PDFs", group: "Pages and files",
   blurb: "Combine PDFs into one.",
   lede: "Put your PDFs in the order you want, then combine them into one file.",
   how: "Add two or more PDFs, put them in order, then merge them into one file.",

@@ -52,7 +52,7 @@ function pageText(words: OcrWord[]): string {
 }
 
 export const ocr: ToolDef = {
-  id: "ocr", title: "OCR", heading: "Make a scan searchable", group: "OCR",
+  id: "ocr", title: "OCR", heading: "Make a scan searchable", group: "Fix and check",
   blurb: "Make scans searchable.",
   lede: "Read the words on scanned pages and add them to the PDF, so you can search and copy from it. Reading happens on this device. Results can contain mistakes, especially on blurry, skewed or handwritten pages, so check them.",
   how: "Add a scanned PDF. MossPDF reads the words and adds them as hidden text you can search.",

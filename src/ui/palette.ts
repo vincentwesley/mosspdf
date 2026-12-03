@@ -31,7 +31,7 @@ export function initPalette(act: PaletteActions): { open(opener?: HTMLElement): 
   let active = 0;
 
   const go = (id: string) => () => { skipRefocus = true; location.hash = `#/${id}`; };
-  const toolCmds = () => CATALOG.flatMap((g) => g.tools.map((t): Cmd => ({ id: `tool-${t.id}`, label: t.title, hint: g.name, blurb: `${t.blurb} ${g.name}`, run: go(t.id) })));
+  const toolCmds = () => CATALOG.flatMap((g) => g.tools.map((t): Cmd => ({ id: `tool-${t.id}`, label: t.title, hint: g.name, blurb: `${t.blurb} ${g.name} ${t.aka?.join(" ") ?? ""}`, run: go(t.id) })));
   const cmds: Cmd[] = [
     { id: "cmd-theme", label: "Switch theme", hint: "Command", blurb: "dark light appearance", run: () => act.switchTheme() },
     { id: "cmd-privacy", label: "Privacy log", hint: "Command", blurb: "requests seal network", run: () => { skipRefocus = true; act.openPrivacy(opener ?? document.body); } },

@@ -15,7 +15,7 @@ const ui = (ctx: Ctx) => ctx.local(() => ({
 }));
 
 export const flatten: ToolDef = {
-  id: "flatten", title: "Flatten PDF", group: "Edit",
+  id: "flatten", title: "Flatten PDF", group: "Fill and sign",
   blurb: "Lock form fields and notes into the page.",
   lede: "Make form answers and notes part of the page so they can no longer be changed. Your original is never changed.",
   how: "Add a PDF, then save a copy where form answers and notes are fixed in place.",

@@ -20,7 +20,7 @@ function show(ctx: Ctx) {
 }
 
 export const repair: ToolDef = {
-  id: "repair", title: "Repair", heading: "Repair a PDF", group: "Protect",
+  id: "repair", title: "Repair", heading: "Repair a PDF", group: "Fix and check",
   blurb: "Fix a damaged PDF.",
   lede: "Try to rescue a PDF that will not open properly.",
   how: "Add a PDF that will not open. MossPDF rebuilds it and saves what it can recover.",

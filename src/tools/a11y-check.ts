@@ -35,7 +35,7 @@ function draw(ctx: Ctx) {
 }
 
 export const a11yCheck: ToolDef = {
-  id: "a11y-check", title: "Accessibility check", group: "Edit",
+  id: "a11y-check", title: "Accessibility check", group: "Fix and check",
   blurb: "Basic check of screen-reader signals in a PDF.",
   lede: "Checks tags, language, title, picture descriptions, fonts, real text and bookmarks, with a plain note on how to fix each.",
   how: "Add a PDF to get a plain-words report on screen-reader signals.",

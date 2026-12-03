@@ -18,7 +18,7 @@ const ui = (ctx: Ctx) => ctx.local(() => ({
 }));
 
 export const nup: ToolDef = {
-  id: "nup", title: "Pages per sheet", group: "Organize",
+  id: "nup", title: "Pages per sheet", group: "Pages and files",
   blurb: "Put 2 or 4 pages on each sheet, or make a booklet.",
   lede: "Shrink pages so several fit on one sheet, or put them in booklet order for folding. Your original is never changed.",
   how: "Add a PDF, choose how many pages per sheet, then save the new layout.",

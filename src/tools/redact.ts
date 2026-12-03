@@ -204,7 +204,7 @@ function paint(canvas: HTMLCanvasElement, rects: Rect[]) {
 const toJpeg = (c: HTMLCanvasElement) => new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new PdfError("unsupported", "This browser could not save a redacted page. Close other tabs and try again."))), "image/jpeg", 0.85));
 
 export const redact: ToolDef = {
-  id: "redact", title: "Redact", heading: "Redact a PDF", group: "Privacy",
+  id: "redact", title: "Redact", heading: "Redact a PDF", group: "Protect",
   blurb: "Remove text, not just cover it.",
   lede: "Find NRIC and FIN numbers, phone numbers, emails and addresses, or search for words, then remove the boxed text from the file. Automatic search can miss items, so review the boxes and check the result.",
   how: "Find text, review each hit, then it is removed from the file, not just covered.",

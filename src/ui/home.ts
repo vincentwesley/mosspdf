@@ -16,7 +16,7 @@ let lastChip = "All";
 
 /** Which tool fits the files that were just dropped. */
 function suggest(pdfs: number): string[] {
-  return pdfs >= 2 ? ["merge", "organize", "split", "extract"] : ["organize", "split", "extract", "merge"];
+  return pdfs >= 2 ? ["merge", "pages", "split"] : ["pages", "split", "merge"];
 }
 
 export function homeView(navigate: (hash: string) => void): { el: HTMLElement; destroy: () => void } {
@@ -115,8 +115,7 @@ export function homeView(navigate: (hash: string) => void): { el: HTMLElement; d
     tr.el,
     findRow,
     recentRow,
-    groups[0].el,
-    h("div", { class: "groups-soon" }, ...groups.slice(1).map((g) => g.el)),
+    h("div", { class: "groups-soon" }, ...groups.map((g) => g.el)),
     chooser);
   return { el, destroy: () => { tr.destroy(); chooser.close(); } };
 }

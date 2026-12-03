@@ -10,6 +10,7 @@ import { badgeText, privacyDialog, privacyPage, VERSION } from "./ui/privacy";
 import { homeView } from "./ui/home";
 import { h } from "./ui/dom";
 import { toolById } from "./tools";
+import { resolveAlias } from "./tools/aliases";
 import type { ToolDef } from "./tools/types";
 import { live } from "./ui/dom";
 import { initGlobalIntake } from "./ui/dropzone";
@@ -102,6 +103,10 @@ function resolve(): { el: HTMLElement; destroy: () => void } {
 
 let first = true;
 function render(): void {
+  // Old tool links (#/pdf-to-word, #/protect) become the merged tool plus preset, replacing the history entry.
+  const raw = location.hash.replace(/^#\/?/, "");
+  const to = raw ? resolveAlias(raw) : raw;
+  if (to !== raw) history.replaceState(null, "", `#/${to}`);
   if (!defs && toolById(routeOf(location.hash))) { void toolsReady.then(render, () => { location.hash = "#/"; }); return; } // on failure the tool code is missing: show home (the seal badge reports the failure)
   const swap = () => {
     current?.destroy();

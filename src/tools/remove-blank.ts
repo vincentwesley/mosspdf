@@ -76,7 +76,7 @@ function show(ctx: Ctx) {
 }
 
 export const removeBlank: ToolDef = {
-  id: "remove-blank", title: "Remove blank pages", group: "Organize",
+  id: "remove-blank", title: "Remove blank pages", group: "Pages and files",
   blurb: "Drop empty pages from a scan or export.",
   lede: "Find pages with nothing on them and drop them. You see which pages go before you confirm. Your original is never changed.",
   how: "Add a PDF, check which pages look empty, then remove them.",

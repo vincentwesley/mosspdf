@@ -37,7 +37,7 @@ async function readWords(doc: PDFDocumentProxy, ctx: Ctx, label: string, done: {
 }
 
 export const compare: ToolDef = {
-  id: "compare", title: "Compare", group: "Compare",
+  id: "compare", title: "Compare", group: "Fix and check",
   blurb: "Spot what changed.",
   lede: "Put two versions of a PDF side by side and see what changed. Both stay on this device.",
   how: "Add the original and the changed PDF, then see the differences page by page.",

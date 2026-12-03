@@ -23,7 +23,7 @@ const ui = (ctx: Ctx) => ctx.local(() => ({
 }));
 
 export const compress: ToolDef = {
-  id: "compress", title: "Compress", heading: "Compress a PDF", group: "Convert",
+  id: "compress", title: "Compress", heading: "Compress a PDF", group: "Fix and check",
   blurb: "Make a PDF smaller.",
   lede: "Make a PDF smaller so it is easier to email or upload. Pictures are the part that shrinks.",
   how: "Add a PDF, pick how small it should be, then save the smaller copy.",

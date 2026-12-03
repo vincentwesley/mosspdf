@@ -171,7 +171,7 @@ const ui = (ctx: Ctx) => ctx.local(() => {
 });
 
 export const photo: ToolDef = {
-  id: "photo", title: "Photo clean", heading: "Clean a photo", group: "Privacy",
+  id: "photo", title: "Photo clean", heading: "Clean a photo", group: "Protect",
   blurb: "Strip location and details.",
   lede: "Remove location and camera details from photos, and pixelate or blur parts. Draw boxes over faces, number plates or screens. MossPDF doesn't detect them automatically.",
   how: "Add photos, draw boxes over parts to hide, then save clean copies.",
