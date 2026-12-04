@@ -23,6 +23,15 @@ Continue work on **MossPDF** (repo `vincentwesley/mosspdf`, public). Live: https
 - Text: `ops/ufont.ts` `pickFont` (Helvetica → Noto Sans → Chinese font when on), client gate `core/winansi.ts` `badChars`.
 
 ## Current state
+- **RESUME HERE (2026-12-04 evening):**
+  - **v3.0.0:** PR #27 (branch `v3`) is not merged. CI e2e failed.
+    - Fixed in 72f8bd7 (unpushed): scan, compare and repair output hidden by the options fold; sign and flatten specs; logo reload flake.
+    - Still open: the phone projects need a no-drag way to move pages (e3bbc27 hid the move buttons under 40rem; tools.spec:99/115 and pages-grid:59). Main checkout has an uncommitted `src/css/grid.css` change that un-hides them; check it.
+    - Still open: mobile-safari edit.spec:8 fails at the save download.
+    - Fix those, re-run those specs on mobile-chrome and mobile-safari, push with `ALLOW_ACTIONS=1`, wait for CI, then follow the ship flow.
+  - **v3.1:** branch `v3.1` (worktree `.worktrees/v3.1`) has C (thumbnails), A (viewer) and B (sorting) merged at 768cef0, compile-checked only; e2e not run yet (viewer.spec, sorting.spec). Plan `docs/V3.1-PLAN.md`. Roadmap order `docs/BIG-ROADMAP.md`. Rebase v3.1 onto main after v3 merges.
+    - Build in a fresh worktree needs a `dist/` first (swPrecache reads dist): fix in vite.config.ts.
+    - Worktrees `v3.1-viewer` and `v3.1-sort` are merged; remove them via `scripts/worktree-remove.ps1`.
 - **v3.0.0 (2026-12-04, D40):** file-first workbench, 26 tools in 6 groups (convert/password/pages merged, old ids aliased), calm style, settings dialog, QoL. Plan `docs/V3-PLAN.md`, contracts `docs/V3-CONTRACTS.md`. Local test round done: unit 414 green, e2e chromium green per spec, webkit green on shell/home + tools specs, visual-check 0 axe violations, security review (password-memory fix 387284b). Shipped via PR from branch `v3`; CI runs the 5-project matrix.
 - qpdf for local tests: portable build at `~/tools/qpdf/qpdf-12.4.2-msvc64/bin` (put it on PATH; `gh release download v12.4.2 -R qpdf/qpdf -p qpdf-12.4.2-msvc64.zip`); the winget installer needs admin.
 - **v2.0.0 released (2026-11-26):** https://github.com/vincentwesley/mosspdf/releases/tag/v2.0.0 (live until v3 ships).
