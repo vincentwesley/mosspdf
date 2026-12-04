@@ -154,12 +154,11 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
   const kbd = h("details", { class: "kbd", attrs: { "data-testid": "kbd-help" } },
     h("summary", { text: "Keyboard shortcuts" }),
     h("ul", {}, ...[
-      "Tab moves between pages.",
-      "Space previews the focused page. Arrow keys then show the next or previous page, and Esc closes it.",
-      "Alt plus an arrow key moves the focused page.",
+      "Tab moves between pages. Click or Enter opens the page large; arrows, + and − move and zoom there.",
+      "Space selects or unselects the focused page. Shift plus an arrow key extends the selection.",
+      "Alt plus an arrow key moves the focused page, or every selected page.",
       "Delete removes the focused page.",
       "Ctrl+A selects every page. R turns the selected or focused page right, Shift+R left.",
-      "Enter selects or unselects the focused page.",
       "Ctrl+S saves the result, Ctrl+Z undoes the last step, / searches tools, Esc goes back home.",
     ].map((t) => h("li", { text: t }))));
   const grid = gridOpts ? pageGrid({

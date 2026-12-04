@@ -6,6 +6,8 @@ import { icon, type IconName } from "./icons";
 import { history, rangeBetween, shiftSelected, shownSize } from "./gridlogic";
 import { sortable } from "./sortable";
 import { openViewer, type ViewPage } from "./viewer";
+import { moveTo } from "./dropmath";
+import { dlg } from "./dialog";
 import { pruneFile, thumbKey, thumbs } from "../core/thumbcache";
 
 /** Thumbnail sizes: grid minimum width (`--thumb`) and the width the page is rendered at, in CSS px. Remembered in localStorage `mosspdf.thumb`. */
@@ -20,7 +22,7 @@ const idle = (fn: () => void): (() => void) => {
 
 /** `blank`: a new empty page (size in points as shown, before `rotate`) that sits next to `file`'s page `page`; it has no page of its own. */
 export interface PageItem { id: number; file: LoadedFile; page: number; rotate: number; selected: boolean; blank?: { w: number; h: number } }
-interface Card { li: HTMLLIElement; canvas: HTMLCanvasElement; skel: HTMLElement; key: string; cancel?: () => void; label: HTMLElement; thumb: HTMLElement; src: HTMLElement; badge: HTMLElement }
+interface Card { li: HTMLLIElement; canvas: HTMLCanvasElement; skel: HTMLElement; key: string; cancel?: () => void; label: HTMLElement; thumb: HTMLElement; src: HTMLElement; badge: HTMLElement; check: HTMLInputElement }
 interface Snap { order: PageItem[]; rot: number[] }
 
 let uid = 1;
@@ -136,7 +138,7 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
     items.splice(to, 0, ...items.splice(from, 1));
     o.set(items);
     sync();
-    announce(`Page moved to position ${to + 1} of ${items.length}.`);
+    announce(`Page ${from + 1} moved to position ${to + 1} of ${items.length}.`);
     if (focus) cards.get(id)?.li.querySelector<HTMLElement>("[data-focus]")?.focus();
     o.onChange();
   };
@@ -186,7 +188,9 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
     const label = h("span", { class: "pg__label" });
     const src = h("span", { class: "pg__src" });
     const badge = h("span", { class: "pg__badge", attrs: { "aria-hidden": "true" } });
-    const li = h("li", { class: "pg", attrs: { "data-testid": "page-card", "data-page-id": item.id } }, thumb, badge, h("div", { class: "pg__meta" }, label, src), h("div", { class: "pg__bar" }));
+    const check = h("input", { type: "checkbox", attrs: { "data-testid": "page-check" } });
+    check.addEventListener("click", (e) => pick(item, e.shiftKey)); // Shift extends from the last pick; sync() puts the box back in step
+    const li = h("li", { class: "pg", attrs: { "data-testid": "page-card", "data-page-id": item.id } }, thumb, badge, h("span", { class: "pg__chk" }, check, h("span", { class: "pg__chk__box", attrs: { "aria-hidden": "true" } }, icon("check"))), h("div", { class: "pg__meta" }, label, src), h("div", { class: "pg__bar" }));
     byLi.set(li, item);
     (thumb as HTMLElement).addEventListener("click", (e: MouseEvent) => {
       if (!(selectMode || e.ctrlKey || e.metaKey || e.shiftKey)) openAt(item, thumb as HTMLElement);
@@ -196,7 +200,8 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
     (thumb as HTMLElement).addEventListener("keyup", (e: KeyboardEvent) => { if (e.key === " ") e.preventDefault(); }); // a button would otherwise click (select) on key up
     (thumb as HTMLElement).addEventListener("keydown", (e: KeyboardEvent) => {
       const i = o.items().findIndex((x) => x.id === item.id);
-      if (e.key === " " && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); if (o.selectable) { item.selected = !item.selected; sync(); o.onChange(); } else if (bulk) pick(item, false); else openAt(item, thumb as HTMLElement); return; }
+      if (e.key === " " && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); pick(item, e.shiftKey); return; }
+      if (e.shiftKey && !e.altKey && /^Arrow(Left|Right|Up|Down)$/.test(e.key)) { e.preventDefault(); extend(i, i + (/Left|Up/.test(e.key) ? -1 : 1)); return; }
       if (e.key === "Enter" && !e.altKey) { e.preventDefault(); openAt(item, thumb as HTMLElement); return; }
       const group = bulk && item.selected && sel().length > 1; // a focused page inside the selection moves with it
       if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowUp")) { e.preventDefault(); if (group) shift(-1); else move(item.id, i - 1); }
@@ -204,7 +209,7 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
       else if (e.key === "Delete") { e.preventDefault(); if (group) removeSel(); else remove(item); }
     });
     io.observe(li);
-    return { li, canvas, skel, key: "", label, thumb, src, badge };
+    return { li, canvas, skel, key: "", label, thumb, src, badge, check };
   }
 
   // ---- selection and bulk actions (merge, organize) ----
@@ -246,6 +251,81 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
     announce(`${n} pages removed. ${o.items().length} pages left.`);
     o.onChange();
   }
+  /** Shift+Arrow: the selection runs from the anchor to the page the focus moves to. */
+  function extend(from: number, to: number) {
+    const items = o.items();
+    const j = Math.min(Math.max(to, 0), items.length - 1);
+    if (anchor < 0 || anchor >= items.length || !sel().length) anchor = from;
+    const [a, b] = [Math.min(anchor, j), Math.max(anchor, j)];
+    items.forEach((x, k) => (x.selected = k >= a && k <= b));
+    sync();
+    o.onChange();
+    cards.get(items[j].id)?.thumb.focus();
+    announce(`${sel().length} of ${items.length} pages selected.`);
+  }
+  /** Puts `set` (kept in page order) so the first lands at 1-based `pos`. */
+  function moveSet(set: PageItem[], pos: number) {
+    const items = o.items();
+    const idx = set.map((x) => items.indexOf(x)).filter((i) => i >= 0).sort((a, b) => a - b);
+    if (!idx.length) return;
+    const next = moveTo(items, idx, pos);
+    if (next.every((x, i) => x === items[i])) return;
+    record();
+    o.set(next);
+    sync();
+    o.onChange();
+    const at = next.indexOf(items[idx[0]]) + 1;
+    announce(idx.length > 1 ? `${idx.length} pages moved to positions ${at} to ${at + idx.length - 1} of ${next.length}.` : `Page ${idx[0] + 1} moved to position ${at} of ${next.length}.`);
+  }
+  // "Move to…": a small dialog for phones and anyone who would rather not drag
+  let mvDlg: HTMLDialogElement | undefined, mvSet: PageItem[] = [], mvFrom: HTMLElement | null = null;
+  function openMove(set: PageItem[]) {
+    mvSet = set;
+    const n = o.items().length;
+    if (!mvDlg) {
+      const input = h("input", { class: "hs-input", id: "pg-mv-n", type: "number", attrs: { required: true, min: 1, inputmode: "numeric", "data-testid": "move-to-input" } });
+      const go = (pos: number) => { mvDlg!.close(); moveSet(mvSet, pos); };
+      const btn = (text: string, testid: string, fn: () => void) => h("button", { class: "hs-btn hs-btn--secondary", type: "button", text, attrs: { "data-testid": testid }, on: { click: fn } });
+      mvDlg = dlg("Move pages", "pg-mv-h", "move-to-dialog", "pg-mv",
+        h("form", { class: "pg-mv__form", on: { submit: (e) => { e.preventDefault(); go(input.valueAsNumber); } } },
+          h("label", { attrs: { for: "pg-mv-n" } }),
+          input,
+          h("div", { class: "pg-mv__row" },
+            h("button", { class: "hs-btn", type: "submit", text: "Move", attrs: { "data-testid": "move-to-go" } }),
+            btn("To start", "move-to-start", () => go(1)),
+            btn("To end", "move-to-end", () => go(o.items().length)))));
+      mvDlg.addEventListener("close", () => mvFrom?.focus());
+      document.body.append(mvDlg);
+    }
+    const first = o.items().findIndex((x) => x === set[0]);
+    mvDlg.querySelector("h2")!.textContent = set.length > 1 ? `Move ${set.length} pages` : `Move page ${first + 1}`;
+    mvDlg.querySelector("label")!.textContent = `Move to position (1 to ${n})`;
+    const input = mvDlg.querySelector<HTMLInputElement>("input")!;
+    input.max = String(n);
+    input.value = String(first + 1);
+    mvFrom = document.activeElement as HTMLElement | null;
+    mvDlg.showModal();
+    input.focus();
+    input.select();
+  }
+  const duplicate = () => {
+    if (!sel().length) return;
+    record();
+    const copy = (x: PageItem): PageItem => { const c = { ...x, id: uid++, selected: false }; known.add(c.id); return c; }; // known: a copy is not a new file
+    o.set(o.items().flatMap((x) => (x.selected ? [x, copy(x)] : [x])));
+    sync();
+    o.onChange();
+    announce(`${sel().length} pages duplicated.`);
+  };
+  const reverse = () => { record(); o.set(o.items().slice().reverse()); sync(); o.onChange(); announce("Page order reversed."); };
+  const resetOrder = () => {
+    const fi = (x: PageItem) => store.files.findIndex((f) => f.id === x.file.id);
+    record();
+    o.set(o.items().slice().sort((a, b) => fi(a) - fi(b) || a.page - b.page)); // stable: a blank page stays after the page it came with
+    sync();
+    o.onChange();
+    announce("Original order restored.");
+  };
   function step(dir: -1 | 1) {
     const to = dir < 0 ? hist.undo(snap()) : hist.redo(snap());
     if (!to) { announce(dir < 0 ? "Nothing to undo." : "Nothing to redo."); return; }
@@ -263,7 +343,9 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
     mode: tbtn("Select", () => { selectMode = !selectMode; sync(); }, "pg-select-mode"),
     rl: tbtn("Rotate left", () => rotateSel(-90), "pg-sel-rotate-left"), rr: tbtn("Rotate right", () => rotateSel(90), "pg-sel-rotate-right"),
     up: tbtn("Move earlier", () => shift(-1), "pg-sel-earlier"), dn: tbtn("Move later", () => shift(1), "pg-sel-later"),
+    mv: tbtn("Move to…", () => openMove(sel()), "pg-sel-move-to"), dup: tbtn("Duplicate", duplicate, "pg-sel-duplicate"),
     del: tbtn("Delete", removeSel, "pg-sel-delete"),
+    rev: tbtn("Reverse order", reverse, "pg-reverse"), reset: tbtn("Reset order", resetOrder, "pg-reset"),
     count: h("span", { class: "pg-bar__count", attrs: { "data-testid": "pg-sel-count" } }),
   } : null;
   const wrap = h("div", { class: "pg-wrap" }, h("div", { class: "pg-bar", attrs: { ...(tb ? { role: "toolbar", "aria-label": "Page tools" } : {}) } }, ...(tb ? Object.values(tb) : []), sizeBar), ul);
@@ -308,6 +390,7 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
           h("button", { class: "pg__btn pg__view", type: "button", attrs: { "data-testid": "page-preview-btn", title: "View page" }, on: { click: (e) => openAt(item, e.currentTarget as HTMLElement) } }, icon("eye")),
           action("trash", "Delete page", () => remove(item), "page-delete"),
           h("button", { class: "pg__btn pg__grip", type: "button", attrs: { "aria-label": "Drag to move page", title: "Drag to move page", "data-testid": "page-grip" } }, icon("grip")),
+          action("moveTo", "Move page to…", () => openMove(item.selected && sel().length > 1 ? sel() : [item]), "page-move-to"),
           action("left", "Move earlier", () => move(item.id, o.items().findIndex((x) => x.id === item.id) - 1), "page-move-earlier"),
           action("right", "Move later", () => move(item.id, o.items().findIndex((x) => x.id === item.id) + 1), "page-move-later"),
         );
@@ -326,10 +409,12 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
       c.badge.hidden = !many;
       c.badge.textContent = tag < 26 ? String.fromCharCode(65 + tag) : String(tag + 1);
       const t = c.thumb;
-      const desc = `Page ${i + 1} of ${items.length}${item.blank ? ", a new blank page" : ""}${item.rotate ? `, rotated ${item.rotate} degrees` : ""}${o.selectable || bulk ? (item.selected ? ", selected" : ", not selected") : ""}${many ? `, from ${item.file.name}` : ""}. Enter opens it large. Alt plus arrow keys move it.`;
+      const desc = `Page ${i + 1} of ${items.length}${item.blank ? ", a new blank page" : ""}${item.rotate ? `, rotated ${item.rotate} degrees` : ""}${o.selectable || bulk ? (item.selected ? ", selected" : ", not selected") : ""}${many ? `, from ${item.file.name}` : ""}. Space selects it. Alt plus arrow keys move it.`;
       t.setAttribute("aria-label", desc);
       if (o.selectable || bulk) t.setAttribute("aria-pressed", String(item.selected));
       c.li.classList.toggle("is-selected", item.selected);
+      c.check.checked = item.selected;
+      c.check.setAttribute("aria-label", `Select page ${i + 1}`);
       c.li.querySelector("[data-testid=page-preview-btn]")?.setAttribute("aria-label", `View page ${i + 1}`);
       c.li.querySelectorAll<HTMLButtonElement>("[data-testid=page-move-earlier]").forEach((b) => (b.disabled = i === 0));
       c.li.querySelectorAll<HTMLButtonElement>("[data-testid=page-move-later]").forEach((b) => (b.disabled = i === items.length - 1));
@@ -340,7 +425,8 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
       const n = sel().length;
       tb.undo.disabled = !hist.canUndo; tb.redo.disabled = !hist.canRedo;
       tb.mode.setAttribute("aria-pressed", String(selectMode));
-      for (const b of [tb.up, tb.dn, tb.del]) b.disabled = n === 0;
+      for (const b of [tb.up, tb.dn, tb.mv, tb.dup, tb.del]) b.disabled = n === 0;
+      for (const b of [tb.rev, tb.reset]) b.disabled = items.length < 2;
       for (const b of [tb.rl, tb.rr]) { b.disabled = items.length === 0; b.title = n ? "Turn the selected pages" : "Turn every page"; }
       tb.count.textContent = n ? `${n} selected` : "";
     }
@@ -354,17 +440,21 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
 
   sortable(ul, {
     item: ".pg", handle: ".pg__grip", longPress: ".pg__thumb",
-    onCommit: () => {
+    group: (li) => { const it = byLi.get(li); return it?.selected && sel().length > 1 ? sel().flatMap((x) => cards.get(x.id)?.li ?? []) : [li]; },
+    onCommit: (order, moved) => {
       const byId = new Map(o.items().map((i) => [i.id, i]));
-      const order = [...ul.children].map((li) => byId.get(Number((li as HTMLElement).dataset.pageId))!).filter(Boolean);
-      if (order.every((x, i) => x === o.items()[i])) return;
+      const next = order.map((li) => byId.get(Number(li.dataset.pageId))!).filter(Boolean);
+      const first = byLi.get(moved[0])!;
+      const from = o.items().indexOf(first);
+      if (next.every((x, i) => x === o.items()[i])) return;
       record();
-      o.set(order);
+      o.set(next);
       sync();
       o.onChange();
-      announce("Page moved.");
+      const at = next.indexOf(first) + 1;
+      announce(moved.length > 1 ? `${moved.length} pages moved to positions ${at} to ${at + moved.length - 1} of ${next.length}.` : `Page ${from + 1} moved to position ${at} of ${next.length}.`);
     },
   });
   sync();
-  return { el: wrap, sync, destroy: () => { viewer?.close(); io.disconnect(); document.removeEventListener("keydown", keys); cards.forEach((c) => c.cancel?.()); } };
+  return { el: wrap, sync, destroy: () => { mvDlg?.close(); mvDlg?.remove(); viewer?.close(); io.disconnect(); document.removeEventListener("keydown", keys); cards.forEach((c) => c.cancel?.()); } };
 }
