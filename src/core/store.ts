@@ -1,6 +1,6 @@
 // In-memory file store. Nothing is persisted; "Clear all" drops every byte.
 import type { PDFDocumentProxy } from "pdfjs-dist/build/pdf.mjs";
-import { opsRpc } from "./engines";
+import { opsReady, opsRpc } from "./engines";
 import { openDoc } from "./render";
 import { PdfError, type Inspection, type InFile, type OpResult, type PageSpec, type SplitMode } from "../ops/types";
 import type { CallOptions } from "./rpc";
@@ -93,6 +93,7 @@ export const store = {
       if (!PDF_MAGIC.every((b, i) => f.bytes[i] === b) && !new TextDecoder().decode(f.bytes.subarray(0, 1024)).includes("%PDF")) {
         throw new PdfError("not-pdf", "This is not a PDF file. Choose a PDF instead.", f.name);
       }
+      await opsReady;
       f.info = await opsRpc.call<Inspection>("inspect", { file: toIn(f) });
       f.status = f.info.needsPassword ? "locked" : "ready";
       if (f.status === "locked" && f.password) f.error = "That password did not work.";

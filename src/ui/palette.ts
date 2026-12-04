@@ -6,7 +6,7 @@
 import { store } from "../core/store";
 import { scoreTool } from "../core/toolsearch";
 import { CATALOG } from "../tools";
-import { h } from "./dom";
+import { h, MOD } from "./dom";
 import { dlg } from "./dialog";
 import { toolBox } from "./toolicons";
 import { toast } from "./toast";
@@ -14,8 +14,6 @@ import { toast } from "./toast";
 interface Cmd { id: string; label: string; hint: string; blurb: string; run: () => void }
 export interface PaletteActions { switchTheme(): void; openPrivacy(opener: HTMLElement): void; openSettings(opener: HTMLElement): void }
 
-const mac = /Mac|iPhone|iPad/.test(navigator.platform);
-export const MOD = mac ? "⌘" : "Ctrl";
 
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 

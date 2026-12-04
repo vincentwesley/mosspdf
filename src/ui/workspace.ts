@@ -38,7 +38,7 @@ let handoff = false;
 export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void } {
   const prevTool = lastTool;
   lastTool = tool.title;
-  const carried = handoff || prevTool === tool.title ? "" : store.files.map((f) => f.id).join();
+  const carried = handoff || !prevTool || prevTool === tool.title ? "" : store.files.map((f) => f.id).join();
   handoff = false;
   const kind: LoadedFile["kind"] = tool.accepts === "images" ? "image" : "pdf";
   const multi = tool.accepts !== "pdf";

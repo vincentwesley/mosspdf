@@ -3,5 +3,5 @@
   ".css": 80,
   ".wasm": 4700,
   ".gz": 27000,
-  "main-gzip": 20
+  "main-gzip": 16
 }
