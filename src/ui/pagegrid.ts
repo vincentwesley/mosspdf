@@ -5,7 +5,7 @@ import { announce, h } from "./dom";
 import { icon, type IconName } from "./icons";
 import { history, rangeBetween, shiftSelected, shownSize } from "./gridlogic";
 import { sortable } from "./sortable";
-import { dlg } from "./dialog";
+import { openViewer, type ViewPage } from "./viewer";
 import { pruneFile, thumbKey, thumbs } from "../core/thumbcache";
 
 /** Thumbnail sizes: grid minimum width (`--thumb`) and the width the page is rendered at, in CSS px. Remembered in localStorage `mosspdf.thumb`. */
@@ -159,47 +159,19 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
     (next && cards.get(next.id)?.li.querySelector<HTMLElement>("[data-focus]"))?.focus();
   };
 
-  // ---- large preview (Space on a card, or its Preview button): one page, arrows or buttons for the neighbours, Esc closes ----
-  let pvDlg: HTMLDialogElement | undefined, pvAt = -1, pvCancel: (() => void) | undefined, pvFrom: HTMLElement | null = null;
-  function showPreview(at: number) {
-    const items = o.items();
-    const item = items[at];
-    if (!item) return;
-    pvAt = at;
-    if (!pvDlg) {
-      const canvas = h("canvas", { class: "pg-prev__canvas", attrs: { role: "img", "data-testid": "page-preview-canvas" } });
-      const nav = (text: string, d: number, testid: string) => h("button", { class: "hs-btn hs-btn--secondary pg-prev__nav", type: "button", text, attrs: { "data-testid": testid }, on: { click: () => showPreview(pvAt + d) } });
-      pvDlg = dlg("Page preview", "pg-prev-h", "page-preview", "pg-prev", canvas, h("div", { class: "pg-prev__bar" }, nav("Previous page", -1, "page-preview-prev"), nav("Next page", 1, "page-preview-next")));
-      pvDlg.addEventListener("keydown", (e) => {
-        if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); showPreview(pvAt - 1); }
-        else if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); showPreview(pvAt + 1); }
-      });
-      pvDlg.addEventListener("close", () => { pvCancel?.(); pvCancel = undefined; pvFrom?.focus(); });
-      document.body.append(pvDlg);
-    }
-    const canvas = pvDlg.querySelector<HTMLCanvasElement>("canvas")!;
-    const sz = itemSize(item);
-    const title = `Page ${at + 1} of ${items.length}`;
-    pvDlg.querySelector("h2")!.textContent = title;
-    canvas.setAttribute("aria-label", `${title}${item.blank ? ", a new blank page" : ""}`);
-    pvDlg.querySelector<HTMLButtonElement>("[data-testid=page-preview-prev]")!.disabled = at === 0;
-    pvDlg.querySelector<HTMLButtonElement>("[data-testid=page-preview-next]")!.disabled = at === items.length - 1;
-    pvCancel?.();
-    const w = Math.max(200, Math.min(900, innerWidth - 48));
-    if (item.blank || !sz) {
-      canvas.width = w;
-      canvas.height = Math.round(w * (sz ? sz.h / sz.w : 1.4));
-      const g = canvas.getContext("2d");
-      if (g) { g.fillStyle = "#fff"; g.fillRect(0, 0, canvas.width, canvas.height); }
-    } else {
-      let stale = false;
-      pvCancel = () => { stale = true; };
-      void store.doc(item.file).then((doc) => { if (stale) return; const r = renderThumb(doc, item.page, item.rotate, canvas, w); pvCancel = r.cancel; return r.done; }).catch(() => undefined);
-    }
-    announce(title);
-    if (!pvDlg.open) { pvFrom = document.activeElement as HTMLElement | null; pvDlg.showModal(); }
-    pvDlg.querySelector<HTMLElement>("h2")!.focus();
-  }
+  // ---- large page viewer (click, Enter or the eye button; see ui/viewer.ts). Rotate and delete go through this grid's history. ----
+  let viewer: { close: () => void } | undefined;
+  const toView = (item: PageItem, i: number): ViewPage => ({
+    doc: () => store.doc(item.file), page: item.page, rotate: item.rotate, label: `Page ${i + 1}`, size: itemSize(item), blank: !!item.blank,
+    cacheKey: (s) => thumbKey(item.file.id, item.file.rev, item.page, item.rotate, s),
+  });
+  const openAt = (item: PageItem, opener: HTMLElement) => {
+    viewer = openViewer({
+      pages: () => o.items().map(toView), start: o.items().findIndex((x) => x.id === item.id), opener,
+      onRotate: (i, d) => { const it = o.items()[i]; if (it) rotate(it, d); },
+      onDelete: (i) => { const it = o.items()[i]; if (it) remove(it); },
+    });
+  };
 
   const action = (name: IconName, label: string, fn: () => void, testid: string, disabled = false) =>
     h("button", { class: "pg__btn", type: "button", disabled, attrs: { "aria-label": label, title: label, "data-testid": testid }, on: { click: fn } }, icon(name));
@@ -217,18 +189,19 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
     const li = h("li", { class: "pg", attrs: { "data-testid": "page-card", "data-page-id": item.id } }, thumb, badge, h("div", { class: "pg__meta" }, label, src), h("div", { class: "pg__bar" }));
     byLi.set(li, item);
     (thumb as HTMLElement).addEventListener("click", (e: MouseEvent) => {
-      if (o.selectable) { item.selected = !item.selected; sync(); o.onChange(); }
-      else if (selectMode || e.ctrlKey || e.metaKey || e.shiftKey) pick(item, e.shiftKey);
+      if (!(selectMode || e.ctrlKey || e.metaKey || e.shiftKey)) openAt(item, thumb as HTMLElement);
+      else if (o.selectable) { item.selected = !item.selected; sync(); o.onChange(); }
+      else pick(item, e.shiftKey);
     });
     (thumb as HTMLElement).addEventListener("keyup", (e: KeyboardEvent) => { if (e.key === " ") e.preventDefault(); }); // a button would otherwise click (select) on key up
     (thumb as HTMLElement).addEventListener("keydown", (e: KeyboardEvent) => {
       const i = o.items().findIndex((x) => x.id === item.id);
-      if (e.key === " " && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); showPreview(i); return; }
+      if (e.key === " " && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); if (o.selectable) { item.selected = !item.selected; sync(); o.onChange(); } else if (bulk) pick(item, false); else openAt(item, thumb as HTMLElement); return; }
+      if (e.key === "Enter" && !e.altKey) { e.preventDefault(); openAt(item, thumb as HTMLElement); return; }
       const group = bulk && item.selected && sel().length > 1; // a focused page inside the selection moves with it
       if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowUp")) { e.preventDefault(); if (group) shift(-1); else move(item.id, i - 1); }
       else if (e.altKey && (e.key === "ArrowRight" || e.key === "ArrowDown")) { e.preventDefault(); if (group) shift(1); else move(item.id, i + 1); }
       else if (e.key === "Delete") { e.preventDefault(); if (group) removeSel(); else remove(item); }
-      else if (bulk && e.key === "Enter") { e.preventDefault(); pick(item, e.shiftKey); }
     });
     io.observe(li);
     return { li, canvas, skel, key: "", label, thumb, src, badge };
@@ -296,7 +269,7 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
   const wrap = h("div", { class: "pg-wrap" }, h("div", { class: "pg-bar", attrs: { ...(tb ? { role: "toolbar", "aria-label": "Page tools" } : {}) } }, ...(tb ? Object.values(tb) : []), sizeBar), ul);
   const keys = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement | null;
-    if (!wrap.isConnected || wrap.closest("[hidden]") || e.altKey || pvDlg?.open) return;
+    if (!wrap.isConnected || wrap.closest("[hidden]") || e.altKey || t?.closest("dialog.viewer")) return;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     const k = e.key.toLowerCase();
     if (e.ctrlKey || e.metaKey) {
@@ -332,7 +305,7 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
         bar.append(
           action("rotateL", "Rotate left", () => rotate(item, -90), "page-rotate-left"),
           action("rotateR", "Rotate right", () => rotate(item, 90), "page-rotate-right"),
-          h("button", { class: "pg__btn pg__view", type: "button", attrs: { "data-testid": "page-preview-btn", title: "Preview page" }, on: { click: () => showPreview(o.items().findIndex((x) => x.id === item.id)) } }, icon("eye")),
+          h("button", { class: "pg__btn pg__view", type: "button", attrs: { "data-testid": "page-preview-btn", title: "View page" }, on: { click: (e) => openAt(item, e.currentTarget as HTMLElement) } }, icon("eye")),
           action("trash", "Delete page", () => remove(item), "page-delete"),
           h("button", { class: "pg__btn pg__grip", type: "button", attrs: { "aria-label": "Drag to move page", title: "Drag to move page", "data-testid": "page-grip" } }, icon("grip")),
           action("left", "Move earlier", () => move(item.id, o.items().findIndex((x) => x.id === item.id) - 1), "page-move-earlier"),
@@ -353,11 +326,11 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
       c.badge.hidden = !many;
       c.badge.textContent = tag < 26 ? String.fromCharCode(65 + tag) : String(tag + 1);
       const t = c.thumb;
-      const desc = `Page ${i + 1} of ${items.length}${item.blank ? ", a new blank page" : ""}${item.rotate ? `, rotated ${item.rotate} degrees` : ""}${o.selectable || bulk ? (item.selected ? ", selected" : ", not selected") : ""}${many ? `, from ${item.file.name}` : ""}. Space previews it. Alt plus arrow keys move it.`;
+      const desc = `Page ${i + 1} of ${items.length}${item.blank ? ", a new blank page" : ""}${item.rotate ? `, rotated ${item.rotate} degrees` : ""}${o.selectable || bulk ? (item.selected ? ", selected" : ", not selected") : ""}${many ? `, from ${item.file.name}` : ""}. Enter opens it large. Alt plus arrow keys move it.`;
       t.setAttribute("aria-label", desc);
       if (o.selectable || bulk) t.setAttribute("aria-pressed", String(item.selected));
       c.li.classList.toggle("is-selected", item.selected);
-      c.li.querySelector("[data-testid=page-preview-btn]")?.setAttribute("aria-label", `Preview page ${i + 1}`);
+      c.li.querySelector("[data-testid=page-preview-btn]")?.setAttribute("aria-label", `View page ${i + 1}`);
       c.li.querySelectorAll<HTMLButtonElement>("[data-testid=page-move-earlier]").forEach((b) => (b.disabled = i === 0));
       c.li.querySelectorAll<HTMLButtonElement>("[data-testid=page-move-later]").forEach((b) => (b.disabled = i === items.length - 1));
       const k = keyOf(item);
@@ -393,5 +366,5 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
     },
   });
   sync();
-  return { el: wrap, sync, destroy: () => { pvCancel?.(); pvDlg?.close(); pvDlg?.remove(); io.disconnect(); document.removeEventListener("keydown", keys); cards.forEach((c) => c.cancel?.()); } };
+  return { el: wrap, sync, destroy: () => { viewer?.close(); io.disconnect(); document.removeEventListener("keydown", keys); cards.forEach((c) => c.cancel?.()); } };
 }
