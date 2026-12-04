@@ -30,11 +30,9 @@ div.pg__thumb { cursor: default; }
 .pg__btn:hover:not(:disabled) { color: var(--accent); background: var(--accent-soft); }
 .pg__btn:disabled { opacity: 0.35; cursor: not-allowed; }
 .pg__grip { touch-action: none; cursor: grab; }
-/* phones: one row of four icon buttons; no grip or arrows (long-press the thumbnail to drag, Move earlier/later in the toolbar, Alt+arrows) */
+/* phones: the buttons wrap to two rows of four, grip and Move earlier/later included (no drag needed) */
 @media (max-width: 40rem) {
-  .pg__bar { flex-wrap: nowrap; }
-  .pg__btn { flex: 1 1 0; }
-  .pg__bar > .pg__grip, .pg__bar > [data-testid="page-move-earlier"], .pg__bar > [data-testid="page-move-later"] { display: none; }
+  .pg__bar .pg__btn { flex: 1 0 calc(25% - 2px); }
 }
 
 /* toolbar above the grid */
@@ -62,3 +60,28 @@ div.pg__thumb { cursor: default; }
 .pg-size label:has(:checked) { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .pg-size label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (max-width: 40rem) { .pg-size { grid-column: 1 / -1; margin: 0; } }
+
+/* drag to reorder (ui/sortable.ts): lifted ghost, dashed placeholder, neighbours slide */
+.pg-grid, .files { position: relative; }
+.is-sorting { user-select: none; -webkit-user-select: none; }
+.is-sorting > * { will-change: transform; }
+@media (prefers-reduced-motion: no-preference) { .is-sorting > * { transition: transform 0.18s ease; } }
+.is-sorting > .is-dragging { background: transparent; border-style: dashed; border-color: var(--accent); outline: 0; opacity: 1; }
+.is-sorting > .is-dragging > * { visibility: hidden; }
+.sort-ghost { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; box-shadow: 0 12px 28px rgb(0 0 0 / 0.45); will-change: transform; }
+.sort-ghost > :first-child { width: 100%; height: 100%; margin: 0; box-sizing: border-box; content-visibility: visible; }
+.sort-ghost--stack::before, .sort-ghost--stack::after { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--bg-elev); border: 2px solid var(--border-soft); }
+.sort-ghost--stack::before { transform: translate(6px, 6px); }
+.sort-ghost--stack::after { transform: translate(12px, 12px); }
+.sort-ghost__n { position: absolute; top: -10px; right: -10px; padding: 0.2rem 0.5rem; font: 700 0.85rem var(--font-mono); color: var(--accent-fg); background: var(--accent); }
+
+/* corner checkbox: 48px hit area, small visible box */
+.pg__chk { position: absolute; top: 0; right: 0; z-index: 2; width: 48px; height: 48px; display: grid; place-items: center; }
+.pg__chk input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.pg__chk__box { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; color: transparent; background: var(--bg-elev); border: 2px solid var(--fg-muted); pointer-events: none; }
+.pg__chk__box .ico { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 3; }
+.pg__chk input:checked + .pg__chk__box { color: var(--accent-fg); background: var(--accent); border-color: var(--accent); }
+.pg__chk input:focus-visible + .pg__chk__box { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pg-mv__form { display: grid; gap: var(--s3); }
+.pg-mv__row { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.pg-mv__row .hs-btn { min-height: 48px; }
