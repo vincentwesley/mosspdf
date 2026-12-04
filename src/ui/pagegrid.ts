@@ -188,6 +188,7 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
     if (range && anchor >= 0 && anchor < items.length) for (const k of rangeBetween(anchor, i)) items[k].selected = true;
     else { item.selected = !item.selected; anchor = i; }
     sync();
+    o.onChange(); // the action bar depends on the selection (Save pages with "only the selected pages")
     announce(`${sel().length} of ${items.length} pages selected.`);
   }
   function shift(dir: -1 | 1) {

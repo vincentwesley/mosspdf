@@ -3,7 +3,8 @@
 import { store, type LoadedFile } from "../core/store";
 import * as bench from "../core/bench";
 import { renderThumb } from "../core/render";
-import { MAX_FLOWS, loadFlows, saveFlows, type Flow } from "../tools/wf-store";
+import type { Flow } from "../tools/wf-store";
+import { addSaved } from "../tools/wf-custom";
 import { toolById } from "../tools";
 import { announce, fmtSize, h, plural } from "./dom";
 import { icon } from "./icons";
@@ -28,10 +29,7 @@ const title = (by: string) => (by === bench.ORIGINAL ? "Original" : (toolById(by
 
 /** Saves the steps as a workflow. Uses the workflow module's own list when it exports `addSaved`, so its in-memory list stays in step with storage. */
 async function saveFlow(flow: Flow): Promise<boolean> {
-  const m = (await import("../tools/wf-custom")) as unknown as { addSaved?: (f: Flow) => boolean };
-  if (m.addSaved) return m.addSaved(flow);
-  const flows = loadFlows();
-  return flows.length < MAX_FLOWS && saveFlows([...flows, flow]);
+  return addSaved(flow); // static import: a dynamic one would fetch a chunk after the seal
 }
 
 export function benchBar(opts: { only?: () => LoadedFile[] } = {}): HTMLElement {

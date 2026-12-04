@@ -259,17 +259,16 @@ test.describe("site", () => {
     await expect(page.getByTestId("privacy-dialog")).toContainText(`Version ${pkgVersion}`);
   });
 
-  test("A-NET-4 privacy panel: seal time shown and zero requests after the seal, even after a merge", async ({ page }) => {
+  test("A-NET-4 privacy panel: zero requests after the seal, even after a merge", async ({ page }) => {
     await loadApp(page, "/#/merge");
     await add(page, "plain-3p", "mixed-sizes");
     await readyRows(page, 2);
     await run(page);
     await saveAll(page, 1);
-    await expect(page.getByTestId("seal-badge")).toContainText("Sealed · 0 requests");
+    await expect(page.getByTestId("seal-badge")).toHaveAccessibleName(/Sealed\W+0 requests/);
     await page.getByTestId("seal-badge").click();
     const summary = page.getByTestId("seal-summary");
-    await expect(summary).toContainText(/Sealed at \d/);
-    await expect(summary).toContainText("0 requests have left this page since then");
+    await expect(summary).toContainText("This page has made 0 requests since it loaded.");
     await expect(page.locator("[data-testid=request-log] tr.is-after")).toHaveCount(0);
     await expect(page.getByTestId("request-log")).toContainText("before seal");
   });

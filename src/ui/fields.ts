@@ -115,5 +115,5 @@ export function cjkNote(f: Field, show: boolean) {
   const b = f.el.querySelector(".field__cjk");
   if (!show) return b?.remove();
   if (b) return;
-  f.el.append(h("button", { class: "hs-btn hs-btn--secondary field__cjk", type: "button", text: "Turn on Chinese, Japanese, Korean text", on: { click: () => document.dispatchEvent(new CustomEvent("mosspdf:open-settings")) } }));
+  f.el.append(h("button", { class: "hs-btn hs-btn--secondary field__cjk", type: "button", text: "Turn on Chinese, Japanese, Korean text", on: { click: () => dispatchEvent(new CustomEvent("mosspdf:open-settings")) } }));
 }
