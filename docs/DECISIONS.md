@@ -246,3 +246,13 @@ Symptom: a `worker-src` CSP violation on page load in Firefox, seen twice in a f
 - **CLS**: the empty `#app` reserves a full viewport until the first view renders (footer jump, CLS 0.26 to 0.001).
 - Design pass at 375/768/1280, dark and light: 2 rounds (findings and fixes in CHANGELOG 2.0.0). Lighthouse: PERF.md.
 - **Not done**: a launch video (`brag` is an owner tool, not available in a cloud session); UI languages and a custom domain stay owner decisions (NEEDS-VIN).
+
+
+## D40. v3: file-first workbench, merged tools, calm style (2026-12-04)
+- **Why:** an owner-requested UX review (live screenshots, code audit, iLovePDF/Smallpdf/PDF24/Sejda/Stirling-PDF v2/BentoPDF/Preview) found the privacy promise repeated ~8 times, two tool searches, options shown before any file, 36 tools in 9 groups, inconsistent controls, decoration competing with the tools, and CSS layered by milestone. Plan and owner decisions: `docs/V3-PLAN.md`; contracts: `docs/V3-CONTRACTS.md`.
+- **Workbench** (`core/bench.ts`, `ui/benchbar.ts`, `ui/preview.ts`): in memory only. A 1-PDF-in, 1-PDF-out run commits a new version of the working file (`store.replace`, which bumps `LoadedFile.rev` so per-file caches such as form state and the page grid invalidate); the original is always kept; above the memguard budget the oldest middle versions are freed. Merge's output becomes a new working file; non-PDF outputs are listed, not swapped in.
+- **Merged tools:** `convert`, `password`, `pages` (`tools/page-editor.ts`; `tools/pages.ts` renamed `pagehelp.ts`). Old ids route through `tools/aliases.ts` (replace, no history entry) with presets read from `Ctx.params`; their static `/tools/<old-id>/` pages are kept for search. `rotate` and `add-pages` stay as hidden tools because workflows run them as steps.
+- **Settings by name:** `core/optsnap.ts` reads and restores options by key (radio name, element id). Workflows are stored as v2 (keyed); v1 positional flows and exports are read through the frozen `LEGACY_KEYS` in `wf-store.ts`. Last-used options (`core/optmemory.ts`, `mosspdf.opts.<id>`) use the same snapshot; passwords never stored.
+- **Main bundle:** dialogs, palette, privacy pages and logo drag code moved to a lazy chunk that the boot sequence awaits before the seal. `check-budgets.mjs` now sums the entry plus the chunks `index.html` preloads (limit 16 KB gzip).
+- **Not done:** Web Share Target (the service worker would have to store the user's file), Navigation API (hash routing is enough).
+
