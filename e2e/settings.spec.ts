@@ -41,7 +41,7 @@ test("Settings dialog: CJK select, producer credit, clear remembered settings, c
   await expect(page.getByTestId("toast").last()).toContainText(/Nothing was remembered|cleared/);
   await d.getByTestId("settings-dialog-close").click();
   await expect(d).toBeHidden();
-  // v3-bug: focus does not return to the ⋯ button after Settings closes (opener is the hidden menu item); not asserted
+  await expect(page.getByTestId("menu-open")).toBeFocused();
 });
 
 test("the producer credit is a real setting: opened again it is still on", async ({ page }) => {

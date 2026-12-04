@@ -78,7 +78,7 @@ const extrasReady = Promise.all([import("./ui/privacy-ui"), import("./ui/setting
 const whenReady = (f: () => void) => void extrasReady.then(f); // a click before the chunk lands waits for it
 badge.addEventListener("click", () => whenReady(() => privacy.open(badge)));
 addEventListener("mosspdf:open-settings", () => whenReady(() => settings.open((document.activeElement as HTMLElement | null) ?? document.body))); // e.g. the CJK hint inside a tool
-document.querySelector<HTMLElement>("#menu-settings")!.addEventListener("click", (e) => whenReady(() => settings.open(e.currentTarget as HTMLElement)));
+document.querySelector<HTMLElement>("#menu-settings")!.addEventListener("click", () => whenReady(() => settings.open(document.querySelector<HTMLElement>("#menu-btn")!))); // the menu item hides with its popover, so focus returns to the ⋯ button
 searchBtn.addEventListener("click", () => whenReady(() => palette.open(searchBtn)));
 
 // ---- router ----
