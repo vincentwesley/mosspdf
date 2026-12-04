@@ -1,6 +1,6 @@
 // pdf.js on the main thread (its worker is ours, see engines.ts). Everything it needs comes from memory: no fetches after the seal.
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist/build/pdf.mjs";
-import { pdfjs, pdfjsData, pdfWorker } from "./engines";
+import { pdfjs, pdfjsData, pdfjsReady, pdfWorker } from "./engines";
 
 /** Serves cmaps, standard fonts and wasm from memory (replaces pdf.js's fetching factory). */
 class MemoryDataFactory {
@@ -12,6 +12,7 @@ class MemoryDataFactory {
 }
 
 export async function openDoc(bytes: Uint8Array, password?: string): Promise<PDFDocumentProxy> {
+  await pdfjsReady;
   const task = pdfjs.getDocument({
     data: bytes.slice(), // pdf.js takes ownership of the buffer
     password,

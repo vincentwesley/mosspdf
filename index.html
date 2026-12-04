@@ -27,24 +27,33 @@
   <header class="top">
     <a class="wordmark" href="#/" aria-label="MossPDF, home">MossPDF</a>
     <div class="top__right">
-      <button id="seal-badge" class="seal" type="button" aria-haspopup="dialog" data-state="preparing" data-testid="seal-badge">
+      <button id="seal-badge" class="top__btn top__seal" type="button" aria-haspopup="dialog" data-state="preparing" data-testid="seal-badge">
         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>
-        <span id="seal-text">Getting ready…</span>
+        <span id="seal-text" class="top__lbl top__lbl--seal" aria-hidden="true">Getting ready…</span><span id="seal-sr" class="sr-only">Getting ready…</span>
       </button>
-      <button id="palette-btn" class="hs-btn hs-btn--secondary top__search" type="button" aria-haspopup="dialog" data-testid="palette-open">Search tools <kbd aria-hidden="true"></kbd></button>
-      <button id="theme" class="hs-btn hs-btn--secondary" type="button" aria-pressed="false" data-testid="theme-toggle">Light theme</button>
+      <button id="palette-btn" class="top__btn top__search" type="button" aria-haspopup="dialog" data-testid="palette-open">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>
+        <span class="top__lbl">Search tools</span><kbd aria-hidden="true"></kbd>
+      </button>
+      <button id="menu-btn" class="top__btn top__menu" type="button" popovertarget="menu" aria-label="More" data-testid="menu-open">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
+      </button>
+      <div id="menu" class="menu" popover data-testid="menu">
+        <button id="theme" class="menu__item" type="button" aria-pressed="false" data-testid="theme-toggle">Light theme</button>
+        <button id="menu-settings" class="menu__item" type="button" data-testid="settings-open">Settings</button>
+        <a class="menu__item" href="/help/">Help</a>
+      </div>
     </div>
   </header>
-  <main id="app" tabindex="-1"></main>
-  <footer>
+  <main id="app" tabindex="-1"><!--static-home--></main>
+  <footer class="foot">
   <nav class="appfoot" aria-label="Footer">
     <span>Version <span id="app-version" data-testid="app-version"></span></span>
-    <span class="zhsw"><label for="zh-toggle">Extra text</label><select id="zh-toggle" class="zhsw__btn" aria-describedby="zh-hint" data-testid="zh-toggle"></select><span id="zh-hint" class="zhsw__hint"></span></span>
     <a href="/help/">Help</a>
     <a href="#/privacy">Privacy</a>
-    <a href="#/privacy">Terms</a>
-    <a href="/licences.txt" target="_blank" rel="noopener">Licences</a>
+    <a href="#/terms">Terms</a>
     <a href="https://github.com/vincentwesley/mosspdf" target="_blank" rel="noopener">GitHub</a>
+    <a href="/licences.txt" target="_blank" rel="noopener">Licences</a>
   </nav>
 <section class="section span-12 creator" aria-labelledby="h-creator">
   <div class="card">
@@ -124,7 +133,7 @@
     <p><span>Copyright 2026 Vin's Atelier.</span> <span>Designed and built by Vin.</span></p>
     <p>Logo by <a href="https://www.instagram.com/portus_workstation/" target="_blank" rel="noopener noreferrer">@portus_workstation</a>
       / <a href="https://www.instagram.com/wason25_pz/" target="_blank" rel="noopener noreferrer">@wason25_pz</a></p>
-    <p class="logo-label" id="logo-size-h">Logo</p>
+    <p class="logo-label" id="logo-size-h">Logo size</p>
     <div class="logo-pick" role="radiogroup" aria-labelledby="logo-size-h">
       <label><input type="radio" name="logo-form" value="short" data-logo-form /><span>Short</span></label>
       <label><input type="radio" name="logo-form" value="middle" checked data-logo-form /><span>Middle</span></label>

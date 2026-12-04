@@ -2,8 +2,16 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [3.0.0] - 2026-12-04
 
+v3: simpler, file-first, calmer (D40).
+- **File-first workbench:** drop a PDF anywhere and the home page suggests the tools that fit it (forms, locked, scanned, large). Each result becomes your working file, with Undo, a step history, size before and after, and "Continue with" that keeps the same file. Steps you chain can be saved as a workflow.
+- **Fewer, clearer tools (36 to 26, in 6 groups):** one **Convert PDF to…** (Word, Excel, PowerPoint, Markdown, text, images), one **Password** (add or remove) and one **Pages** editor (reorder, rotate, delete, keep selected, insert blank pages, find blank pages). Old links such as `/#/pdf-to-word` and `/tools/protect/` still work and open the new tool with the right option.
+- **Calmer design:** one search (Ctrl/Cmd+K or /), a one-row header with a menu for theme, settings and help, no repeated privacy notes, sentence-case groups, no glow or colour cycling, the credits card on the home page only and a slim sign-off elsewhere. A Settings dialog holds Chinese/Japanese/Korean text, the file-details credit and "Clear remembered settings".
+- **Tool pages:** one intro line; options appear once a file is added; every tool says why its button is disabled; previews for every kind of result; tools remember your last settings (never passwords; not for Sign, Redact, Fill, Create form or Password), with Reset.
+- **Quality of life:** Try a sample PDF (made on your device), sort A-Z and Add more in multi-file tools, Space previews a page, Ctrl/Cmd+S saves the result, Ctrl/Cmd+Z undoes, Share on phones, an app badge during long jobs, open PDFs from your computer with the installed app (Chromium).
+- **Faster start:** the first-paint script is 14.9 KB gzip (was 17.4); the CSS was rebuilt and is a quarter smaller.
+- Fixes: files added before the engines loaded could show "Something went wrong"; the page heading no longer shows a focus ring after navigation.
 - New MossPDF app icon and favicon.
 
 ## [2.0.0] - 2026-11-26

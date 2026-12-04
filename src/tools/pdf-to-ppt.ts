@@ -3,8 +3,9 @@ import { buildPptx, type Slide } from "../core/pptx";
 import { store } from "../core/store";
 import { PdfError, type OpResult } from "../ops/types";
 import { h } from "../ui/dom";
-import { base } from "./pages";
-import type { Ctx, ToolDef } from "./types";
+import { base } from "./pagehelp";
+import { part, type Part } from "./parts";
+import type { Ctx } from "./types";
 
 const DPI = 150;
 const MAX_PIXELS = 16_000_000; // iOS caps a canvas near 16.7 million pixels
@@ -12,18 +13,13 @@ const MAX_PIXELS = 16_000_000; // iOS caps a canvas near 16.7 million pixels
 const toBlob = (c: HTMLCanvasElement) =>
   new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new PdfError("unsupported", "This browser could not save a picture of a page. Try a smaller PDF."))), "image/jpeg", 0.85));
 
-const ui = (ctx: Ctx) => ctx.local(() => ({ root: h("p", { class: "field__hint", text: "Slides are pictures of the pages, so the text is not editable." }) }));
+const ui = (ctx: Ctx) => part(ctx, "pptx", () => ({ root: h("p", { class: "field__hint", text: "Slides are pictures of the pages, so the text is not editable." }) }));
 
-export const pdfToPpt: ToolDef = {
-  id: "pdf-to-ppt", title: "PDF to PowerPoint", heading: "Turn a PDF into slides", group: "Convert",
-  blurb: "Each page becomes a slide.",
-  lede: "Save every page of a PDF as a slide in a .pptx. Slides are pictures of the pages, so the text is not editable.",
-  how: "Add a PDF, then save its pages as a PowerPoint file.",
-  accepts: "pdf", batch: true,
-  next: [],
+/** The "PowerPoint" part of Convert. */
+export const pdfToPpt: Part = {
+  key: "pptx", label: "PowerPoint", about: "Each page becomes a slide, as a picture.",
   options: (ctx) => ui(ctx).root,
-  whyDisabled: () => "Add a PDF first.",
-  primaryLabel: () => "Make PowerPoint file",
+  primaryLabel: () => "Convert to PowerPoint",
   async run(ctx): Promise<OpResult[]> {
     const f = ctx.file!;
     const doc = await store.doc(f);

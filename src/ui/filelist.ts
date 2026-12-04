@@ -4,7 +4,7 @@ import { icon } from "./icons";
 import { sortable } from "./sortable";
 import { toast } from "./toast";
 
-export function fileList(o: { reorder: boolean; visible?: () => LoadedFile[]; label?: (f: LoadedFile, i: number) => string }): { el: HTMLElement; render: () => void } {
+export function fileList(o: { reorder: boolean; /** Multi-file tools: shows "Add more" (a picker for this accept list) that hands the files to `onAdd`. */ add?: { accept: string; onAdd: (files: File[]) => void }; visible?: () => LoadedFile[]; label?: (f: LoadedFile, i: number) => string }): { el: HTMLElement; render: () => void } {
   const ul = h("ul", { class: "files", attrs: { role: "list", "data-testid": "file-list", "aria-label": "Your files" } });
 
   const iconBtn = (name: "up" | "down" | "close", label: string, fn: () => void, testid: string, disabled = false) =>
@@ -60,6 +60,8 @@ export function fileList(o: { reorder: boolean; visible?: () => LoadedFile[]; la
     const files = o.visible ? o.visible() : store.files;
     ul.replaceChildren(...files.map((f, i) => row(f, i, files.length)));
     fix.hidden = !files.some((f) => f.status === "error");
+    sort.hidden = !o.reorder || files.length < 2;
+    more.hidden = !o.add || !files.length;
     if (refocus) ul.querySelector<HTMLElement>("[data-testid=file-password]")?.focus();
   }
   const fix = h("button", { class: "hs-btn hs-btn--secondary", type: "button", text: "Remove files that can't be opened", hidden: true, attrs: { "data-testid": "remove-broken" },
@@ -69,7 +71,16 @@ export function fileList(o: { reorder: boolean; visible?: () => LoadedFile[]; la
       bad.forEach((f) => store.remove(f.id));
       toast(`Removed ${bad.length === 1 ? bad[0].name : `${bad.length} files`}.`, { label: "Undo", run: () => store.restore(snap) });
     } } });
-  const el = h("div", { class: "filelist" }, ul, fix);
+  const sort = h("button", { class: "hs-btn hs-btn--secondary", type: "button", text: "Sort A–Z", hidden: true, attrs: { "data-testid": "sort-files" },
+    on: { click: () => {
+      const ids = (o.visible ? o.visible() : store.files).slice().sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })).map((f) => f.id);
+      store.reorder(ids);
+      announce("Files sorted A to Z.");
+    } } });
+  const pick = h("input", { type: "file", class: "sr-only", attrs: { multiple: true, accept: o.add?.accept, tabindex: -1, "aria-label": "Add more files", "data-testid": "add-more-input" } });
+  pick.addEventListener("change", () => { const fs = [...(pick.files ?? [])]; pick.value = ""; if (fs.length) o.add?.onAdd(fs); });
+  const more = h("button", { class: "hs-btn hs-btn--secondary", type: "button", text: "Add more", hidden: true, attrs: { "data-testid": "add-more" }, on: { click: () => pick.click() } });
+  const el = h("div", { class: "filelist" }, ul, h("div", { class: "filelist__acts" }, more, sort, fix), pick);
   render();
   return { el, render };
 }

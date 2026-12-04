@@ -1,51 +1,89 @@
-import { isPdfFile, store } from "../core/store";
+// Home: no file -> headline, one drop zone, recent tools, the tool list. With files it becomes the workbench: bench bar, tools suggested for the file, the list with unfit tools dimmed.
+import { isPdfFile, store, type LoadedFile } from "../core/store";
 import { getRecent } from "../core/recent";
 import { CATALOG, TOOLS, type ToolMeta } from "../tools";
-import { matchTool } from "../core/toolsearch";
-import { h } from "./dom";
+import type { ToolDef } from "../tools/types";
+import { announce, h } from "./dom";
 import { dropzone, setFilesHandler } from "./dropzone";
-import { toolBox } from "./toolicons";
-import { tray } from "./tray";
+import { toolIcon } from "./toolicons";
 
-/** First-visit hint: dismissed for good in localStorage. */
-const HINT = "mosspdf.hint-home";
-const hintSeen = () => { try { return !!localStorage.getItem(HINT); } catch { return false; } };
-
-/** The last category chip, kept while this tab lives (not stored). */
-let lastChip = "All";
-
-/** Which tool fits the files that were just dropped. */
-function suggest(pdfs: number): string[] {
-  return pdfs >= 2 ? ["merge", "organize", "split", "extract"] : ["organize", "split", "extract", "merge"];
+export interface HomeDeps {
+  /** Tool modules (loaded before the seal): lets the list dim tools that cannot take the loaded files. */
+  defs?: Map<string, ToolDef>;
+  /** The working-file bar (ui/benchbar, shipped with the tool chunk). */
+  benchBar?: () => HTMLElement;
 }
 
-export function homeView(navigate: (hash: string) => void): { el: HTMLElement; destroy: () => void } {
-  const chooser = h("dialog", { class: "hs-dialog chooser", attrs: { "aria-labelledby": "chooser-h", "data-testid": "chooser" } });
-  const openChooser = (pdfs: number, count: number) => {
-    const order = suggest(pdfs);
-    chooser.replaceChildren(
-      h("div", { class: "dlg__head" }, h("h2", { id: "chooser-h", text: `What should we do with ${count === 1 ? "this file" : `these ${count} files`}?`, attrs: { tabindex: -1 } }),
-        h("button", { class: "dlg__x", type: "button", text: "Close", attrs: { "aria-label": "Close", "data-testid": "chooser-close" }, on: { click: () => chooser.close() } })),
-      h("ul", { class: "chooser__list", attrs: { role: "list" } }, ...order.map((id, i) => {
-        const t = TOOLS.find((x) => x.id === id)!;
-        return h("li", {}, h("a", { class: `hs-btn chooser__opt${i ? " hs-btn--secondary" : ""}`, attrs: { href: `#/${id}`, "data-testid": `choose-${id}` }, on: { click: () => chooser.close() } },
-          toolBox(id), h("span", { class: "chooser__txt" }, h("span", { class: "chooser__title", text: `${t.title}${i === 0 ? " (suggested)" : ""}` }), h("span", { class: "chooser__blurb", text: t.blurb }))));
-      })));
-    if (!chooser.open) chooser.showModal();
-  };
-  const intake = (files: File[]) => {
-    const pdfs = files.filter(isPdfFile);
-    if (pdfs.length) {
-      void store.add(files);
-      openChooser(pdfs.length, pdfs.length);
-    } else void store.add(files, "any").then(() => navigate(store.files.some((f) => f.kind === "image") ? "#/images-to-pdf" : "#/merge"));
-  };
+/** A 3-page PDF written by hand (Helvetica, ASCII only), so the sample needs no library and no network. */
+export function samplePdf(): File {
+  const pages = [1, 2, 3];
+  const objs: string[] = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Kids [${pages.map((p) => `${3 + p - 1} 0 R`).join(" ")}] /Count 3 >>`];
+  for (const p of pages) objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 6 0 R >> >> /Contents ${6 + p} 0 R >>`);
+  objs.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  for (const p of pages) {
+    const s = `BT /F1 28 Tf 72 740 Td (MossPDF sample page ${p} of 3) Tj 0 -40 Td /F1 14 Tf (Made on your device. Nothing was downloaded.) Tj ET`;
+    objs.push(`<< /Length ${s.length} >>\nstream\n${s}\nendstream`);
+  }
+  let out = "%PDF-1.4\n";
+  const off = objs.map((o, i) => { const at = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return at; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${off.map((n) => `${String(n).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new File([out], "MossPDF sample (3 pages).pdf", { type: "application/pdf" });
+}
+
+// First page without text = probably a scan. Checked once per file, off the render path.
+const scanned = new Map<number, boolean>();
+async function checkScanned(f: LoadedFile): Promise<void> {
+  if (scanned.has(f.id)) return;
+  scanned.set(f.id, false);
+  try {
+    const page = await (await store.doc(f)).getPage(1);
+    scanned.set(f.id, (await page.getTextContent()).items.length === 0);
+  } catch { /* unreadable: no suggestion */ }
+}
+
+interface Sug { href: string; id: string; why: string }
+/** Tools worth offering for the loaded files, most relevant first (max 5). */
+export function suggestFor(files: LoadedFile[]): Sug[] {
+  const out: Sug[] = [];
+  const add = (id: string, why: string, q = "") => { if (!out.some((s) => s.id === id)) out.push({ id, href: `#/${id}${q}`, why }); };
+  const pdfs = files.filter((f) => f.kind === "pdf");
+  if (!pdfs.length) { if (files.length) add("images-to-pdf", "Turn your pictures into one PDF"); return out; }
+  if (pdfs.length > 1) add("merge", `${pdfs.length} PDFs added`);
+  const f = pdfs[0];
+  if (f.status === "locked") add("password", "This file needs a password", "?do=remove");
+  const i = f.info;
+  if (i?.hasForms) add("fill", "It has form fields");
+  if (scanned.get(f.id)) add("ocr", "It looks scanned, with no text to select");
+  if (i && i.pageCount > 10) { add("pages", `${i.pageCount} pages`); add("split", "Cut it into parts"); }
+  if (f.size > 5 * 1024 * 1024) add("compress", "It is a big file");
+  add("sign", "Add your signature");
+  add("convert", "Save as Word, Excel, text or images");
+  return out.slice(0, 5);
+}
+
+/** Why a tool cannot take the loaded files, or "" when it can. */
+function whyNot(d: ToolDef | undefined, files: LoadedFile[]): string {
+  if (!d || !files.length || d.noFiles) return "";
+  const pdfs = files.filter((f) => f.kind === "pdf" && f.status !== "error");
+  const imgs = files.filter((f) => f.kind === "image");
+  if (d.accepts === "images") return imgs.length ? "" : "Needs pictures";
+  if (!pdfs.length) return "Needs a PDF";
+  if (d.accepts === "pdf-pair" && pdfs.length !== 2) return "Needs two PDFs";
+  if (d.id !== "password" && pdfs.every((f) => f.status === "locked")) return "Remove the password first";
+  return "";
+}
+
+export function homeView(navigate: (hash: string) => void, deps: HomeDeps = {}): { el: HTMLElement; destroy: () => void } {
+  const intake = (files: File[]) => { void store.add(files, "any"); };
   setFilesHandler(intake);
 
-  // Dropping files on a tile loads them (same store path as the chooser) and opens that tool.
-  const tile = (t: ToolMeta) => {
-    const a = h("a", { class: "tile__in hs-card", attrs: { href: `#/${t.id}`, "data-testid": `tile-${t.id}`, "data-drop": `Drop to open in ${t.title}` } },
-      toolBox(t.id), h("span", { class: "tile__txt" }, h("span", { class: "tile__title", text: t.title }), h("span", { class: "tile__blurb", text: t.blurb })));
+  // Dropping files on a list item loads them and opens that tool.
+  const item = (t: ToolMeta, files: LoadedFile[]) => {
+    const why = whyNot(deps.defs?.get(t.id), files);
+    const a = h("a", { class: `cat__link${why ? " is-dim" : ""}`, attrs: { href: `#/${t.id}`, "data-testid": `tile-${t.id}`, "data-drop": `Drop to open in ${t.title}`, "aria-describedby": `cat-d-${t.id}` } },
+      h("span", { class: "cat__ico" }, toolIcon(t.id)), h("span", { class: "cat__title", text: t.title }),
+      h("span", { class: "cat__blurb", id: `cat-d-${t.id}`, text: why ? `${why}. ${t.blurb}` : t.blurb }), why ? h("span", { class: "cat__why", text: why, attrs: { "aria-hidden": "true" } }) : null);
     const has = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].includes("Files");
     const over = (e: DragEvent) => { if (has(e)) { e.preventDefault(); e.stopPropagation(); a.classList.add("is-drop"); } };
     a.addEventListener("dragenter", over);
@@ -56,67 +94,53 @@ export function homeView(navigate: (hash: string) => void): { el: HTMLElement; d
       e.preventDefault(); e.stopPropagation();
       a.classList.remove("is-drop");
       document.body.classList.remove("is-dropping");
-      const files = [...(e.dataTransfer?.files ?? [])];
-      if (files.length) void store.add(files, files.some(isPdfFile) ? "pdf" : "any").then(() => navigate(`#/${t.id}`));
+      const dropped = [...(e.dataTransfer?.files ?? [])];
+      if (dropped.length) void store.add(dropped, dropped.some(isPdfFile) ? "pdf" : "any").then(() => navigate(`#/${t.id}`));
     });
-    return h("li", { class: "tile" }, a);
+    return h("li", { class: "cat__item" }, a);
   };
 
-  const groups = CATALOG.map((g, i) => {
-    const items = g.tools.map((t) => ({ t, li: tile(t) }));
-    const el = h("section", { class: "group", attrs: { "aria-labelledby": `g-${i}` } },
-      h("h2", { id: `g-${i}`, class: "hs-eyebrow", text: g.name }),
-      h("ul", { class: "tiles", attrs: { role: "list" } }, ...items.map((x) => x.li)));
-    return { el, items };
-  });
+  const catalogue = (files: LoadedFile[]) => {
+    const group = (g: (typeof CATALOG)[number], i: number) => h("section", { class: "cat__group", attrs: { "aria-labelledby": `g-${i}` } },
+      h("h2", { id: `g-${i}`, class: "cat__h", text: g.name }), h("ul", { class: "cat__list", attrs: { role: "list" } }, ...g.tools.map((t) => item(t, files))));
+    const main = CATALOG.filter((g) => g.name !== "Workflows");
+    const wf = CATALOG.find((g) => g.name === "Workflows");
+    return h("nav", { class: "cat", attrs: { "aria-label": "All tools" } },
+      h("div", { class: "cat__cols" }, ...main.map((g) => group(g, CATALOG.indexOf(g)))),
+      wf ? h("div", { class: "cat__wf" }, group(wf, CATALOG.indexOf(wf))) : null);
+  };
 
-  // "Find a tool": hides non-matching tiles and empty groups as you type.
-  const none = h("p", { class: "find__none", text: "No tool matches. Try a different word, like merge or compress.", hidden: true, attrs: { "data-testid": "find-none", role: "status" } });
-  // Category chips (toggle buttons) and the search box narrow the same tiles.
-  let chip = lastChip;
-  const apply = () => {
-    const q = find.value;
-    let any = false;
-    for (const [i, g] of groups.entries()) {
-      let shown = 0;
-      const inChip = chip === "All" || chip === CATALOG[i].name;
-      for (const { t, li } of g.items) { li.hidden = !inChip || !matchTool({ ...t, group: CATALOG[i].name }, q); if (!li.hidden) shown++; }
-      g.el.hidden = !shown;
-      any ||= !!shown;
+  const recent = getRecent().map((id) => TOOLS.find((t) => t.id === id)).filter((t): t is ToolMeta => !!t && !t.hidden);
+  const recentRow = recent.length ? h("section", { class: "home__recent", attrs: { "aria-labelledby": "recent-h", "data-testid": "recent" } },
+    h("h2", { id: "recent-h", class: "cat__h", text: "Recently used" }),
+    h("ul", { class: "home__recent-list", attrs: { role: "list" } }, ...recent.map((t) => h("li", {}, h("a", { class: "hs-btn hs-btn--secondary", text: t.title, attrs: { href: `#/${t.id}`, "data-testid": `recent-${t.id}` } }))))) : null;
+
+  const el = h("div", { class: "view home" });
+  const paint = () => {
+    const files = store.files;
+    if (!files.length) {
+      const sample = h("button", { class: "home__link", type: "button", text: "Try a sample PDF", attrs: { "data-testid": "sample-pdf" }, on: { click: () => { announce("Loaded a sample PDF."); void store.add([samplePdf()], "pdf"); } } });
+      el.replaceChildren(
+        h("header", { class: "home__hero" }, h("h1", { text: "PDF tools that stay on your device.", attrs: { tabindex: -1, "data-testid": "view-heading" } })),
+        h("div", { class: "home__drop" }, dropzone({ hint: "Nothing is uploaded.", extra: h("p", { class: "dz__or" }, "or paste · ", sample) })),
+        ...(recentRow ? [recentRow] : []), catalogue(files));
+      return;
     }
-    none.hidden = any;
+    const sug = suggestFor(files);
+    el.replaceChildren(
+      h("header", { class: "home__hero home__hero--bench" }, h("h1", { text: files.length > 1 ? "Your files" : "Your file", attrs: { tabindex: -1, "data-testid": "view-heading" } })),
+      ...(deps.benchBar ? [deps.benchBar()] : []),
+      ...(sug.length ? [h("section", { class: "home__sug", attrs: { "aria-labelledby": "sug-h", "data-testid": "suggested" } },
+        h("h2", { id: "sug-h", class: "cat__h", text: "Suggested for this file" }),
+        h("ul", { class: "home__sug-list", attrs: { role: "list" } }, ...sug.map((s, i) => h("li", {}, h("a", { class: `hs-btn${i ? " hs-btn--secondary" : ""}`, attrs: { href: s.href, "data-testid": `suggest-${s.id}` } },
+          h("span", { text: TOOLS.find((t) => t.id === s.id)?.title ?? s.id }), h("small", { class: "home__why", text: s.why }))))))] : []),
+      ...(recentRow ? [recentRow] : []), catalogue(files));
+    for (const f of files) if (f.kind === "pdf" && f.status === "ready" && !scanned.has(f.id)) void checkScanned(f).then(() => { if (el.isConnected && scanned.get(f.id)) paint(); });
   };
-  const find = h("input", { class: "hs-input", id: "find", type: "search", attrs: { autocomplete: "off", "data-testid": "find-tool" }, on: { input: apply } });
-  const chipBtns = ["All", ...CATALOG.map((g) => g.name)].map((name) => h("button", { class: "hs-btn hs-btn--secondary hs-btn--sm chip", type: "button", text: name, attrs: { "aria-pressed": String(name === chip), "data-testid": `chip-${name}` }, on: { click: () => {
-    chip = lastChip = name;
-    chipBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.textContent === name)));
-    apply();
-  } } }));
-  const chips = h("div", { class: "chips", attrs: { role: "group", "aria-label": "Tool categories" } }, ...chipBtns);
-  if (chip !== "All") apply();
-  const findRow = h("div", { class: "find" }, h("label", { class: "find__label", text: "Find a tool", attrs: { for: "find" } }), find, chips, none);
-
-  const recent = getRecent().map((id) => TOOLS.find((t) => t.id === id)).filter((t): t is ToolMeta => !!t);
-  const recentRow = h("section", { class: "recent", hidden: !recent.length, attrs: { "aria-labelledby": "recent-h", "data-testid": "recent" } },
-    h("h2", { id: "recent-h", class: "hs-eyebrow", text: "Recently used" }),
-    h("ul", { class: "recent__list", attrs: { role: "list" } }, ...recent.map((t) => h("li", {}, h("a", { class: "hs-btn hs-btn--secondary", text: t.title, attrs: { href: `#/${t.id}`, "data-testid": `recent-${t.id}` } })))));
-
-  const hint = h("p", { class: "hs-banner hs-banner--info hint", hidden: hintSeen(), attrs: { "data-testid": "home-hint" } },
-    h("span", { text: "Drop a file or paste it. It never leaves this device." }),
-    h("button", { class: "dlg__x", type: "button", text: "Close", attrs: { "aria-label": "Close hint", "data-testid": "home-hint-close" }, on: { click: () => { hint.hidden = true; try { localStorage.setItem(HINT, "1"); } catch { /* private mode */ } } } }));
-  const tr = tray();
-  const el = h("div", { class: "view home" },
-    h("header", { class: "hero" },
-      h("h1", { text: "PDF tools that stay on your device.", attrs: { tabindex: -1, "data-testid": "view-heading" } }),
-      hint,
-      h("ol", { class: "steps3", attrs: { "data-testid": "three-steps" } }, ...["Pick a tool.", "Add your file.", "Download."].map((t) => h("li", { text: t })))),
-    dropzone({ hint: "Or paste them. They stay on this device." }),
-    h("p", { class: "trust" }, h("a", { href: "#/privacy", text: "Files stay on this device · No account · Works offline after the first visit", attrs: { "data-testid": "trust-strip" } })),
-    tr.el,
-    findRow,
-    recentRow,
-    groups[0].el,
-    h("div", { class: "groups-soon" }, ...groups.slice(1).map((g) => g.el)),
-    chooser);
-  return { el, destroy: () => { tr.destroy(); chooser.close(); } };
+  paint();
+  // Repaint only when the set of files or their states change (not on every busy tick).
+  const sig = () => store.files.map((f) => `${f.id}:${f.status}`).join(",");
+  let last = sig();
+  const unsub = store.subscribe(() => { const s = sig(); if (s !== last) { last = s; paint(); } });
+  return { el, destroy: unsub };
 }

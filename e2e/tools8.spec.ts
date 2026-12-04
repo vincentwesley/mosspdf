@@ -14,7 +14,7 @@ async function tablePdf(): Promise<Buffer> {
 }
 
 const open = async (page: import("@playwright/test").Page) => {
-  await loadApp(page, "/#/pdf-to-excel");
+  await loadApp(page, "/#/convert?to=xlsx");
   await page.getByTestId("file-input").setInputFiles({ name: "table.pdf", mimeType: "application/pdf", buffer: await tablePdf() });
   await expect(page.getByTestId("primary-action")).toBeEnabled({ timeout: 20_000 });
 };

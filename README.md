@@ -8,18 +8,16 @@ Free, private PDF tools that run entirely in your browser. Files never leave you
 
 ## Tools
 
-36 tools and 4 workflows. Every tool also has its own page with a short how-to (for example [/tools/merge/](https://mosspdf.pages.dev/tools/merge/)), and there is a [help page](https://mosspdf.pages.dev/help/).
+26 tools and 4 workflows in 6 groups. Every tool also has its own page with a short how-to (for example [/tools/merge/](https://mosspdf.pages.dev/tools/merge/)), and there is a [help page](https://mosspdf.pages.dev/help/).
 
-- **Organize:** merge (with a page grid across files), split (by ranges, every N pages, size or bookmarks), organize pages, extract pages, rotate, remove blank pages, pages per sheet and booklets, add blank pages
-- **Convert:** images to PDF (JPG, PNG, WebP, HEIC where the browser opens it), PDF to images, PDF to Word, PDF to Excel or CSV, PDF to PowerPoint, PDF to Markdown, PDF to text, extract images, compress
-- **Edit:** edit PDF (text, pictures, white-out, highlight, shapes, undo), page numbers and headers, watermark, crop, flatten, bookmarks, metadata, accessibility check
-- **Protect:** add or remove a password (only with the correct password), safety scan with a cleaned copy, repair
-- **Fill and sign:** fill forms, create fillable forms, sign (draw, type or upload; initials, date and text; optionally kept on this device; a visual signature, not a certified one)
-- **OCR:** make scans searchable in 17 languages, each loaded only when chosen, with scan clean-up (straighten, crop dark edges)
-- **Privacy:** remove text, not just cover it (Singapore NRIC/FIN, phones, emails, addresses, search, hand-drawn boxes), photo clean (EXIF and GPS removal, blur boxes)
-- **Compare:** word diff, side by side, pixel overlay, report
+- **Pages and files:** merge (with a page grid across files), split (by ranges, every N pages, size or bookmarks), Pages (reorder, rotate, delete, keep selected, insert blank pages, find blank pages), pages per sheet and booklets
+- **Convert:** images to PDF (JPG, PNG, WebP, HEIC where the browser opens it), Convert PDF to Word, Excel or CSV, PowerPoint, Markdown, text or images, extract images
+- **Edit:** edit PDF (text, pictures, white-out, highlight, shapes, undo), page numbers and headers, watermark, crop, bookmarks, metadata
+- **Fill and sign:** fill forms, create fillable forms, sign (draw, type or upload; initials, date and text; optionally kept on this device; a visual signature, not a certified one), flatten
+- **Protect:** add or remove a password (only with the correct password), redact (remove text, not just cover it: Singapore NRIC/FIN, phones, emails, addresses, search, hand-drawn boxes), photo clean (EXIF and GPS removal, blur boxes), safety scan with a cleaned copy
+- **Fix and check:** compress, repair, OCR (17 languages, each loaded only when chosen, with scan clean-up), compare (word diff, side by side, pixel overlay, report), accessibility check
 - **Workflows:** Small enough to email, Clean copy to share, Job application pack, and your own chains of 2-5 steps
-- **Workspace:** files stay loaded while you move between tools, "Continue with" after a result, command palette (Ctrl/Cmd+K), keyboard shortcuts (?), batch on 17 tools with a zip of results
+- **Workbench:** drop a file and get suggestions; each result becomes your working file with Undo and a step history; "Continue with" keeps the file; save your steps as a workflow; command palette (Ctrl/Cmd+K or /); batch on many tools with a zip of results; last-used settings remembered
 
 | Redact | Compare | Sign on a phone |
 |---|---|---|
@@ -33,7 +31,7 @@ Free, private PDF tools that run entirely in your browser. Files never leave you
 
 - The site's CSP allows only its own origin. After the engines load, the page adds a stricter CSP that blocks all network access, and the engine workers have none at all.
 - The **Sealed** badge lists the requests since the page loaded that the browser reports. The privacy page explains how to check this yourself in DevTools.
-- No accounts, analytics, cookies or ads. The browser stores only settings: your theme, logo size, recently used tools, the OCR languages and Extra text font you chose, dismissed hints, and workflows you save. Files are never stored. Signatures and initials are never stored unless you choose "Keep on this device"; you can forget them any time.
+- No accounts, analytics, cookies or ads. The browser stores only settings: your theme, logo size, recently used tools, the OCR languages and Chinese/Japanese/Korean text font you chose, the last settings you used in each tool (never passwords), and workflows you save. Files are never stored. Signatures and initials are never stored unless you choose "Keep on this device"; you can forget them any time.
 - See [docs/LEGAL-REVIEW.md](docs/LEGAL-REVIEW.md) for what the app claims and its limits, and [docs/COMPARISON.md](docs/COMPARISON.md) for how it compares with other PDF tools.
 
 ## Run it offline from a release

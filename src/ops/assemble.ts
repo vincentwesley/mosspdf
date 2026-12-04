@@ -41,7 +41,14 @@ async function openUsed(files: InFile[], used: Set<number>, o: OpOptions, e: Eng
   return opened;
 }
 
-async function build(files: InFile[], opened: Opened[], pages: PageSpec[], name: string, o: OpOptions, e: Engines): Promise<OpResult> {
+/** Real pages (for qpdf) and the blank pages with the place each takes in the finished file. */
+export function splitBlanks(pages: PageSpec[]): { real: PageSpec[]; blanks: { at: number; w: number; h: number }[] } {
+  const blanks = pages.flatMap((p, at) => (p.blank ? [{ at, ...p.blank }] : []));
+  return { real: pages.filter((p) => !p.blank), blanks };
+}
+
+async function build(files: InFile[], opened: Opened[], allPages: PageSpec[], name: string, o: OpOptions, e: Engines): Promise<OpResult> {
+  const { real: pages, blanks } = splitBlanks(allPages);
   const segs: { src: number; pages: number[] }[] = [];
   for (const p of pages) {
     const last = segs.at(-1);
@@ -77,11 +84,14 @@ async function build(files: InFile[], opened: Opened[], pages: PageSpec[], name:
   if (segs.filter((s) => opened[s.src].info.hasForms).length > 1) warnings.push({ code: "forms-renamed", message: "More than one source has form fields. Fields with the same name are renamed so they stay separate." });
 
   // Metadata: --empty leaves no Info, so only the credit needs writing. pdf-lib is the only engine here that sets Info cleanly.
-  if (o.producerCredit) {
+  if (o.producerCredit || blanks.length) {
     checkAbort(o.signal);
     const doc = await PDFDocument.load(bytes, { updateMetadata: false });
-    doc.setProducer(PRODUCER);
-    doc.setCreator(CREATOR);
+    for (const b of blanks) doc.insertPage(b.at, [b.w, b.h]); // ascending, so each index is final once the earlier ones are in
+    if (o.producerCredit) {
+      doc.setProducer(PRODUCER);
+      doc.setCreator(CREATOR);
+    }
     bytes = await doc.save({ useObjectStreams: false });
   }
   return { bytes, name, warnings };
@@ -89,7 +99,7 @@ async function build(files: InFile[], opened: Opened[], pages: PageSpec[], name:
 
 function validate(files: InFile[], pages: PageSpec[]) {
   if (!files.length) throw new PdfError("unsupported", "There is no PDF to work on. Add a PDF and try again.");
-  if (!pages.length) throw new PdfError("unsupported", "No pages are selected. Pick at least one page and try again.");
+  if (!pages.length || pages.every((p) => p.blank)) throw new PdfError("unsupported", "No pages are selected. Pick at least one page and try again.");
   if (files.reduce((s, f) => s + f.bytes.length, 0) > MAX_TOTAL_BYTES) throw new PdfError("too-large", "These files are too big to handle together on this device. Remove some files, or use smaller ones, and try again.");
 }
 
@@ -105,10 +115,10 @@ function checkBounds(files: InFile[], opened: Opened[], pages: PageSpec[]) {
 
 export async function assemble(files: InFile[], pages: PageSpec[], name: string, o: OpOptions, e: Engines): Promise<OpResult> {
   validate(files, pages);
-  const used = new Set(pages.map((p) => p.source));
+  const used = new Set(splitBlanks(pages).real.map((p) => p.source));
   const step = { n: 0, total: used.size + 1 };
   const opened = await openUsed(files, used, o, e, step);
-  checkBounds(files, opened, pages);
+  checkBounds(files, opened, splitBlanks(pages).real);
   const res = await build(files, opened, pages, safeName(name, "document"), o, e);
   o.onProgress?.(step.total, step.total);
   return res;

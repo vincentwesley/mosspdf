@@ -2,13 +2,15 @@
 import { PDFDocument, PDFName, PDFRawStream } from "@cantoo/pdf-lib";
 import { unzipSync, zlibSync } from "fflate";
 import { test, expect, downloadAndCheck, loadApp } from "./fixtures";
+/** A ready single file shows as the bench bar (single-PDF tools) or a file row (batch tools). */
+const READY = '[data-testid="bench"], [data-testid="file-row"][data-status="ready"]';
 
 const rawImage = (d: PDFDocument, w: number, h: number, data: Uint8Array, filter: string) =>
   d.context.register(PDFRawStream.of(d.context.obj({ Type: "XObject", Subtype: "Image", Width: w, Height: h, BitsPerComponent: 8, ColorSpace: "DeviceRGB", Filter: filter, Length: data.length }), data));
 
 async function addPdf(page: import("@playwright/test").Page, name: string, bytes: Uint8Array) {
   await page.getByTestId("file-input").setInputFiles({ name, mimeType: "application/pdf", buffer: Buffer.from(bytes) });
-  await expect(page.locator('[data-testid="file-row"][data-status="ready"]')).toHaveCount(1);
+  await expect(page.locator(READY)).toHaveCount(1);
 }
 
 test("extract images: a JPEG stays byte for byte, a Flate picture becomes a PNG, in one zip", async ({ page }) => {

@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { test, expect, checkA11y, downloadAndCheck, expectNoOverflow, loadApp, qpdfCheck, setTheme, type Theme } from "./fixtures";
+/** A ready single file shows as the bench bar (single-PDF tools) or a file row (batch tools). */
+const READY = '[data-testid="bench"], [data-testid="file-row"][data-status="ready"]';
 import { readPdf } from "../tests/helpers/qpdf";
 import { qpdfBin } from "../scripts/qpdf-bin.mjs";
 
@@ -12,7 +14,7 @@ const corpus = (n: string) => resolve("tests/corpus/generated", n);
 const isMobile = () => test.info().project.name.startsWith("mobile");
 const THEMES: Theme[] = ["dark", "light"];
 const add = (page: Page, name: string) => page.getByTestId("file-input").setInputFiles([corpus(name)]);
-const ready = (page: Page) => expect(page.locator('[data-testid="file-row"][data-status="ready"]')).toHaveCount(1);
+const ready = (page: Page) => expect(page.locator(READY)).toHaveCount(1);
 const primary = (page: Page) => page.getByTestId("primary-action");
 
 /** `qpdf --qdf` of a file: streams decompressed, object streams off, so a plain byte search sees everything but picture data. */
@@ -88,7 +90,7 @@ test.describe("Redact", () => {
     await expect(page.getByTestId("rd-hitbox").first()).toBeAttached();
     await page.getByTestId("rd-show").first().click();
     await expect(primary(page)).toHaveText("Redact 5 items");
-    await expect(page.getByTestId("rd-after")).toContainText("search for a word you redacted");
+    await expect(page.getByTestId("rd-after")).toContainText("search for a redacted word");
     await primary(page).click();
     const dl = await saveRedacted(page);
     expect(dl.name).toBe("redact-sample-redacted.pdf");

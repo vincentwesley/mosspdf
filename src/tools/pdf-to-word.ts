@@ -5,8 +5,9 @@ import { store } from "../core/store";
 import { PdfError, type OpResult } from "../ops/types";
 import { h, plural } from "../ui/dom";
 import { radioGroup } from "../ui/fields";
-import { base } from "./pages";
-import type { Ctx, ToolDef } from "./types";
+import { base } from "./pagehelp";
+import { part, type Part } from "./parts";
+import type { Ctx } from "./types";
 
 // pdf.js operator codes (OPS in pdf.mjs; it is lazy-loaded so the values are copied here).
 const SAVE = 10, RESTORE = 11, TRANSFORM = 12, IMG = 85, IMG_INLINE = 86, IMG_REPEAT = 88;
@@ -63,7 +64,7 @@ async function pagePics(page: PDFPageProxy, ops: { fnArray: number[]; argsArray:
   return out;
 }
 
-const ui = (ctx: Ctx) => ctx.local(() => {
+const ui = (ctx: Ctx) => part(ctx, "docx", () => {
   const scan = h("p", { class: "hs-banner hs-banner--warn", hidden: true, attrs: { role: "note", "data-testid": "ptw-scan" } });
   const mode = radioGroup({
     name: "ptw-mode", legend: "How to build the paragraphs", value: "flow", testid: (v) => `ptw-${v}`,
@@ -76,16 +77,11 @@ const ui = (ctx: Ctx) => ctx.local(() => {
   return { scan, mode, pics, root: h("div", { class: "ptw" }, mode.el, pics.el, h("p", { class: "field__hint", text: "Keeps text, headings, bold and italic, and pictures. Exact layout, columns and tables are not kept." }), scan) };
 });
 
-export const pdfToWord: ToolDef = {
-  id: "pdf-to-word", title: "PDF to Word", heading: "Turn a PDF into a Word file", group: "Convert",
-  blurb: "Turn the text into an editable .docx.",
-  lede: "Get a PDF as an editable .docx with paragraphs, headings, bold and italic, and pictures. Each page starts on a new page.",
-  how: "Add a PDF, then save its text as an editable Word file.",
-  accepts: "pdf", batch: true,
-  next: [],
+/** The "Word" part of Convert. */
+export const pdfToWord: Part = {
+  key: "docx", label: "Word", about: "An editable .docx with headings, bold, italic and pictures.",
   options: (ctx) => ui(ctx).root,
-  whyDisabled: () => "Add a PDF first.",
-  primaryLabel: () => "Make Word file",
+  primaryLabel: () => "Convert to Word",
   async run(ctx): Promise<OpResult[]> {
     const u = ui(ctx);
     const f = ctx.file!;

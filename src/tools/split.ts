@@ -3,7 +3,7 @@ import { parseRanges } from "../ops/ranges";
 import type { SplitMode } from "../ops/types";
 import { h, plural } from "../ui/dom";
 import { numberField, radioGroup, textField } from "../ui/fields";
-import { compress, pdfLossWarnings } from "./pages";
+import { compress, pdfLossWarnings } from "./pagehelp";
 import type { Ctx, ToolDef } from "./types";
 
 type Mode = "ranges" | "every" | "size" | "bookmarks";
@@ -49,7 +49,7 @@ function plan(ctx: Ctx): { mode: SplitMode; parts: number[][] | null } | null {
 }
 
 export const split: ToolDef = {
-  id: "split", title: "Split", heading: "Split a PDF", group: "Organize",
+  id: "split", title: "Split", heading: "Split a PDF", group: "Pages and files",
   blurb: "Cut a PDF into parts.",
   lede: "Cut one PDF into several smaller files.",
   how: "Add a PDF, choose how to cut it, then save the parts.",
@@ -79,7 +79,12 @@ export const split: ToolDef = {
   },
   warnings: pdfLossWarnings,
   ready: (ctx) => !!plan(ctx),
-  whyDisabled: (ctx) => (ctx.file ? "Check the split settings above." : "Add a PDF first."),
+  whyDisabled(ctx) {
+    if (!ctx.file) return "Add a PDF first.";
+    const u = ui(ctx);
+    const mode = u.mode.value() as Mode;
+    return mode === "ranges" ? "Type the pages for each file, for example 1-3, 5." : mode === "every" ? "Type how many pages go in each file." : mode === "size" ? "Type the largest file size." : "Choose how to split.";
+  },
   primaryLabel(ctx) { const n = plan(ctx)?.parts?.length; return n ? `Split into ${plural(n, "file")}` : "Split PDF"; },
   run: (ctx) => ops.split(ctx.file!, plan(ctx)!.mode, ctx.o),
 };

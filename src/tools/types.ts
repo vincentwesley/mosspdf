@@ -4,8 +4,11 @@ import type { CallOptions } from "../core/rpc";
 import type { InFile, OpResult, PdfError } from "../ops/types";
 import type { PageItem } from "../ui/pagegrid";
 
-export const GROUPS = ["Workflows", "Organize", "Convert", "Edit", "Protect", "Fill and sign", "OCR", "Privacy", "Compare"] as const;
+/** Home groups in display order (sentence case labels; `ToolDef.group` and `ToolMeta.group` use the label). "Workflows" renders as its own row at the bottom. */
+export const GROUPS = ["Pages and files", "Convert", "Edit", "Fill and sign", "Protect", "Fix and check", "Workflows"] as const;
 export type GroupName = (typeof GROUPS)[number];
+/** Stable ids for the groups (CSS hooks, anchors, `data-group`): the label's slug. */
+export const GROUP_ID: Record<GroupName, string> = { "Pages and files": "pages", Convert: "convert", Edit: "edit", "Fill and sign": "fill", Protect: "protect", "Fix and check": "fix", Workflows: "workflows" };
 
 /** What a tool takes in. pdf: one PDF (a new one replaces it); pdfs: any number, reorderable; images: JPG/PNG/WebP, reorderable; pdf-pair: exactly two PDFs, labelled Original / Changed. */
 export type Accepts = "pdf" | "pdfs" | "images" | "pdf-pair";
@@ -34,6 +37,8 @@ export interface Ctx {
   setPagesOpen(open: boolean): void;
   /** Redraw the grid after changing `items` (extract selecting from text). */
   syncGrid(): void;
+  /** Presets from the route query (`#/convert?to=docx` gives `params.get("to") === "docx"`). Read-only; empty when the route has no query. Untrusted text: match it against an allow-list. */
+  readonly params: URLSearchParams;
   /** Output settings. */
   readonly producerCredit: boolean;
   /** Re-evaluate the action bar and `sync` after an option changed. Call it from your inputs' `input` events. */

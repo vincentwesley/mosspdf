@@ -16,7 +16,7 @@ async function build(page: Page, name: string) {
   for (const tool of ["rotate", "page-numbers", "compress"]) {
     await page.getByTestId("wfc-add").selectOption(tool);
     await page.getByTestId("wfc-add-btn").click();
-    if (tool === "page-numbers") await page.getByTestId("format-select").selectOption("Page {n} of {total}");
+    if (tool === "page-numbers") await page.getByTestId("format-Page {n} of {total}").check();
   }
   await expect(page.getByTestId("primary-action")).toBeEnabled();
   await page.getByTestId("primary-action").click();
@@ -56,6 +56,39 @@ test.describe("My workflows", () => {
     await page.getByTestId("palette-open").click();
     await page.getByTestId("palette-input").fill("Tidy");
     await expect(page.getByTestId("palette-option").first()).toContainText("Tidy scans");
+  });
+  test("A-E2E-WF4 a stored v1 flow (positional vals) still runs with the right settings", async ({ page }) => {
+    const flow = {
+      id: "oldflow1", name: "Old v1 flow",
+      steps: [
+        // turn left, all pages
+        { tool: "rotate", vals: [false, true, false, true, false, ""] },
+        // OLDMARK, 40%, 45 degrees, 64 pt, red, on top, all pages
+        { tool: "watermark", vals: ["OLDMARK", "40", false, true, false, false, "30", "64", "#cc0000", true, false, true, false, ""] },
+        // top right, "Page {n} of {total}", start 1, 12 pt, 12.7 mm, no mirror, all pages
+        { tool: "page-numbers", vals: [false, false, true, false, false, false, "Page {n} of {total}", "Page {n} of {total}", "1", "12", "12.7", false, true, false, false, ""] },
+      ],
+    };
+    await loadApp(page, "/");
+    await page.evaluate((f) => localStorage.setItem("mosspdf.workflows", JSON.stringify([f])), flow);
+    await loadApp(page, "/");
+    const tile = page.locator('[data-testid^="tile-wf-u-"]');
+    await expect(tile).toHaveCount(1);
+    await expect(tile).toContainText("Old v1 flow");
+    await tile.click();
+    await add(page, "plain-3p");
+    await readyRows(page, 1);
+    await page.getByTestId("primary-action").click();
+    await done(page);
+    await expect(page.getByTestId("toast")).toHaveCount(0); // no "setting(s) reset" notice
+    const dl = await downloadAndCheck(page, () => page.getByTestId("result-download").first().click());
+    const pages = await readPdf(dl.bytes);
+    expect(pages).toHaveLength(3);
+    for (const [i, p] of pages.entries()) {
+      expect(p.rotate).toBe(270);
+      expect(p.text).toContain("OLDMARK");
+      expect(p.text).toContain(`Page ${i + 1} of 3`);
+    }
   });
 });
 

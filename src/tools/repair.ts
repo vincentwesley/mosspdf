@@ -2,7 +2,7 @@ import type { RepairResult } from "../ops/types-m3";
 import { h, plural } from "../ui/dom";
 import type { Ctx, ToolDef } from "./types";
 
-const ui = (ctx: Ctx) => ctx.local(() => ({ box: h("div", { class: "repair", attrs: { "data-testid": "repair-report" } }), last: undefined as RepairResult | undefined, fileId: 0 }));
+const ui = (ctx: Ctx) => ctx.local(() => ({ box: h("div", { class: "repair", attrs: { "data-testid": "repair-report", "data-output": "" } }), last: undefined as RepairResult | undefined, fileId: 0 }));
 
 function show(ctx: Ctx) {
   const u = ui(ctx);
@@ -20,14 +20,15 @@ function show(ctx: Ctx) {
 }
 
 export const repair: ToolDef = {
-  id: "repair", title: "Repair", heading: "Repair a PDF", group: "Protect",
+  id: "repair", title: "Repair", heading: "Repair a PDF", group: "Fix and check",
   blurb: "Fix a damaged PDF.",
   lede: "Try to rescue a PDF that will not open properly.",
   how: "Add a PDF that will not open. MossPDF rebuilds it and saves what it can recover.",
-  next: ["compress", "organize", "ocr", "protect", "page-numbers"],
+  next: ["compress", "pages", "ocr", "password", "page-numbers"],
   accepts: "pdf", batch: true,
   options(ctx) { show(ctx); return ui(ctx).box; },
   sync: show,
+  whyDisabled: () => "Add the damaged PDF first.",
   primaryLabel: () => "Repair PDF",
   async run(ctx) {
     const u = ui(ctx);

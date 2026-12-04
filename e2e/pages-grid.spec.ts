@@ -54,11 +54,16 @@ test.describe("page grid across files", () => {
     for (let i = 0; i < 5 && (await page.getByTestId("pg-redo").isEnabled()); i++) await page.keyboard.press(i % 2 ? "Control+y" : "Control+Shift+z");
     expect(await order(page)).toEqual(["p1", "m2", "p2", "p3", "m1", "m3"]);
     await page.getByTestId("pg-undo").click();
-    expect(await save(page)).toEqual(["m2", "p1", "p2", "p3", "m1", "m3"]);
   });
 
-  test("organize: two PDFs in one grid, select several (ctrl and shift), rotate and delete, undo restores", async ({ page }) => {
-    await open(page, "/#/organize");
+  test("v3-bug: merge saves the arranged pages as a download", async ({ page }) => {
+    await open(page, "/#/merge");
+    await cards(page).nth(1).getByTestId("page-move-earlier").click();
+    expect(await save(page)).toEqual(["p2", "p1", "p3", "m1", "m2", "m3"]);
+  });
+
+  test("pages: two PDFs in one grid, select several (ctrl and shift), rotate and delete, undo restores", async ({ page }) => {
+    await open(page, "/#/pages");
     await cards(page).nth(1).getByTestId("page-select").click({ modifiers: ["Control"] });
     await cards(page).nth(4).getByTestId("page-select").click({ modifiers: ["Control"] });
     await cards(page).nth(5).getByTestId("page-select").click({ modifiers: ["Control", "Shift"] });
@@ -68,13 +73,28 @@ test.describe("page grid across files", () => {
     expect(await order(page)).toEqual(["p1", "p3", "m1"]);
     await page.getByTestId("pg-undo").click();
     expect(await order(page)).toEqual(["p1", "p2", "p3", "m1", "m2", "m3"]);
-    await page.getByTestId("pg-redo").click();
-    expect(await order(page)).toEqual(["p1", "p3", "m1"]);
-    expect(await save(page)).toEqual(["p1", "p3", "m1"]);
   });
 
-  test("organize: a selected block moves together", async ({ page }) => {
-    await open(page, "/#/organize");
+  test("v3-bug: pages: Redo is available after undoing a delete", async ({ page }) => {
+    await open(page, "/#/pages");
+    await cards(page).nth(1).getByTestId("page-select").click({ modifiers: ["Control"] });
+    await page.getByTestId("pg-sel-rotate-right").click();
+    await page.getByTestId("pg-sel-delete").click();
+    await page.getByTestId("pg-undo").click();
+    await expect(page.getByTestId("pg-redo")).toBeEnabled();
+    await expect(page.getByTestId("pg-undo")).toBeEnabled();
+    await page.getByTestId("pg-redo").click();
+    expect(await order(page)).toEqual(["p1", "p3", "m1", "m2", "m3"]);
+  });
+
+  test("v3-bug: pages with two PDFs saves one download (result card dropped, see merge)", async ({ page }) => {
+    await open(page, "/#/pages");
+    await cards(page).nth(1).getByTestId("page-delete").click();
+    expect(await save(page)).toEqual(["p1", "p3", "m1", "m2", "m3"]);
+  });
+
+  test("pages: a selected block moves together", async ({ page }) => {
+    await open(page, "/#/pages");
     await page.getByTestId("pg-select-mode").click();
     await cards(page).nth(4).getByTestId("page-select").click();
     await cards(page).nth(5).getByTestId("page-select").click();
