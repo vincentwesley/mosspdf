@@ -4,9 +4,9 @@ import type { Snap } from "./optsnap";
 
 const PREFIX = "mosspdf.opts.";
 /** Never remembered, whatever the tool says: they hold something private or must be set fresh each time. */
-const NEVER = new Set(["sign", "redact", "fill", "create-form", "password", "protect", "unprotect"]);
+const NEVER = new Set(["sign", "redact", "fill", "create-form", "password", "protect", "unprotect", "safety-scan"]);
 const KEY_OK = /^[A-Za-z0-9_-]{1,40}$/;
-const SECRET = /pass|pwd|secret/i;
+const SECRET = /pass|pwd|secret|(^|[-_])pw([-_]|$)/i;
 const MAX_KEYS = 60, MAX_VAL = 200;
 
 /** `remember` is the tool's meta flag (`remember: false` opts out). */

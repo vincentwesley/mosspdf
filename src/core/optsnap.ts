@@ -9,7 +9,9 @@ type Ctl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 const SKIP = /^(password|file|button|submit|reset|image)$/;
 
 /** Every readable control under `root`, in DOM order. */
-export const ctls = (root: HTMLElement): Ctl[] => [...root.querySelectorAll<Ctl>("input,select,textarea")].filter((c) => !(c instanceof HTMLInputElement && SKIP.test(c.type)));
+/** Password fields are skipped by their autocomplete hint too: passwordField's Show button flips `type` to "text", so the type alone is not enough. */
+const isSecret = (c: Ctl): boolean => c instanceof HTMLInputElement && (SKIP.test(c.type) || /password/.test(c.autocomplete) || c.dataset.secret !== undefined);
+export const ctls = (root: HTMLElement): Ctl[] => [...root.querySelectorAll<Ctl>("input,select,textarea")].filter((c) => !isSecret(c));
 const isTick = (c: Ctl): c is HTMLInputElement => c instanceof HTMLInputElement && (c.type === "checkbox" || c.type === "radio");
 const isRadio = (c: Ctl): c is HTMLInputElement => isTick(c) && c.type === "radio";
 const keyOf = (c: Ctl): string => (isRadio(c) ? c.name : c.dataset.key || c.id);

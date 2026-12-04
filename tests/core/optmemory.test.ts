@@ -16,7 +16,7 @@ describe("optmemory", () => {
     expect(loadOpts("compress")).toEqual({ level: "strong", flag: true });
   });
   it("never keeps password-like keys", () => {
-    saveOpts("watermark", { "wm-text": "DRAFT", "pw-password": "x", secret: "y" });
+    saveOpts("watermark", { "wm-text": "DRAFT", "pw-password": "x", secret: "y", "pw-owner": "z", "pw-new": "n" });
     expect(loadOpts("watermark")).toEqual({ "wm-text": "DRAFT" });
   });
   it("ignores corrupt or hostile storage", () => {
@@ -35,7 +35,7 @@ describe("optmemory", () => {
     expect(() => clearOpts("nup")).not.toThrow();
   });
   it("opts out sensitive tools and remember:false", () => {
-    for (const id of ["sign", "redact", "fill", "create-form", "password", "protect", "unprotect"]) expect(remembers(id)).toBe(false);
+    for (const id of ["sign", "redact", "fill", "create-form", "password", "protect", "unprotect", "safety-scan"]) expect(remembers(id)).toBe(false);
     expect(remembers("compress")).toBe(true);
     expect(remembers("compress", false)).toBe(false);
   });
