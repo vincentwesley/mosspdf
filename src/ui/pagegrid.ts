@@ -6,6 +6,17 @@ import { icon, type IconName } from "./icons";
 import { history, rangeBetween, shiftSelected, shownSize } from "./gridlogic";
 import { sortable } from "./sortable";
 import { dlg } from "./dialog";
+import { pruneFile, thumbKey, thumbs } from "../core/thumbcache";
+
+/** Thumbnail sizes: grid minimum width (`--thumb`) and the width the page is rendered at, in CSS px. Remembered in localStorage `mosspdf.thumb`. */
+const SIZES = { S: { min: "8rem", px: 140 }, M: { min: "11rem", px: 220 }, L: { min: "16rem", px: 320 } } as const;
+type SizeKey = keyof typeof SIZES;
+const loadSize = (): SizeKey => { try { const v = localStorage.getItem("mosspdf.thumb"); if (v === "S" || v === "M" || v === "L") return v; } catch { /* storage blocked */ } return "M"; };
+const idle = (fn: () => void): (() => void) => {
+  if ("requestIdleCallback" in window) { const id = requestIdleCallback(fn, { timeout: 1500 }); return () => cancelIdleCallback(id); }
+  const id = setTimeout(fn, 120);
+  return () => clearTimeout(id);
+};
 
 /** `blank`: a new empty page (size in points as shown, before `rotate`) that sits next to `file`'s page `page`; it has no page of its own. */
 export interface PageItem { id: number; file: LoadedFile; page: number; rotate: number; selected: boolean; blank?: { w: number; h: number } }
@@ -36,8 +47,27 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
   const known = new Set<number>();
   let tags = new Map<string | number, number>(), anchor = -1, selectMode = false;
   const snap = (): Snap => ({ order: o.items().slice(), rot: o.items().map((i) => i.rotate) });
+  let size = loadSize();
+  const blit = (to: HTMLCanvasElement, from: CanvasImageSource & { width: number; height: number }) => {
+    to.width = from.width; to.height = from.height;
+    to.getContext("2d")?.drawImage(from, 0, 0);
+  };
+  const sizeBar = h("fieldset", { class: "pg-size", attrs: { "data-testid": "pg-size" } }, h("legend", { text: "Thumbnails" }),
+    ...(Object.keys(SIZES) as SizeKey[]).map((k) => {
+      const input = h("input", { type: "radio", attrs: { name: `pg-size-${uid++}`, value: k, "data-testid": `pg-size-${k}` } }) as HTMLInputElement;
+      input.checked = k === size;
+      input.addEventListener("change", () => {
+        size = k;
+        try { localStorage.setItem("mosspdf.thumb", k); } catch { /* storage blocked */ }
+        applySize();
+        for (const [id, c] of cards) { const it = o.items().find((x) => x.id === id); if (it && c.key) { c.key = ""; draw(it, c); } } // only cards on screen (offscreen ones have no key) redraw
+      });
+      return h("label", { attrs: { "aria-label": { S: "Small", M: "Medium", L: "Large" }[k] } }, input, h("span", { attrs: { "aria-hidden": "true" }, text: k }));
+    }));
   const sel = () => o.items().filter((i) => i.selected);
   const ul = h("ul", { class: "pg-grid", attrs: { role: "list", "data-testid": "page-grid", "aria-label": "Pages" } });
+  const applySize = () => ul.style.setProperty("--thumb", SIZES[size].min); // CSSOM: no style attribute under our CSP
+  applySize();
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) {
       const item = byLi.get(e.target);
@@ -62,10 +92,33 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
       c.li.classList.add("is-drawn");
       return;
     }
+    pruneFile(item.file.id, item.file.rev);
+    const ck = thumbKey(item.file.id, item.file.rev, item.page, item.rotate, size);
+    const hit = thumbs.get(ck);
+    if (hit) { blit(c.canvas, hit); c.li.classList.add("is-drawn"); return; }
+    // quick first paint at a third of the width, then the sharp render off-screen and swapped in when idle
+    let dead = false, stop: (() => void) | undefined;
+    c.cancel = () => { dead = true; stop?.(); };
+    const px = SIZES[size].px;
     store.doc(item.file).then((doc) => {
-      const r = renderThumb(doc, item.page, item.rotate, c.canvas, 220);
-      c.cancel = r.cancel;
-      return r.done.then(() => { if (c.key === key) c.li.classList.add("is-drawn"); });
+      if (dead) return;
+      const r1 = renderThumb(doc, item.page, item.rotate, c.canvas, Math.round(px / 3));
+      stop = r1.cancel;
+      return r1.done.then(() => {
+        if (dead) return;
+        c.li.classList.add("is-drawn");
+        stop = idle(() => {
+          if (dead) return;
+          const off = document.createElement("canvas");
+          const r2 = renderThumb(doc, item.page, item.rotate, off, px);
+          stop = r2.cancel;
+          void r2.done.then(async () => {
+            if (dead) return;
+            blit(c.canvas, off);
+            thumbs.put(ck, await createImageBitmap(off));
+          }).catch((e) => console.warn("thumbnail failed", e));
+        });
+      });
     }).catch((e) => { console.warn("thumbnail failed", e); c.key = ""; });
   }
   function release(c: Card) { // free offscreen canvases
@@ -240,7 +293,7 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
     del: tbtn("Delete", removeSel, "pg-sel-delete"),
     count: h("span", { class: "pg-bar__count", attrs: { "data-testid": "pg-sel-count" } }),
   } : null;
-  const wrap = h("div", { class: "pg-wrap" }, ...(tb ? [h("div", { class: "pg-bar", attrs: { role: "toolbar", "aria-label": "Page tools" } }, ...Object.values(tb))] : []), ul);
+  const wrap = h("div", { class: "pg-wrap" }, h("div", { class: "pg-bar", attrs: { ...(tb ? { role: "toolbar", "aria-label": "Page tools" } : {}) } }, ...(tb ? Object.values(tb) : []), sizeBar), ul);
   const keys = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement | null;
     if (!wrap.isConnected || wrap.closest("[hidden]") || e.altKey || pvDlg?.open) return;
@@ -291,6 +344,7 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
       const sz = itemSize(item);
       const [w, hh] = sz ? [sz.w, sz.h] : [3, 4];
       c.skel.style.setProperty("--ar", `${w} / ${hh}`);
+      c.thumb.style.setProperty("--ar", `${w} / ${hh}`);
       c.skel.classList.toggle("pg__skel--wide", w / hh > 0.75);
       c.skel.lastElementChild!.textContent = String(i + 1);
       c.src.textContent = item.blank ? "new blank page" : o.showFile || many ? `${item.file.name}, p. ${item.page}` : item.page !== i + 1 ? `was ${item.page}` : "";
