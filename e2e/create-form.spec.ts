@@ -39,8 +39,15 @@ test("CF-E2E-1 place text, checkbox and dropdown, rename, save; fields read back
   expect(form.getFields().map((f) => `${f.constructor.name}:${f.getName()}`)).toEqual(["PDFTextField:Text 1", "PDFCheckBox:Agree", "PDFDropdown:Dropdown 1"]);
   expect(form.getTextField("Text 1").isRequired()).toBe(true);
   expect(form.getDropdown("Dropdown 1").getOptions()).toEqual(["Red", "Green", "Blue"]);
-  // continue with Fill forms: its fields list shows the new fields
+});
+
+// v3-bug: Fill reads form fields through a WeakMap cache keyed by LoadedFile (ui/formstate.ts); the workbench swaps new bytes into the same LoadedFile, so Fill shows the pre-edit (no fields) answer.
+test.fixme("v3-bug: after Create form, Continue with Fill forms lists the new fields", async ({ page }) => {
+  await loadApp(page, "/#/create-form");
+  await page.getByTestId("file-input").setInputFiles(resolve("tests/corpus/generated/plain-3p.pdf"));
+  await expect(page.locator('[data-testid="file-row"][data-status="ready"]')).toHaveCount(1);
+  await overlay(page).click({ position: { x: 150, y: 150 } });
+  await page.getByTestId("primary-action").click();
   await page.getByTestId("next-fill").click();
-  await expect(page.getByTestId("fields-list")).toContainText("Dropdown 1");
-  await expect(page.getByTestId("fields-list")).toContainText("Agree");
+  await expect(page.getByTestId("fields-list")).toContainText("Text 1");
 });

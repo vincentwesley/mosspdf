@@ -22,7 +22,7 @@ const primary = (page: Page) => page.getByTestId("primary-action");
 const KINDS = ["javascript", "open-action", "additional-actions", "launch", "embedded-file", "file-attachment", "submit-form", "import-data", "uri", "go-to-remote", "go-to-embedded", "rich-media", "xfa"];
 
 async function protectWith(page: Page, pw: string) {
-  await loadApp(page, "/#/protect");
+  await loadApp(page, "/#/password?do=add");
   await addFixture(page, "plain-3p");
   await ready(page);
   await page.getByTestId("pw-input").fill(pw);
@@ -43,7 +43,7 @@ test.describe("passwords", () => {
   });
 
   test("@A-PWD-1 mismatch blocks the button; separate owner password and limits are applied", async ({ page }) => {
-    await loadApp(page, "/#/protect");
+    await loadApp(page, "/#/password?do=add");
     await addFixture(page, "plain-3p");
     await ready(page);
     await expect(primary(page)).toBeDisabled();
@@ -59,7 +59,7 @@ test.describe("passwords", () => {
     await expect(page.getByTestId("pw-input")).toHaveAttribute("autocomplete", "new-password");
     await page.getByTestId("more-options").locator("summary").click();
     await page.getByTestId("perm-print").uncheck();
-    await expect(page.getByTestId("owner-msg")).toContainText("separate owner password");
+    await expect(page.getByTestId("owner-msg")).toContainText("separate permissions password");
     await expect(primary(page)).toBeDisabled();
     await page.getByTestId("owner-input").fill("boss-pass");
     await expect(primary(page)).toBeEnabled();
@@ -73,7 +73,7 @@ test.describe("passwords", () => {
 
   test("@A-E2E-4 keyboard only: add password", async ({ page }) => {
     test.skip(isMobile(), "keyboard-only is for desktop input");
-    await loadApp(page, "/#/protect");
+    await loadApp(page, "/#/password?do=add");
     await addFixture(page, "plain-3p");
     await ready(page);
     await page.getByTestId("pw-input").focus();
@@ -93,12 +93,12 @@ test.describe("passwords", () => {
   });
 
   test("@A-PWD-2 remove password with the right password gives an unencrypted file", async ({ page }) => {
-    await loadApp(page, "/#/unprotect");
+    await loadApp(page, "/#/password?do=remove");
     await addFixture(page, "encrypted-aes256");
     await unlock(page, "test-pass");
     await expect(page.getByTestId("pw-input")).toHaveValue("test-pass");
     await expect(page.getByTestId("pw-input")).toHaveAttribute("autocomplete", "current-password");
-    await expect(page.locator(".protect")).toContainText("MossPDF can only remove a password you know.");
+    await expect(page.locator(".protect")).toContainText("MossPDF only removes a password you know");
     await primary(page).click();
     const dl = await downloadAndCheck(page, () => page.getByTestId("result-download").click());
     expect(showEncryption(dl.bytes).out).toMatch(/not encrypted/);
@@ -106,7 +106,7 @@ test.describe("passwords", () => {
   });
 
   test("@A-PWD-2 wrong password: inline error, focus on the field, nothing downloads", async ({ page }) => {
-    await loadApp(page, "/#/unprotect");
+    await loadApp(page, "/#/password?do=remove");
     await addFixture(page, "encrypted-aes256");
     await unlock(page, "test-pass");
     await page.getByTestId("pw-input").fill("nope");
@@ -118,12 +118,12 @@ test.describe("passwords", () => {
   });
 
   test("@A-PWD-2 owner-only restricted file without the owner password is refused", async ({ page }) => {
-    await loadApp(page, "/#/unprotect");
+    await loadApp(page, "/#/password?do=remove");
     await addFixture(page, "restricted-owner-only");
     await ready(page);
     await page.getByTestId("pw-input").fill("not-the-owner-password");
     await primary(page).click();
-    await expect(page.getByTestId("pw-msg")).toContainText("owner password");
+    await expect(page.getByTestId("pw-msg")).toContainText("permissions password");
     await expect(page.getByTestId("result-row")).toHaveCount(0);
     await page.getByTestId("pw-input").fill("owner-pass");
     await primary(page).click();
@@ -146,7 +146,9 @@ test.describe("safety", () => {
     const dl = await downloadAndCheck(page, () => primary(page).click());
     expect(dl.name).toBe("risk-everything-clean.pdf");
     expect(qpdfCheck(dl.path).ok).toBe(true);
-    await expect(page.getByTestId("rescan").getByTestId("nothing-risky")).toBeVisible();
+    // v3: the cleaned copy becomes the working file, so the scan re-runs on it in place
+    await expect(page.getByTestId("nothing-risky")).toBeVisible();
+    await expect(page.getByTestId("risky-found")).toHaveCount(0);
     // the cleaned file, scanned on its own
     await add(page, dl.path);
     await expect(page.getByTestId("nothing-risky").first()).toBeVisible();
@@ -160,8 +162,9 @@ test.describe("safety", () => {
     await expect(page.getByTestId("risky-found")).toBeVisible();
     await page.getByTestId("keep-links").check();
     await downloadAndCheck(page, () => primary(page).click());
-    await expect(page.getByTestId("rescan")).toContainText("kept, as you asked");
-    await expect(page.getByTestId("rescan").getByTestId("nothing-risky")).toBeVisible();
+    // v3: the cleaned copy is the working file; only the two web links are left in it
+    await expect(page.locator("[data-testid=scan-item][data-kind=uri]")).toHaveCount(2);
+    for (const k of KINDS.filter((k) => k !== "uri")) await expect(page.locator(`[data-testid=scan-item][data-kind=${k}]`), k).toHaveCount(0);
   });
 
   test("@A-SAF-3 a clean file says nothing risky was found", async ({ page }) => {
@@ -196,15 +199,15 @@ test.describe("repair", () => {
 });
 
 const AXE_VIEWS: { name: string; route: string; open: (page: Page) => Promise<void> }[] = [
-  { name: "protect empty", route: "/#/protect", open: async () => undefined },
-  { name: "protect form", route: "/#/protect", open: async (page) => {
+  { name: "protect empty", route: "/#/password?do=add", open: async () => undefined },
+  { name: "protect form", route: "/#/password?do=add", open: async (page) => {
     await addFixture(page, "plain-3p");
     await ready(page);
     await page.getByTestId("more-options").locator("summary").click();
     await page.getByTestId("pw-input").fill("short");
     await page.getByTestId("pw-confirm").fill("shor");
   } },
-  { name: "unprotect error", route: "/#/unprotect", open: async (page) => {
+  { name: "unprotect error", route: "/#/password?do=remove", open: async (page) => {
     await addFixture(page, "encrypted-aes256");
     await unlock(page, "test-pass");
     await page.getByTestId("pw-input").fill("nope");
@@ -221,7 +224,7 @@ const AXE_VIEWS: { name: string; route: string; open: (page: Page) => Promise<vo
     await ready(page);
     await page.getByTestId("risky-found").waitFor(); // not expect().toBeVisible(): that pairing crashes Firefox in the following axe run
     await downloadAndCheck(page, () => primary(page).click());
-    await page.getByTestId("rescan").waitFor(); // not expect().toBeVisible(): that pairing crashes Firefox in the following axe run
+    await page.getByTestId("nothing-risky").waitFor(); // not expect().toBeVisible(): that pairing crashes Firefox in the following axe run
   } },
   { name: "repair", route: "/#/repair", open: async (page) => {
     await addFixture(page, "truncated");
