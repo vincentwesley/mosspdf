@@ -161,7 +161,8 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     ].map((t) => h("li", { text: t }))));
   const grid = gridOpts ? pageGrid({
     items: () => ctx.items, set: (p) => { ctx.items = p; }, selectable: !!gridOpts.selectable, showFile: !!gridOpts.showFile,
-    onChange: () => { ctx.dirty = true; results = []; tool.onItems?.(ctx); update(false); },
+    onChange: () => { ctx.dirty = true; if (!adopting) results = []; // adopting swaps the files under the grid, which it reports as an outside change
+      tool.onItems?.(ctx); update(false); },
   }) : null;
   if (grid) gridBox.append(grid.el, kbd);
   if (tool.run) pushRecent(tool.id);
@@ -171,7 +172,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
   function syncItems() {
     if (!grid) return;
     const files = ready();
-    const key = files.map((f) => `${f.id}:${f.info?.pageCount}`).join("|");
+    const key = files.map((f) => `${f.id}.${f.rev ?? 0}:${f.info?.pageCount}`).join("|");
     if (key === itemsKey) return;
     itemsKey = key;
     ctx.dirty = false;
@@ -262,6 +263,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
       status.textContent = "";
       if (tool.options && remember) saveOpts(tool.id, opts);
       await adopt(ins, opts);
+      status.textContent = ""; // adopting ran update() while busy, which put the last progress line back
       announce(`Done. ${results.length === 1 ? "1 file" : `${results.length} files`} ready to download.`);
     } catch (e) {
       const cancelled = e instanceof PdfError && e.code === "cancelled";

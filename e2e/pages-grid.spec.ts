@@ -56,8 +56,7 @@ test.describe("page grid across files", () => {
     await page.getByTestId("pg-undo").click();
   });
 
-  // v3-bug: merge result card dropped after save (workspace.ts update() clears results when the file set changes, adopting is already false)
-  test.fixme("v3-bug: merge saves the arranged pages as a download", async ({ page }) => {
+  test("v3-bug: merge saves the arranged pages as a download", async ({ page }) => {
     await open(page, "/#/merge");
     await cards(page).nth(1).getByTestId("page-move-earlier").click();
     expect(await save(page)).toEqual(["p2", "p1", "p3", "m1", "m2", "m3"]);
@@ -76,8 +75,7 @@ test.describe("page grid across files", () => {
     expect(await order(page)).toEqual(["p1", "p2", "p3", "m1", "m2", "m3"]);
   });
 
-  // v3-bug: after Undo of a Delete the grid's Undo and Redo are both disabled (history wiped); the rotate step can no longer be undone and the delete cannot be redone.
-  test.fixme("v3-bug: pages: Redo is available after undoing a delete", async ({ page }) => {
+  test("v3-bug: pages: Redo is available after undoing a delete", async ({ page }) => {
     await open(page, "/#/pages");
     await cards(page).nth(1).getByTestId("page-select").click({ modifiers: ["Control"] });
     await page.getByTestId("pg-sel-rotate-right").click();
@@ -89,7 +87,7 @@ test.describe("page grid across files", () => {
     expect(await order(page)).toEqual(["p1", "p3", "m1", "m2", "m3"]);
   });
 
-  test.fixme("v3-bug: pages with two PDFs saves one download (result card dropped, see merge)", async ({ page }) => {
+  test("v3-bug: pages with two PDFs saves one download (result card dropped, see merge)", async ({ page }) => {
     await open(page, "/#/pages");
     await cards(page).nth(1).getByTestId("page-delete").click();
     expect(await save(page)).toEqual(["p1", "p3", "m1", "m2", "m3"]);

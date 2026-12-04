@@ -81,8 +81,7 @@ test("find blank pages: selects the blank pages by sensitivity, then deleting th
   await expect(primary(page)).toBeEnabled();
 });
 
-// v3-bug: Pages save never finishes (see tools3.spec.ts), so the saved file cannot be read back yet.
-test.fixme("find blank pages: the saved file has only the non-blank pages", async ({ page }) => {
+test("find blank pages: the saved file has only the non-blank pages", async ({ page }) => {
   await open(page, "/#/pages?do=find-blank", await scan());
   await expect(page.getByTestId("blank-status")).toContainText("3 blank pages selected", { timeout: 30_000 });
   await page.getByTestId("pg-sel-delete").click();

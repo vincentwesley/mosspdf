@@ -36,7 +36,7 @@
 .cat__title { font-weight: 600; overflow-wrap: anywhere; }
 .cat__blurb { display: none; grid-column: 2; font-size: 0.85rem; color: var(--fg-muted); }
 .cat__why { grid-column: 2; font-size: 0.75rem; color: var(--fg-muted); }
-.cat__link.is-dim { opacity: 0.6; }
+.cat__link.is-dim .cat__title { color: var(--fg-muted); } /* dimmed by colour, not opacity: opacity would drop the small text under 4.5:1 */
 .cat__link.is-dim .cat__ico { color: var(--fg-muted); }
 .cat__link.is-drop { outline: 3px solid var(--accent); outline-offset: 2px; }
 .cat__link.is-drop::after { content: attr(data-drop); position: absolute; inset: 0; display: grid; place-items: center; padding: var(--s2); text-align: center; font-weight: 700; color: var(--accent-fg); background: var(--accent); }

@@ -25,6 +25,7 @@ body.is-dropping::after { content: "Drop to add"; position: fixed; inset: var(--
   .top__search kbd { display: none; }
   .top__btn { padding: 0; }
 }
+@media (max-width: 22rem) { .top { padding-inline: var(--s2); gap: var(--s1); } .top__right { gap: var(--s1); } .wordmark { font-size: var(--step-1); } } /* very narrow: wordmark + three 48px buttons must fit */
 
 .menu { position: fixed; inset: auto; top: 3.75rem; right: max(var(--s4), calc((100vw - var(--content-w)) / 2 + var(--s4))); margin: 0; padding: var(--s1); min-width: 12rem; color: var(--fg); background: var(--bg-elev); border: 2px solid var(--border-strong); border-radius: 0; }
 .menu:popover-open { display: grid; }

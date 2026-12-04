@@ -6,6 +6,8 @@ import { PdfError, type Inspection, type InFile, type OpResult, type PageSpec, t
 import type { CallOptions } from "./rpc";
 
 export interface LoadedFile {
+  /** Bumped whenever the bytes are swapped (replace); anything derived from the bytes keys on it. */
+  rev?: number;
   id: number; name: string; size: number; password?: string;
   /** PDF bytes. Empty for images: they stay as the original `blob`. */
   bytes: Uint8Array;
@@ -77,7 +79,7 @@ export const store = {
   async replace(f: LoadedFile, bytes: Uint8Array, name: string): Promise<void> {
     void f.doc?.then((d) => d.loadingTask.destroy()).catch(() => undefined);
     f.doc = undefined;
-    f.bytes = bytes; f.name = name; f.size = bytes.length; f.info = undefined;
+    f.bytes = bytes; f.name = name; f.size = bytes.length; f.info = undefined; f.rev = (f.rev ?? 0) + 1;
     await store.check(f);
   },
   /** Puts back files taken out with remove() (undo). */

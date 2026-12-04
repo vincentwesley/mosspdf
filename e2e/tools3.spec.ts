@@ -42,8 +42,7 @@ test("pages: delete, keep only selected and insert blank change the grid", async
   await expect(cards(page)).toHaveCount(2);
 });
 
-// v3-bug: Pages save never finishes (no result card, no error; the action bar stays on "Working… N of N"), with one or two files. Merge > Edit pages saves fine.
-test.fixme("pages: rotate selected, delete, keep selected and insert blank are saved with the right page count", async ({ page }) => {
+test("pages: rotate selected, delete, keep selected and insert blank are saved with the right page count", async ({ page }) => {
   await open(page, "/#/pages?do=rotate");
   await page.getByTestId("pg-select-mode").click();
   await cards(page).nth(1).getByTestId("page-select").click();

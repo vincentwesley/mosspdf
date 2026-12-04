@@ -23,7 +23,7 @@ export function itemSize(item: PageItem): { w: number; h: number } | undefined {
 }
 /** An empty page for after `prev`, as big as `prev` looks. */
 export const blankAfter = (prev: PageItem): PageItem => ({ ...newItem(prev.file, prev.page), blank: itemSize(prev) ?? { w: 595, h: 842 } });
-const keyOf = (i: PageItem) => `${i.file.id}:${i.page}:${i.rotate}:${i.blank ? 1 : 0}`;
+const keyOf = (i: PageItem) => `${i.file.id}.${i.file.rev ?? 0}:${i.page}:${i.rotate}:${i.blank ? 1 : 0}`;
 
 export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => void; selectable: boolean; showFile: boolean; onChange: () => void }) {
   const cards = new Map<number, Card>();
@@ -33,7 +33,8 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
   /** The last state sync() saw, and whether an action of this grid already put the step before it in the history. A change nobody here made (a tool editing `items`) is recorded and reported. */
   let last: Snap | undefined, recorded = false;
   const record = () => { hist.push(snap()); recorded = true; };
-  let known = new Set<number>(), tags = new Map<string | number, number>(), anchor = -1, selectMode = false;
+  const known = new Set<number>();
+  let tags = new Map<string | number, number>(), anchor = -1, selectMode = false;
   const snap = (): Snap => ({ order: o.items().slice(), rot: o.items().map((i) => i.rotate) });
   const sel = () => o.items().filter((i) => i.selected);
   const ul = h("ul", { class: "pg-grid", attrs: { role: "list", "data-testid": "page-grid", "aria-label": "Pages" } });
@@ -263,7 +264,7 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
     const items = o.items();
     const fresh = items.some((i) => !i.blank && !known.has(i.id)); // the files changed: fresh items, so the old history no longer applies
     if (fresh) { tags = new Map(); anchor = -1; hist.clear(); }
-    known = new Set(items.map((i) => i.id));
+    items.forEach((i) => known.add(i.id)); // ever seen, so an undo that brings a deleted page back is not a new file
     const many = new Set(items.map((i) => i.file.id)).size > 1;
     for (const i of items) if (!tags.has(i.file.id)) tags.set(i.file.id, tags.size);
     const live = new Set(items.map((i) => i.id));

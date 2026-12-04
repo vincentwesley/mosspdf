@@ -64,8 +64,7 @@ test("merge: bookmark-per-file is on by default and the merged file becomes the 
   await expect(page.getByTestId("file-row")).toContainText("merged.pdf");
 });
 
-// v3-bug: after Merge (and Pages) the result card never appears and the action bar stays on "Working… N of N"; only the working file changes. So the download cannot be read back.
-test.fixme("merge: one bookmark per file, with the file's own bookmarks nested under it", async ({ page }) => {
+test("merge: one bookmark per file, with the file's own bookmarks nested under it", async ({ page }) => {
   await loadApp(page, "/#/merge");
   await page.getByTestId("file-input").setInputFiles([corpus("plain-3p"), corpus("outline")]);
   await expect(page.locator('[data-testid="file-row"][data-status="ready"]')).toHaveCount(2);

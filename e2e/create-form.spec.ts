@@ -41,8 +41,7 @@ test("CF-E2E-1 place text, checkbox and dropdown, rename, save; fields read back
   expect(form.getDropdown("Dropdown 1").getOptions()).toEqual(["Red", "Green", "Blue"]);
 });
 
-// v3-bug: Fill reads form fields through a WeakMap cache keyed by LoadedFile (ui/formstate.ts); the workbench swaps new bytes into the same LoadedFile, so Fill shows the pre-edit (no fields) answer.
-test.fixme("v3-bug: after Create form, Continue with Fill forms lists the new fields", async ({ page }) => {
+test("v3-bug: after Create form, Continue with Fill forms lists the new fields", async ({ page }) => {
   await loadApp(page, "/#/create-form");
   await page.getByTestId("file-input").setInputFiles(resolve("tests/corpus/generated/plain-3p.pdf"));
   await expect(page.locator('[data-testid="file-row"][data-status="ready"]')).toHaveCount(1);

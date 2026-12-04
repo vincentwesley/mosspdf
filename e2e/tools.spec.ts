@@ -10,8 +10,6 @@ const corpus = (n: string) => resolve("tests/corpus/generated", `${n}.pdf`);
 const pkgVersion = (JSON.parse(readFileSync("package.json", "utf8")) as { version: string }).version;
 const isMobile = () => test.info().project.name.startsWith("mobile");
 const THEMES: Theme[] = ["dark", "light"];
-const COUNT_BUG = "v3-bug: the Pages tool never shows a result card after Save (\"Done. 0 files ready to download.\"): ui/workspace.ts adopt() swaps the bytes, then syncItems() sees the file re-read (pageCount undefined, or a new count) and clears results after adopting is already false; nothing to download";
-const MERGE_BUG = "v3-bug: merge result card dropped after Save (workspace.ts update() runs syncItems() after adopting=false, which clears results), so there is nothing to download";
 
 const add = (page: Page, ...names: string[]) => page.getByTestId("file-input").setInputFiles(names.map(corpus));
 const rows = (page: Page) => page.getByTestId("file-row");
@@ -39,7 +37,6 @@ test.describe("tools", () => {
     await add(page, "plain-3p", "mixed-sizes");
     await readyRows(page, 2);
     await expect(page.getByTestId("file-meta").first()).toContainText("3 pages");
-    test.fixme(true, MERGE_BUG);
     await run(page);
     const [file] = await saveAll(page, 1);
     expect(file.pages).toHaveLength(6);
@@ -52,7 +49,6 @@ test.describe("tools", () => {
     await readyRows(page, 2);
     await page.getByTestId("file-down").first().click();
     await expect(rows(page).first()).toContainText("rotated.pdf");
-    test.fixme(true, MERGE_BUG);
     await run(page);
     const [file] = await saveAll(page, 1);
     expect(markers(file.pages)).toEqual(["r1", "r2", "r3", "r4", "p1", "p2", "p3"]);
@@ -110,7 +106,6 @@ test.describe("tools", () => {
     await expect(cards).toHaveCount(2);
     await cards.nth(0).getByTestId("page-move-later").click();
     await expect(cards.nth(1).locator(".pg__src")).toHaveText("was 1");
-    test.fixme(true, COUNT_BUG);
     await run(page);
     const [file] = await saveAll(page, 1);
     expect(markers(file.pages)).toEqual(["p2", "p1"]);
@@ -124,7 +119,6 @@ test.describe("tools", () => {
     await expect(cards).toHaveCount(3);
     await cards.nth(1).getByTestId("page-rotate-right").click();
     await cards.nth(0).getByTestId("page-move-later").click();
-    test.fixme(true, COUNT_BUG);
     await run(page);
     const [file] = await saveAll(page, 1);
     expect(markers(file.pages)).toEqual(["p2", "p1", "p3"]);
@@ -142,7 +136,6 @@ test.describe("tools", () => {
     await cards.nth(2).getByTestId("page-select").click();
     await expect(page.getByTestId("pg-sel-count")).toHaveText("2 selected");
     await expect(page.getByTestId("primary-action")).toHaveText("Save pages");
-    test.fixme(true, COUNT_BUG);
     await run(page);
     const [file] = await saveAll(page, 1);
     expect(file.pages).toHaveLength(2);
@@ -199,7 +192,6 @@ test.describe("tools", () => {
         expect(["corrupt", "truncated"]).toContain(name); // only damaged-but-recoverable files may open
         await expect(page.getByTestId("warnings")).toContainText("repaired");
       }
-      test.fixme(true, MERGE_BUG);
       await run(page); // good files still merge
       const [file] = await saveAll(page, 1);
       expect(file.pages.length).toBeGreaterThanOrEqual(6);
@@ -211,7 +203,6 @@ test.describe("tools", () => {
     await add(page, "broken-xref", "plain-3p");
     await readyRows(page, 2);
     await expect(page.getByTestId("warnings")).toContainText("repaired");
-    test.fixme(true, MERGE_BUG);
     await run(page);
     await expect(page.getByTestId("results")).toContainText("repaired");
     const [file] = await saveAll(page, 1);
@@ -226,7 +217,6 @@ test.describe("tools", () => {
     await page.getByTestId("file-down").first().focus();
     await page.keyboard.press("Enter");
     await expect(rows(page).first()).toContainText("rotated.pdf");
-    test.fixme(true, MERGE_BUG);
     await page.getByTestId("primary-action").focus();
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("results")).toBeVisible();
@@ -254,7 +244,6 @@ test.describe("tools", () => {
     await cards.first().locator("[data-focus]").focus();
     await page.keyboard.press("Delete"); // removes p2 (now first)
     await expect(cards).toHaveCount(2);
-    test.fixme(true, COUNT_BUG);
     await page.getByTestId("primary-action").focus();
     await page.keyboard.press("Enter");
     const [file] = await saveAll(page, 1);
@@ -274,7 +263,6 @@ test.describe("site", () => {
     await loadApp(page, "/#/merge");
     await add(page, "plain-3p", "mixed-sizes");
     await readyRows(page, 2);
-    test.fixme(true, MERGE_BUG);
     await run(page);
     await saveAll(page, 1);
     await expect(page.getByTestId("seal-badge")).toContainText("Sealed · 0 requests");
@@ -305,7 +293,6 @@ test.describe("site", () => {
       // and it still works: merging after the blocked attempt
       await add(page, "plain-3p", "mixed-sizes");
       await readyRows(page, 2);
-      test.fixme(true, MERGE_BUG);
       await run(page);
       expect((await saveAll(page, 1))[0].pages).toHaveLength(6);
     });
@@ -325,7 +312,6 @@ test.describe("site", () => {
       await waitForSeal(page);
       await add(page, "plain-3p", "mixed-sizes");
       await readyRows(page, 2);
-      test.fixme(true, MERGE_BUG);
       await run(page);
       const [file] = await saveAll(page, 1);
       expect(markers(file.pages)).toEqual(["p1", "p2", "p3", "m1", "m2", "m3"]);
@@ -371,7 +357,6 @@ for (const theme of THEMES) {
     await setTheme(page, theme);
     await add(page, "plain-3p", "mixed-sizes");
     await expect(page.getByTestId("suggested")).toBeVisible();
-    test.fixme(true, "v3-bug: home with a PDF loaded: dimmed tiles' .cat__why text (images-to-pdf, photo) fails axe color-contrast (serious)");
     await checkA11y(page, `home workbench ${theme}`);
   });
   test(`A-E2E-3 axe: error state (${theme})`, async ({ page }) => {
