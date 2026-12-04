@@ -27,7 +27,7 @@ export const compress: ToolDef = {
   blurb: "Make a PDF smaller.",
   lede: "Make a PDF smaller so it is easier to email or upload. Pictures are the part that shrinks.",
   how: "Add a PDF, pick how small it should be, then save the smaller copy.",
-  next: ["protect", "sign", "watermark", "page-numbers", "organize"],
+  next: ["password", "sign", "watermark", "page-numbers", "pages"],
   accepts: "pdf", batch: true,
   options(ctx) {
     const u = ui(ctx);
@@ -38,6 +38,7 @@ export const compress: ToolDef = {
     u.about.textContent = LEVELS[u.level.value() as CompressLevel][1];
   },
   warnings: pdfLossWarnings,
+  whyDisabled: () => "Add a PDF first.",
   primaryLabel: () => "Compress PDF",
   async run(ctx) {
     const u = ui(ctx);

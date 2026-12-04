@@ -76,8 +76,7 @@ const ui = (ctx: Ctx) => ctx.local(() => {
       h("div", { class: "sg-side" },
         step(1, "What is in the photo", s.info, s.total),
         step(2, "Hide faces, plates or screens",
-          h("p", { class: "sg-help", text: "Draw boxes over faces, number plates or screens. MossPDF doesn't detect them automatically." }),
-          h("p", { class: "sg-help", text: "Drag on the photo to draw a box (mouse or pen). With the keyboard or on a phone, press Add box, then move it: arrow keys or drag; plus and minus resize it; Alt with the arrow keys makes it wider, narrower, taller or shorter; Delete removes it." }),
+          h("p", { class: "sg-help", text: "Drag on the photo to cover a face, number plate or screen, or press Add box and move it with the arrow keys. MossPDF does not find them for you." }),
           s.pick.el, h("div", { class: "sg-where" }, s.add), s.mode.el, s.level.el, s.list)),
       stage));
 
@@ -193,6 +192,7 @@ export const photo: ToolDef = {
     void u.totals(files);
     void u.choose(files.some((f) => f.id === u.cur) ? u.cur! : files[0].id).catch(() => { u.info.textContent = "This photo could not be read."; });
   },
+  whyDisabled: () => "Add a photo first.",
   primaryLabel(ctx) { return ctx.files.length > 1 ? `Save ${plural(ctx.files.length, "clean photo")}` : "Save clean photo"; },
   destroy(ctx) { const u = ui(ctx); u.by.forEach((p) => p.bmp?.close()); u.by.clear(); },
   async run(ctx) {

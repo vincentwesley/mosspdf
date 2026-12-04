@@ -71,6 +71,7 @@ badge.addEventListener("click", () => privacy.open(badge));
 // ---- settings ----
 const settings = settingsDialog();
 document.body.append(settings.dialog);
+addEventListener("mosspdf:open-settings", () => settings.open((document.activeElement as HTMLElement | null) ?? document.body)); // e.g. the CJK hint inside a tool
 document.querySelector<HTMLElement>("#menu-settings")!.addEventListener("click", (e) => settings.open(e.currentTarget as HTMLElement));
 
 // ---- command palette ----

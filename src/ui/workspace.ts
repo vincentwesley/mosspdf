@@ -16,7 +16,7 @@ import { toast } from "./toast";
 import { dropzone, setFilesHandler } from "./dropzone";
 import { fileList } from "./filelist";
 import { newItem, pageGrid } from "./pagegrid";
-import { saveResult, saveZip } from "./download";
+import { canShareResult, saveResult, saveZip, shareResult } from "./download";
 import { toolBox } from "./toolicons";
 import { benchBar, benchId } from "./benchbar";
 import { previewFor, type Preview } from "./preview";
@@ -62,6 +62,11 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
   let adopted = "";
   /** True while a result is being swapped in as the working file: the file changes under the page grid, but the result card stays. */
   let adopting = false;
+  /** How many steps the working file had when the result became it: fewer later means the result was undone elsewhere (the bench bar, Ctrl+Z). */
+  let adoptedSteps = 0;
+  let showProg = false; // progress appears only after 300 ms, so quick jobs do not flash it
+  let progTimer: ReturnType<typeof setTimeout> | undefined, badgeTimer: ReturnType<typeof setTimeout> | undefined;
+  const badge = (on: boolean) => { try { void (on ? navigator.setAppBadge?.(1) : navigator.clearAppBadge?.())?.catch(() => undefined); } catch { /* no badge here */ } };
   const ofKind = () => store.files.filter((f) => f.kind === kind);
   /** Single-PDF tools work on the newest file; the others on all of their kind. */
   const mine = () => (single ? ofKind().slice(-1) : ofKind());
@@ -147,9 +152,12 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     h("summary", { text: "Keyboard shortcuts" }),
     h("ul", {}, ...[
       "Tab moves between pages.",
+      "Space previews the focused page. Arrow keys then show the next or previous page, and Esc closes it.",
       "Alt plus an arrow key moves the focused page.",
       "Delete removes the focused page.",
-      ...(gridOpts?.selectable ? ["Enter or Space selects or unselects the focused page."] : []),
+      "Ctrl+A selects every page. R turns the selected or focused page right, Shift+R left.",
+      "Enter selects or unselects the focused page.",
+      "Ctrl+S saves the result, Ctrl+Z undoes the last step, / searches tools, Esc goes back home.",
     ].map((t) => h("li", { text: t }))));
   const grid = gridOpts ? pageGrid({
     items: () => ctx.items, set: (p) => { ctx.items = p; }, selectable: !!gridOpts.selectable, showFile: !!gridOpts.showFile,
@@ -199,7 +207,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     if (stillCarried) carryTxt.textContent = `${n === 1 ? "1 file" : `${n} files`} carried over from ${prevTool}. `;
     cancel.hidden = !busy;
     clearAll.disabled = busy;
-    prog.hidden = !busy;
+    prog.hidden = !(busy && showProg);
     status.textContent = busy ? jobNote : status.textContent;
     optSet.disabled = busy;
     dz.toggleAttribute("inert", busy);
@@ -229,6 +237,9 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     jobNote = inBytes > 50 * 1024 * 1024 ? "Working… Large files can take a minute or more." : "Working…";
     prog.removeAttribute("value");
     store.setBusy(true);
+    showProg = false;
+    progTimer = setTimeout(() => { showProg = true; update(false); }, 300);
+    badgeTimer = setTimeout(() => badge(true), 5000); // an app badge for long jobs only
     try {
       if (tool.batch && ctx.files.length > 1) {
         // Batch: the same options on every file in turn; ctx.file is the current one while its run is going.
@@ -261,6 +272,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     } finally {
       abort = null;
       o = {};
+      clearTimeout(progTimer); clearTimeout(badgeTimer); showProg = false; badge(false);
       batchNote = "";
       adopting = false;
       store.setBusy(false);
@@ -285,6 +297,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
       await settled(f);
       if (f.status === "locked" || f.status === "error") { bench.undo(id); await settled(f); return; } // e.g. a password was just added: keep the file usable, the result is still a download
       adopted = id;
+      adoptedSteps = bench.history(id).length;
     } else if (ins.length === 1) {
       bench.addOutputs(benchId(ins[0]), results.filter((x) => !pdf(x)));
     } else if (tool.accepts === "pdfs" && !tool.batch && results.length === 1 && pdf(r)) {
@@ -323,7 +336,8 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
         h("li", { class: "out", attrs: { "data-testid": "result-row" } },
           h("span", { class: "out__name", text: r.name }),
           h("span", { class: "out__size", text: fmtSize(r.bytes.length) }),
-          h("button", { class: "hs-btn out__dl", type: "button", text: "Download", attrs: { "aria-label": `Download ${r.name}`, "data-testid": "result-download" }, on: { click: () => void saveResult(r) } })))),
+          h("button", { class: "hs-btn out__dl", type: "button", text: "Download", attrs: { "aria-label": `Download ${r.name}`, "data-testid": "result-download" }, on: { click: () => void saveResult(r) } }),
+          canShareResult(r) && h("button", { class: "hs-btn hs-btn--secondary out__share", type: "button", text: "Share", attrs: { "aria-label": `Share ${r.name}`, "data-testid": "result-share" }, on: { click: () => void shareResult(r).catch(() => toast("Could not open the share sheet. Download the file instead.")) } })))),
       ...(results.length > 1 ? [h("div", { class: "outs__all" }, h("button", { class: "hs-btn hs-btn--secondary", type: "button", text: "Download all (.zip)", attrs: { "data-testid": "download-zip" }, on: { click: () => void saveZip(results, zipName) } }))] : []),
       ...failed.map((m) => h("p", { class: "hs-banner hs-banner--warn", text: `Skipped. ${m}`, attrs: { role: "note", "data-testid": "batch-failed" } })),
       ...warns.map((w) => h("p", { class: "hs-banner hs-banner--warn", text: w.message, attrs: { role: "note" } })),
@@ -354,6 +368,13 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
   cancel.addEventListener("click", () => abort?.abort());
   clearAll.addEventListener("click", startOver);
   const unsub = store.subscribe(() => update());
+  // Undo from anywhere (bench bar, Ctrl+Z) takes the result card away with the step it showed.
+  const unBench = bench.onBenchChange(() => {
+    if (adopted && bench.history(adopted).length < adoptedSteps) { results = []; adopted = ""; renderResults(); update(); }
+  });
+  // Ctrl/Cmd+S: save what is on screen (the zip when there are several files).
+  const onSave = () => { if (results.length === 1) void saveResult(results[0]); else if (results.length > 1) void saveZip(results, `${stem(ctx.file?.name ?? "mosspdf")}-${tool.zipSuffix ?? tool.id}.zip`); };
+  addEventListener("mosspdf:save", onSave);
 
   const el = h("div", { class: "view tool" },
     h("header", { class: "view__head" }, toolBox(tool.id, true), h1, h("p", { class: "view__lede", text: tool.lede })),
@@ -370,5 +391,5 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     }
   }
   update();
-  return { el, destroy: () => { tr.destroy(); prev?.dispose(); unsub(); grid?.destroy(); abort?.abort(); tool.destroy?.(ctx); } };
+  return { el, destroy: () => { tr.destroy(); prev?.dispose(); unsub(); unBench(); removeEventListener("mosspdf:save", onSave); clearTimeout(progTimer); clearTimeout(badgeTimer); badge(false); grid?.destroy(); abort?.abort(); tool.destroy?.(ctx); } };
 }

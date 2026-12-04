@@ -23,12 +23,12 @@ const plan = (ctx: Ctx) => {
 };
 
 export const addPages: ToolDef = {
-  id: "add-pages", title: "Add blank pages", group: "Pages and files",
+  id: "add-pages", title: "Add blank pages", heading: "Insert blank pages", group: "Pages and files",
   blurb: "Insert empty pages where you need them.",
   lede: "Put blank pages at the start, the end, after every page or after one page. Bookmarks and links stay. Your original is never changed.",
   how: "Add a PDF, choose where the blank pages go, then save.",
   accepts: "pdf", batch: true,
-  next: ["organize", "page-numbers", "compress", "protect"],
+  next: ["pages", "page-numbers", "compress", "password"],
   options(ctx) {
     const u = ui(ctx);
     return h("div", { class: "addpages" }, u.where.el, u.page.el, u.count.el);
@@ -42,7 +42,7 @@ export const addPages: ToolDef = {
     u.count.setError(p.countOk ? null : "Use a whole number from 1 to 10.");
   },
   ready: (ctx) => { const p = plan(ctx); return !!ctx.file && p.countOk && p.pageOk; },
-  whyDisabled: (ctx) => (ctx.file ? "Check the numbers above." : "Add a PDF first."),
+  whyDisabled: (ctx) => (ctx.file ? "Check the page numbers above." : "Add a PDF first."),
   primaryLabel: () => "Add blank pages",
   async run(ctx) {
     const p = plan(ctx);

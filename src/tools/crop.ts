@@ -38,12 +38,12 @@ const plan = (ctx: Ctx) => {
 };
 
 export const crop: ToolDef = {
-  id: "crop", title: "Crop PDF", group: "Edit",
+  id: "crop", title: "Crop PDF", heading: "Crop a PDF", group: "Edit",
   blurb: "Trim the edges of pages.",
   lede: "Cut a margin off each edge. The shaded border in the preview is what gets hidden.",
   how: "Add a PDF, set how much to trim from each edge, then save.",
   accepts: "pdf", batch: true,
-  next: ["compress", "redact", "page-numbers", "watermark", "protect"],
+  next: ["compress", "redact", "page-numbers", "watermark", "password"],
   options(ctx) {
     const u = ui(ctx);
     u.box.append(u.canvas, u.keep);

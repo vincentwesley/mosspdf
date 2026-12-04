@@ -1,10 +1,22 @@
+/* Drop zone (home and tool pages): the one pixel-framed block outside the result card and dialogs. */
+.dz { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s4); padding: var(--s6) var(--s4); text-align: center; border: 0; box-shadow: var(--pix); outline: 2px dashed var(--border-strong); outline-offset: -8px; }
+.dz__title { font: 700 var(--step-2) var(--font-head); margin: 0; }
+.dz__hint { margin: var(--s1) 0 0; color: var(--fg-muted); }
+.dz .hs-btn { min-height: 60px; max-width: 100%; padding: 0 var(--s6); font-size: var(--step-1); }
+.dz--compact { flex-direction: row; flex-wrap: wrap; justify-content: space-between; padding: var(--s4) var(--s5); text-align: left; }
+.dz--compact .dz__title { font-size: var(--step-1); }
+.dz--compact .dz__hint { display: none; }
+.dz--compact .hs-btn { min-height: 52px; font-size: 1rem; padding: 0 var(--s5); }
+@media (max-width: 40rem) { .dz .hs-btn { width: 100%; justify-content: center; } }
+@media (max-width: 25rem) { .dz .hs-btn { padding-inline: var(--s3); } }
+
 /* Home: headline, one drop zone (the only pixel frame here), recent tools, the compact tool list. No glow, no colour cycling. */
 .home { gap: var(--s5); }
 .home__hero { padding-top: var(--s4); }
 .home__hero h1 { max-width: 20ch; margin: 0; }
 .home__hero--bench h1 { font-size: var(--step-3); }
 .home .dz:not(.dz--compact) { padding: var(--s5) var(--s4); gap: var(--s3); }
-.dz__or { margin: 0.25rem 0 0; color: var(--fg-muted); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 var(--s2); }
+.dz__or { margin: var(--s1) 0 0; color: var(--fg-muted); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 var(--s2); }
 .home__link { display: inline-flex; align-items: center; min-height: 48px; padding: 0 var(--s2); font: inherit; color: var(--accent); background: none; border: 0; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
 
 .cat__h { margin: 0 0 var(--s1); font: 700 var(--step-1) var(--font-head); letter-spacing: 0; text-transform: none; color: var(--fg); }

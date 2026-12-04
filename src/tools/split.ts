@@ -79,7 +79,12 @@ export const split: ToolDef = {
   },
   warnings: pdfLossWarnings,
   ready: (ctx) => !!plan(ctx),
-  whyDisabled: (ctx) => (ctx.file ? "Check the split settings above." : "Add a PDF first."),
+  whyDisabled(ctx) {
+    if (!ctx.file) return "Add a PDF first.";
+    const u = ui(ctx);
+    const mode = u.mode.value() as Mode;
+    return mode === "ranges" ? "Type the pages for each file, for example 1-3, 5." : mode === "every" ? "Type how many pages go in each file." : mode === "size" ? "Type the largest file size." : "Choose how to split.";
+  },
   primaryLabel(ctx) { const n = plan(ctx)?.parts?.length; return n ? `Split into ${plural(n, "file")}` : "Split PDF"; },
   run: (ctx) => ops.split(ctx.file!, plan(ctx)!.mode, ctx.o),
 };

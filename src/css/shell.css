@@ -1,7 +1,13 @@
 /* Shell: one-row header with the ⋯ menu, slim footer and sign-off, shared dialog parts. Calm house style: flat borders, no glow. */
-header.top { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: var(--s3); padding-block: var(--s2); }
-header.top .wordmark { flex: none; }
-header.top .top__right { flex-wrap: nowrap; gap: var(--s2); min-width: 0; }
+.top, main, footer { max-width: var(--content-w); margin: 0 auto; padding: var(--s4); }
+.top { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: var(--s3); padding-block: var(--s2); }
+.wordmark { flex: none; font: 700 var(--step-2) var(--font-head); letter-spacing: -0.02em; color: var(--fg); text-decoration: none; min-height: 48px; display: inline-flex; align-items: center; }
+.wordmark::after { content: ""; width: 0.45em; height: 0.45em; margin-left: 0.3em; background: var(--accent); box-shadow: 0.2em 0.2em 0 var(--fx-2); }
+.top__right { display: flex; align-items: center; flex-wrap: nowrap; gap: var(--s2); min-width: 0; }
+.top .hs-btn { min-height: 48px; }
+main { min-height: 60vh; padding-bottom: var(--s6); outline: none; }
+#app:empty { min-height: 100vh; } /* before the first view renders: keeps the footer below the fold (CLS) */
+body.is-dropping::after { content: "Drop to add"; position: fixed; inset: var(--s3); z-index: var(--z-toast); display: grid; place-items: center; font: 700 var(--step-3) var(--font-head); background: color-mix(in srgb, var(--bg) 82%, transparent); outline: 3px dashed var(--accent); outline-offset: -3px; pointer-events: none; }
 .top__btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 48px; min-width: 48px; padding: 0 var(--s3);
   font: 600 0.9rem var(--font-body); color: var(--fg); background: transparent; border: 2px solid var(--border-soft); border-radius: 0; cursor: pointer; white-space: nowrap;
@@ -10,7 +16,9 @@ header.top .top__right { flex-wrap: nowrap; gap: var(--s2); min-width: 0; }
 .top__seal[data-state="sealed"] .ico { stroke: var(--accent); }
 .top__seal[data-state="preparing"] .ico { stroke: var(--warn); }
 .top__seal[data-state="failed"] .ico { stroke: var(--danger); }
+.top__search { display: inline-flex; align-items: center; gap: var(--s2); }
 .top__search kbd { font: 0.75rem var(--font-mono); color: var(--fg-muted); }
+@media (hover: none) { .top__search kbd { display: none; } }
 @media (max-width: 47.99rem) {
   /* Phone: icons only. The text stays as the accessible name. */
   .top__lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
@@ -24,6 +32,10 @@ header.top .top__right { flex-wrap: nowrap; gap: var(--s2); min-width: 0; }
 .menu__item:is(:hover, :focus-visible) { background: var(--accent-soft); }
 
 /* Footer: one line of links, then the studio sign-off. The credits card is for home only. */
+.appfoot { display: flex; flex-wrap: wrap; align-items: center; color: var(--fg-muted); }
+.appfoot button { all: unset; cursor: pointer; text-decoration: underline; display: inline-flex; align-items: center; min-height: 48px; }
+.appfoot button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.appfoot a, footer > p a { display: inline-flex; align-items: center; min-height: 48px; }
 footer.foot { padding-top: var(--s4); padding-bottom: var(--s4); }
 footer.foot .appfoot { gap: 0 var(--s4); margin-bottom: var(--s2); font-size: 0.875rem; }
 footer.foot .appfoot a { color: var(--fg-muted); }
@@ -33,22 +45,15 @@ footer.foot .studio-signoff { margin-top: var(--s2); padding-top: var(--s3); gap
 footer.foot .studio-signoff .logo-label { margin-left: auto; }
 footer.foot .studio-signoff a { color: var(--fg-muted); }
 
-/* Dialogs */
-.dlg { max-height: calc(100dvh - 2rem); overflow: auto; }
-.dlg__head h2 { font-size: var(--step-1); }
-.dlg__close { color: var(--fg-muted); }
-.pv__lead { font: 600 var(--step-1) var(--font-head); margin: var(--s3) 0 var(--s2); }
-.pv__sum--quiet { background: none; padding: 0; color: var(--fg-muted); }
-.pv__more { margin-top: var(--s3); }
-.pv__more > summary { display: flex; align-items: center; min-height: 48px; cursor: pointer; font-weight: 600; }
-.pv__note { font-size: 0.85rem; color: var(--fg-muted); margin-top: var(--s2); }
-.pal__keys { display: flex; align-items: center; gap: var(--s2); margin: var(--s3) 0 0; font-size: 0.8rem; color: var(--fg-muted); }
-.pal__keys kbd { font: 0.75rem var(--font-mono); padding: 0 0.3rem; border: 1px solid var(--border-strong); }
-.set__row { display: grid; gap: var(--s2); padding-block: var(--s3); border-top: 1px solid var(--border-soft); }
-.set__row:first-of-type { border-top: 0; }
-.set__row--check { grid-template-columns: auto 1fr; align-items: center; column-gap: var(--s2); }
-.set__row--check .set__hint { grid-column: 2; }
-.set__label { font-weight: 600; }
-.set__hint { margin: 0; font-size: 0.85rem; color: var(--fg-muted); }
+/* update banner, toast, install */
+.upd { position: fixed; left: var(--s3); right: var(--s3); bottom: var(--s3); z-index: var(--z-toast); max-width: 40rem; margin: 0 auto; align-items: center; flex-wrap: wrap; }
+.upd__msg { font-weight: 600; flex: 1; }
+.upd__note { font-size: 0.85rem; color: var(--fg-muted); width: 100%; order: 5; }
+.upd:has(.upd__note:empty) .upd__note { display: none; }
+.toast { display: flex; align-items: center; gap: var(--s3); }
+.toast__msg { flex: 1; }
+.toast .dlg__x { margin: calc(var(--s2) * -1) calc(var(--s2) * -1) calc(var(--s2) * -1) 0; }
+.install { display: inline-flex; align-items: center; gap: var(--s2); }
+.install .dlg__x { margin: 0; font-size: 1.4rem; min-width: 44px; min-height: 44px; }
 
 @media (prefers-reduced-motion: reduce) { .top__btn, .menu__item { transition: none; } }

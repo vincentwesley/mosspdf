@@ -35,11 +35,12 @@ function draw(ctx: Ctx) {
 }
 
 export const a11yCheck: ToolDef = {
-  id: "a11y-check", title: "Accessibility check", group: "Fix and check",
+  id: "a11y-check", title: "Accessibility check", heading: "Check a PDF for accessibility", group: "Fix and check",
   blurb: "Basic check of screen-reader signals in a PDF.",
   lede: "Checks tags, language, title, picture descriptions, fonts, real text and bookmarks, with a plain note on how to fix each.",
   how: "Add a PDF to get a plain-words report on screen-reader signals.",
   accepts: "pdf",
+  next: [],
   options(ctx) { draw(ctx); return ui(ctx).box; },
   sync(ctx) {
     const u = ui(ctx);
@@ -56,6 +57,7 @@ export const a11yCheck: ToolDef = {
       .finally(() => { if (u.s.key === key) draw(ctx); ctx.refresh(); });
   },
   ready: (ctx) => !!ui(ctx).s.report,
+  whyDisabled: (ctx) => (!ctx.file ? "Add a PDF first." : ui(ctx).s.status === "error" ? "The check could not run on this file." : "Wait for the check to finish."),
   primaryLabel: () => "Save report",
   summary: () => "The report is a plain text file.",
   async run(ctx) {

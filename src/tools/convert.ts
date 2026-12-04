@@ -11,7 +11,7 @@ export const convert: ToolDef = {
   id: "convert", title: "Convert PDF to…", heading: "Convert a PDF", group: "Convert",
   blurb: "Word, Excel, PowerPoint, Markdown, text or images.",
   lede: "Turn a PDF into Word, Excel, PowerPoint, Markdown, text or pictures.",
-  next: ["ocr", "extract-images", "compress", "pages", "password"],
+  next: [],
   accepts: "pdf", batch: true,
   ...delegate({ id: "cv-to", legend: "Convert to", param: "to", idle: "Add a PDF first.", parts: [pdfToWord, pdfToExcel, pdfToPpt, pdfToMarkdown, pdfToText, pdfToImages] }),
 };

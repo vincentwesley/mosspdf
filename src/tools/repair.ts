@@ -24,10 +24,11 @@ export const repair: ToolDef = {
   blurb: "Fix a damaged PDF.",
   lede: "Try to rescue a PDF that will not open properly.",
   how: "Add a PDF that will not open. MossPDF rebuilds it and saves what it can recover.",
-  next: ["compress", "organize", "ocr", "protect", "page-numbers"],
+  next: ["compress", "pages", "ocr", "password", "page-numbers"],
   accepts: "pdf", batch: true,
   options(ctx) { show(ctx); return ui(ctx).box; },
   sync: show,
+  whyDisabled: () => "Add the damaged PDF first.",
   primaryLabel: () => "Repair PDF",
   async run(ctx) {
     const u = ui(ctx);

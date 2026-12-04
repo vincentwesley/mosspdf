@@ -2,7 +2,7 @@ import type { NumberPosition, PageNumberOptions } from "../ops/stamp";
 import type { OpResult } from "../ops/types";
 import { h } from "../ui/dom";
 import { badChars, ZH_HINT, zhWouldHelp } from "../core/winansi";
-import { checkField, numberField, selectField, textField } from "../ui/fields";
+import { checkField, cjkNote, numberField, radioGroup, textField } from "../ui/fields";
 import { pdfLossWarnings } from "./pagehelp";
 import { pageChoice } from "./pagesel";
 import type { Ctx, ToolDef } from "./types";
@@ -33,7 +33,7 @@ function positionPicker(onChange: () => void) {
 
 const ui = (ctx: Ctx) => ctx.local(() => ({
   position: positionPicker(() => ctx.refresh()),
-  format: selectField({ id: "pn-format", label: "Preset", testid: "format-select", options: FORMATS.map(([v, f]) => [v, f(0)]), value: "{n}", onInput: () => { ui(ctx).text.input.value = ui(ctx).format.input.value; ctx.refresh(); } }),
+  format: radioGroup({ name: "pn-format", legend: "Numbering style", value: "{n}", testid: (v) => `format-${v}`, options: FORMATS.map(([v, f]) => [v, f(0)]), onChange: (v) => { ui(ctx).text.input.value = v; ctx.refresh(); } }),
   text: textField({ id: "pn-text", label: "Custom text", value: "{n}", placeholder: "Page {n} of {total}", testid: "text-input", msgTestId: "text-msg", reserve: true, onInput: () => ctx.refresh() }),
   margin: numberField({ id: "pn-margin", label: "Margin (mm)", value: 12.7, min: 0, max: 100, step: 0.1, decimal: true, testid: "margin-input", onInput: () => ctx.refresh() }),
   mirror: checkField({ id: "pn-mirror", label: "Mirror on even pages", testid: "mirror-check", onChange: () => ctx.refresh() }),
@@ -59,9 +59,9 @@ function plan(ctx: Ctx) {
 export const pageNumbers: ToolDef = {
   id: "page-numbers", title: "Page numbers and headers", heading: "Add page numbers or a header", group: "Edit",
   blurb: "Number pages, add a header or footer.",
-  lede: "Print a number or a line of text on each page. Use {n} for the page, {total} for the page count, {date} for today and {file} for the file name.",
+  lede: "Print a number or a line of text on each page. Type {n} where the page number goes, {total} for the number of pages, {date} for today and {file} for the file name.",
   how: "Add a PDF, choose where the number goes, then save the numbered copy.",
-  next: ["compress", "protect", "watermark", "sign"],
+  next: ["compress", "password", "watermark", "sign"],
   accepts: "pdf", batch: true,
   options(ctx) {
     const u = ui(ctx);
@@ -71,17 +71,23 @@ export const pageNumbers: ToolDef = {
     const u = ui(ctx);
     const p = plan(ctx);
     const total = p.sel ? p.start + p.sel.pages.length - 1 : 0;
-    FORMATS.forEach(([, f], i) => { u.format.input.options[i].textContent = f(total || 1); });
+    FORMATS.forEach(([v, f]) => u.format.setLabel(v, f(total || 1)));
     u.text.setMessage(
       p.bad.length ? `These characters cannot be used yet: ${p.bad.map((c) => `"${c}"`).join(" ")}. Use Latin, Greek or Cyrillic letters, digits and basic punctuation.${zhWouldHelp(p.bad) ? ZH_HINT : ""}` : p.text.trim() ? "" : "Type the text to print on each page.",
       p.bad.length > 0,
     );
+    cjkNote(u.text, zhWouldHelp(p.bad));
     u.margin.setError(p.marginOk ? null : "Use 0 to 100 mm.");
     u.start.setError(p.startOk ? null : "Use a whole number, 0 or more.");
     u.size.setError(p.sizeOk ? null : "Use a size from 6 to 48.");
   },
   warnings: pdfLossWarnings,
   ready(ctx) { const p = plan(ctx); return !!ctx.file && !!p.sel && p.startOk && p.sizeOk && p.marginOk && !!p.text.trim() && !p.bad.length; },
+  whyDisabled(ctx) {
+    if (!ctx.file) return "Add a PDF first.";
+    const p = plan(ctx);
+    return !p.text.trim() ? "Type the text to print on each page." : p.bad.length ? "Remove the characters that can't be used." : !p.sel ? "Choose which pages to number." : "Check the settings above.";
+  },
   primaryLabel: () => "Add page numbers",
   async run(ctx) {
     const u = ui(ctx);

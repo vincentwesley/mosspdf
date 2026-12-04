@@ -6,7 +6,7 @@ import type { Ctx } from "./types";
 
 const ui = (ctx: Ctx) => part(ctx, "remove", () => {
   const pw = passwordField({ id: "pw-current", label: "Password", autocomplete: "current-password", testid: "pw-input", msgTestId: "pw-msg", reserve: true, onInput: () => { pw.setError(null); ctx.refresh(); } });
-  const note = h("p", { class: "field__hint" }, "MossPDF can only remove a password you know. It never guesses or breaks passwords. If the file opens but will not let you print, copy or edit, enter its owner password here.");
+  const note = h("p", { class: "field__hint" }, "MossPDF only removes a password you know; it never guesses one. If the file opens but will not let you print, copy or edit, enter its permissions password here.");
   return { pw, box: h("div", { class: "protect" }, note, pw.el), prefilled: 0 };
 });
 
@@ -36,7 +36,7 @@ export const unprotect: Part = {
     const { pw } = ui(ctx);
     // A file that opened without a password but restricts printing, copying or editing is only unlocked by its owner password.
     const opensFree = !ctx.file?.password && !/owner password/.test(e.message);
-    pw.setError(opensFree ? `${e.message} If this file opens without a password but will not let you print, copy or edit, only its owner password removes that.` : e.message);
+    pw.setError(opensFree ? `${e.message} If this file opens without a password but will not let you print, copy or edit, only its permissions password removes that.` : e.message);
     queueMicrotask(() => pw.input.focus()); // after the job ends and the panel is enabled again
     return true;
   },

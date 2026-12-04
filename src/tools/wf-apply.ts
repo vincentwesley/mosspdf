@@ -13,12 +13,13 @@ const ui = (ctx: Ctx) => ctx.local(() => ({
 }));
 
 export const wfApply: ToolDef = {
-  id: "wf-apply", title: "Job application pack", group: "Workflows",
+  id: "wf-apply", title: "Job application pack", heading: "Make a job application pack", group: "Workflows",
   blurb: "Join your documents into one numbered PDF.",
   lede: "Joins your PDFs in the order listed, numbers every page along the bottom, and can shrink the result.",
   how: "Add your documents, put them in order, then get one numbered PDF.",
-  next: ["compress", "protect", "sign"],
+  next: ["compress", "password", "sign"],
   accepts: "pdfs",
+  whyDisabled: () => "Add the PDFs to join first.",
   options(ctx) {
     const u = ui(ctx);
     return h("div", { class: "wf" },

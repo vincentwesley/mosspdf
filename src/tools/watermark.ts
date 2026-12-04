@@ -2,7 +2,7 @@ import type { WatermarkOptions } from "../ops/stamp";
 import type { OpResult } from "../ops/types";
 import { badChars, ZH_HINT, zhWouldHelp } from "../core/winansi";
 import { h } from "../ui/dom";
-import { colourField, numberField, radioGroup, textField } from "../ui/fields";
+import { cjkNote, colourField, numberField, radioGroup, textField } from "../ui/fields";
 import { pdfLossWarnings } from "./pagehelp";
 import { pageChoice } from "./pagesel";
 import type { Ctx, ToolDef } from "./types";
@@ -40,7 +40,7 @@ export const watermark: ToolDef = {
   blurb: "Stamp text on every page.",
   lede: "Stamp a line of text across your pages, such as DRAFT or CONFIDENTIAL.",
   how: "Add a PDF, type the stamp text, then save the stamped copy.",
-  next: ["compress", "protect", "sign"],
+  next: ["compress", "password", "sign", "page-numbers"],
   accepts: "pdf", batch: true,
   options(ctx) {
     const u = ui(ctx);
@@ -54,13 +54,18 @@ export const watermark: ToolDef = {
       p.bad.length ? `These characters cannot be used yet: ${p.bad.map((c) => `"${c}"`).join(" ")}. Use Latin, Greek or Cyrillic letters, digits and basic punctuation.${zhWouldHelp(p.bad) ? ZH_HINT : ""}` : p.text.trim() ? "" : "Type the text to stamp on each page.",
       p.bad.length > 0,
     );
+    cjkNote(u.text, zhWouldHelp(p.bad));
     u.opacity.setError(p.opacityOk ? null : "Use a number from 1 to 100.");
     u.size.setError(p.sizeOk ? null : "Use a size from 4 to 400.");
     u.custom.setError(p.angleOk ? null : "Use an angle from -360 to 360.");
   },
   warnings: pdfLossWarnings,
   ready(ctx) { const p = plan(ctx); return !!ctx.file && !!p.text.trim() && !p.bad.length && !!p.sel && p.opacityOk && p.sizeOk && p.angleOk; },
-  whyDisabled: (ctx) => (ctx.file ? "Check the watermark settings above." : "Add a PDF first."),
+  whyDisabled(ctx) {
+    if (!ctx.file) return "Add a PDF first.";
+    const p = plan(ctx);
+    return !p.text.trim() ? "Type the watermark text." : p.bad.length ? "Remove the characters that can't be used." : !p.sel ? "Choose which pages to stamp." : "Check the watermark settings above.";
+  },
   primaryLabel: () => "Add watermark",
   async run(ctx) {
     const u = ui(ctx);

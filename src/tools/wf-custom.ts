@@ -48,6 +48,7 @@ function flowDef(flow: Flow): ToolDef {
     how: "Add your PDFs, then run the workflow. Each file gets its own result.",
     accepts: "pdf", batch: true, zipSuffix: "workflow",
     options: (ctx) => h("div", { class: "wf" }, ui(ctx).steps.el),
+    whyDisabled: () => "Add a PDF first.",
     primaryLabel: () => "Run workflow",
     async run(ctx) {
       const f0 = ctx.file!;
@@ -91,6 +92,17 @@ function unregister(id: string): void {
   const drop = <T extends { id: string }>(a: T[]) => { const i = a.findIndex((t) => t.id === full); if (i >= 0) a.splice(i, 1); };
   drop(TOOLS);
   CATALOG.forEach((g) => drop(g.tools));
+}
+
+/** Saves a flow built elsewhere (the bench bar). False when the list is full (20) or the browser will not store it. */
+export function addSaved(flow: Flow): boolean {
+  if (!flows.length) flows = loadFlows(); // the list may not be loaded when the builder was never opened
+  if (flows.length >= MAX_FLOWS) return false; // the caller says why: the limit is full
+  const next = [...flows, flow];
+  if (!saveFlows(next)) return false;
+  flows = next;
+  register(flow);
+  return true;
 }
 
 /** Loads the saved workflows into the tool list and the router. Returns their route ids. Called once, from all.ts. */

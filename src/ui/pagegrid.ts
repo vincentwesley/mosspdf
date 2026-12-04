@@ -5,6 +5,7 @@ import { announce, h } from "./dom";
 import { icon, type IconName } from "./icons";
 import { history, rangeBetween, shiftSelected, shownSize } from "./gridlogic";
 import { sortable } from "./sortable";
+import { dlg } from "./dialog";
 
 /** `blank`: a new empty page (size in points as shown, before `rotate`) that sits next to `file`'s page `page`; it has no page of its own. */
 export interface PageItem { id: number; file: LoadedFile; page: number; rotate: number; selected: boolean; blank?: { w: number; h: number } }
@@ -31,7 +32,7 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
   const hist = history<Snap>(50);
   /** The last state sync() saw, and whether an action of this grid already put the step before it in the history. A change nobody here made (a tool editing `items`) is recorded and reported. */
   let last: Snap | undefined, recorded = false;
-  const record = () => { record(); recorded = true; };
+  const record = () => { hist.push(snap()); recorded = true; };
   let known = new Set<number>(), tags = new Map<string | number, number>(), anchor = -1, selectMode = false;
   const snap = (): Snap => ({ order: o.items().slice(), rot: o.items().map((i) => i.rotate) });
   const sel = () => o.items().filter((i) => i.selected);
@@ -104,6 +105,48 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
     (next && cards.get(next.id)?.li.querySelector<HTMLElement>("[data-focus]"))?.focus();
   };
 
+  // ---- large preview (Space on a card, or its Preview button): one page, arrows or buttons for the neighbours, Esc closes ----
+  let pvDlg: HTMLDialogElement | undefined, pvAt = -1, pvCancel: (() => void) | undefined, pvFrom: HTMLElement | null = null;
+  function showPreview(at: number) {
+    const items = o.items();
+    const item = items[at];
+    if (!item) return;
+    pvAt = at;
+    if (!pvDlg) {
+      const canvas = h("canvas", { class: "pg-prev__canvas", attrs: { role: "img", "data-testid": "page-preview-canvas" } });
+      const nav = (text: string, d: number, testid: string) => h("button", { class: "hs-btn hs-btn--secondary pg-prev__nav", type: "button", text, attrs: { "data-testid": testid }, on: { click: () => showPreview(pvAt + d) } });
+      pvDlg = dlg("Page preview", "pg-prev-h", "page-preview", "pg-prev", canvas, h("div", { class: "pg-prev__bar" }, nav("Previous page", -1, "page-preview-prev"), nav("Next page", 1, "page-preview-next")));
+      pvDlg.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); showPreview(pvAt - 1); }
+        else if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); showPreview(pvAt + 1); }
+      });
+      pvDlg.addEventListener("close", () => { pvCancel?.(); pvCancel = undefined; pvFrom?.focus(); });
+      document.body.append(pvDlg);
+    }
+    const canvas = pvDlg.querySelector<HTMLCanvasElement>("canvas")!;
+    const sz = itemSize(item);
+    const title = `Page ${at + 1} of ${items.length}`;
+    pvDlg.querySelector("h2")!.textContent = title;
+    canvas.setAttribute("aria-label", `${title}${item.blank ? ", a new blank page" : ""}`);
+    pvDlg.querySelector<HTMLButtonElement>("[data-testid=page-preview-prev]")!.disabled = at === 0;
+    pvDlg.querySelector<HTMLButtonElement>("[data-testid=page-preview-next]")!.disabled = at === items.length - 1;
+    pvCancel?.();
+    const w = Math.max(200, Math.min(900, innerWidth - 48));
+    if (item.blank || !sz) {
+      canvas.width = w;
+      canvas.height = Math.round(w * (sz ? sz.h / sz.w : 1.4));
+      const g = canvas.getContext("2d");
+      if (g) { g.fillStyle = "#fff"; g.fillRect(0, 0, canvas.width, canvas.height); }
+    } else {
+      let stale = false;
+      pvCancel = () => { stale = true; };
+      void store.doc(item.file).then((doc) => { if (stale) return; const r = renderThumb(doc, item.page, item.rotate, canvas, w); pvCancel = r.cancel; return r.done; }).catch(() => undefined);
+    }
+    announce(title);
+    if (!pvDlg.open) { pvFrom = document.activeElement as HTMLElement | null; pvDlg.showModal(); }
+    pvDlg.querySelector<HTMLElement>("h2")!.focus();
+  }
+
   const action = (name: IconName, label: string, fn: () => void, testid: string, disabled = false) =>
     h("button", { class: "pg__btn", type: "button", disabled, attrs: { "aria-label": label, title: label, "data-testid": testid }, on: { click: fn } }, icon(name));
 
@@ -123,13 +166,15 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
       if (o.selectable) { item.selected = !item.selected; sync(); o.onChange(); }
       else if (selectMode || e.ctrlKey || e.metaKey || e.shiftKey) pick(item, e.shiftKey);
     });
+    (thumb as HTMLElement).addEventListener("keyup", (e: KeyboardEvent) => { if (e.key === " ") e.preventDefault(); }); // a button would otherwise click (select) on key up
     (thumb as HTMLElement).addEventListener("keydown", (e: KeyboardEvent) => {
       const i = o.items().findIndex((x) => x.id === item.id);
+      if (e.key === " " && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); showPreview(i); return; }
       const group = bulk && item.selected && sel().length > 1; // a focused page inside the selection moves with it
       if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowUp")) { e.preventDefault(); if (group) shift(-1); else move(item.id, i - 1); }
       else if (e.altKey && (e.key === "ArrowRight" || e.key === "ArrowDown")) { e.preventDefault(); if (group) shift(1); else move(item.id, i + 1); }
       else if (e.key === "Delete") { e.preventDefault(); if (group) removeSel(); else remove(item); }
-      else if (bulk && (e.key === " " || e.key === "Enter")) { e.preventDefault(); pick(item, e.shiftKey); }
+      else if (bulk && e.key === "Enter") { e.preventDefault(); pick(item, e.shiftKey); }
     });
     io.observe(li);
     return { li, canvas, skel, key: "", label, thumb, src, badge };
@@ -196,11 +241,11 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
   const wrap = h("div", { class: "pg-wrap" }, ...(tb ? [h("div", { class: "pg-bar", attrs: { role: "toolbar", "aria-label": "Page tools" } }, ...Object.values(tb))] : []), ul);
   const keys = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement | null;
-    if (!wrap.isConnected || wrap.closest("[hidden]") || e.altKey) return;
+    if (!wrap.isConnected || wrap.closest("[hidden]") || e.altKey || pvDlg?.open) return;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     const k = e.key.toLowerCase();
     if (e.ctrlKey || e.metaKey) {
-      if (k === "z") step(e.shiftKey ? 1 : -1);
+      if (k === "z") { if (!e.shiftKey && !hist.canUndo) return; step(e.shiftKey ? 1 : -1); } // nothing of ours to undo: the bench's undo answers
       else if (k === "y") step(1);
       else if (k === "a") { o.items().forEach((i) => (i.selected = true)); sync(); announce(`All ${o.items().length} pages selected.`); }
       else return;
@@ -232,6 +277,7 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
         bar.append(
           action("rotateL", "Rotate left", () => rotate(item, -90), "page-rotate-left"),
           action("rotateR", "Rotate right", () => rotate(item, 90), "page-rotate-right"),
+          h("button", { class: "pg__btn pg__view", type: "button", text: "Preview", attrs: { "data-testid": "page-preview-btn" }, on: { click: () => showPreview(o.items().findIndex((x) => x.id === item.id)) } }),
           action("trash", "Delete page", () => remove(item), "page-delete"),
           h("button", { class: "pg__btn pg__grip", type: "button", attrs: { "aria-label": "Drag to move page", title: "Drag to move page", "data-testid": "page-grip" } }, icon("grip")),
           action("left", "Move earlier", () => move(item.id, o.items().findIndex((x) => x.id === item.id) - 1), "page-move-earlier"),
@@ -251,10 +297,11 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
       c.badge.hidden = !many;
       c.badge.textContent = tag < 26 ? String.fromCharCode(65 + tag) : String(tag + 1);
       const t = c.thumb;
-      const desc = `Page ${i + 1} of ${items.length}${item.blank ? ", a new blank page" : ""}${item.rotate ? `, rotated ${item.rotate} degrees` : ""}${o.selectable || bulk ? (item.selected ? ", selected" : ", not selected") : ""}${many ? `, from ${item.file.name}` : ""}. Alt plus arrow keys move it.`;
+      const desc = `Page ${i + 1} of ${items.length}${item.blank ? ", a new blank page" : ""}${item.rotate ? `, rotated ${item.rotate} degrees` : ""}${o.selectable || bulk ? (item.selected ? ", selected" : ", not selected") : ""}${many ? `, from ${item.file.name}` : ""}. Space previews it. Alt plus arrow keys move it.`;
       t.setAttribute("aria-label", desc);
       if (o.selectable || bulk) t.setAttribute("aria-pressed", String(item.selected));
       c.li.classList.toggle("is-selected", item.selected);
+      c.li.querySelector("[data-testid=page-preview-btn]")?.setAttribute("aria-label", `Preview page ${i + 1}`);
       c.li.querySelectorAll<HTMLButtonElement>("[data-testid=page-move-earlier]").forEach((b) => (b.disabled = i === 0));
       c.li.querySelectorAll<HTMLButtonElement>("[data-testid=page-move-later]").forEach((b) => (b.disabled = i === items.length - 1));
       const k = keyOf(item);
@@ -290,5 +337,5 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
     },
   });
   sync();
-  return { el: wrap, sync, destroy: () => { io.disconnect(); document.removeEventListener("keydown", keys); cards.forEach((c) => c.cancel?.()); } };
+  return { el: wrap, sync, destroy: () => { pvCancel?.(); pvDlg?.close(); pvDlg?.remove(); io.disconnect(); document.removeEventListener("keydown", keys); cards.forEach((c) => c.cancel?.()); } };
 }

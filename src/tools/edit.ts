@@ -6,7 +6,7 @@ import type { Rect } from "../core/textpos";
 import { badChars, WIN_ANSI, ZH_HINT, zhWouldHelp } from "../core/winansi";
 import { announce, h } from "../ui/dom";
 import { clamp, place, resizeHandle, wireBox } from "../ui/boxlayer";
-import { checkField, numberField, radioGroup, textField } from "../ui/fields";
+import { checkField, cjkNote, numberField, radioGroup, textField } from "../ui/fields";
 import { formInfo, SIGNED_WARNING } from "../ui/formstate";
 import { pageView, type Slot } from "../ui/pageview";
 import { toPng } from "../ui/sigmaker";
@@ -327,7 +327,7 @@ export const edit: ToolDef = {
   lede: "Click a page to add text, a highlight, a rectangle or a line. White-out covers what is under it, but does not remove it.",
   how: "Add a PDF, click a page to add text or shapes, then save the edited copy.",
   accepts: "pdf",
-  next: ["sign", "compress", "protect"],
+  next: ["sign", "compress", "password", "page-numbers"],
   options(ctx) {
     const u = ui(ctx);
     u.place.addEventListener("click", () => {
@@ -369,10 +369,11 @@ export const edit: ToolDef = {
     u.cover.hidden = k !== "whiteout" && !u.items.some((it) => it.kind === "whiteout");
     const bad = badChars(u.text.input.value);
     u.text.setMessage(k === "text" && bad.length ? `These characters cannot be used yet: ${bad.map((c) => `"${c}"`).join(" ")}. Use Latin, Greek or Cyrillic letters, digits and basic punctuation.${zhWouldHelp(bad) ? ZH_HINT : ""}` : "", k === "text" && bad.length > 0);
+    cjkNote(u.text, k === "text" && zhWouldHelp(bad));
   },
   warnings(ctx) { return ui(ctx).signed ? [SIGNED_WARNING] : []; },
   ready(ctx) { return !!ctx.file && ui(ctx).items.length > 0; },
-  whyDisabled: (ctx) => (ctx.file && !ui(ctx).items.length ? "Add something to a page first." : ""),
+  whyDisabled: (ctx) => (ctx.file ? "Click a page to add something first." : "Add a PDF first."),
   primaryLabel: () => "Save edited copy",
   destroy(ctx) { const u = ui(ctx); u.stop(); u.pv.destroy(); },
   async run(ctx) {

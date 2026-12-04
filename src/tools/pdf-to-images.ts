@@ -49,6 +49,7 @@ export const pdfToImages: Part = {
     return p.dpi >= 300 && n > WARN_PAGES ? [`${plural(n, "page")} at 300 dpi takes a long time and a lot of memory. Pick fewer pages or a lower sharpness if this device slows down.`] : [];
   },
   ready(ctx) { const p = plan(ctx); return !!ctx.file && !!p.sel && p.qualityOk; },
+  whyDisabled: (ctx) => (!ctx.file ? "Add a PDF first." : !plan(ctx).sel ? "Choose which pages to convert." : "Use a JPG quality from 1 to 100."),
   primaryLabel(ctx) { const n = plan(ctx).sel?.pages.length; return n ? `Convert ${plural(n, "page")} to images` : "Convert to images"; },
   async run(ctx) {
     const p = plan(ctx);

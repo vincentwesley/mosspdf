@@ -19,11 +19,11 @@ const ui = (ctx: Ctx) => ctx.local(() => ({
 }));
 
 export const wfShare: ToolDef = {
-  id: "wf-share", title: "Clean copy to share", group: "Workflows",
+  id: "wf-share", title: "Clean copy to share", heading: "Make a clean copy to share", group: "Workflows",
   blurb: "Clean a PDF before you send it.",
   lede: "Takes out scripts, actions and hidden attachments, then removes the title, author, dates and program names stored inside.",
   how: "Add your PDF. Scripts and hidden details are removed and you get a clean copy.",
-  next: ["compress", "protect"],
+  next: ["compress", "password"],
   accepts: "pdf",
   options(ctx) {
     const u = ui(ctx);

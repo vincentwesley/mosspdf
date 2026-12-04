@@ -45,3 +45,15 @@
 @media (prefers-reduced-motion: reduce) {
   .bench *, .preview * { transition: none !important; animation: none !important; }
 }
+
+/* File tray: what is held in memory, shared by home and the tool pages. */
+.tray { display: grid; gap: var(--s2); padding: var(--s3); border: 1px solid var(--border); background: var(--bg-elev); }
+.tray__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.tray__count { font-weight: 600; }
+.tray__note { color: var(--fg-muted); font-size: 0.875rem; flex: 1 1 12rem; }
+.tray__list { display: grid; gap: var(--s1); margin: 0; padding: 0; list-style: none; }
+.tray__item { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); min-height: 48px; }
+.tray__item .dlg__x { margin: 0 0 0 auto; }
+.tray__name { overflow-wrap: anywhere; }
+.tray__item.is-dim { opacity: 0.6; }
+.tray__why { color: var(--fg-muted); font-size: 0.875rem; }

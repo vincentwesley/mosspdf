@@ -15,6 +15,13 @@ bench.bind({
   apply: (id, bytes, name) => { const f = store.files.find((x) => String(x.id) === id); if (f) void store.replace(f, bytes, name); },
 });
 
+// Ctrl/Cmd+Z (palette.ts): undo the newest working file that has a step to undo.
+addEventListener("mosspdf:undo", () => {
+  if (store.busy) return;
+  const f = [...store.files].reverse().find((x) => bench.canUndo(String(x.id)));
+  if (f && bench.undo(String(f.id))) announce("Last step undone.");
+});
+
 export const benchId = (f: LoadedFile): string => String(f.id);
 const stem = (n: string) => n.replace(/\.[^.]+$/, "");
 const title = (by: string) => (by === bench.ORIGINAL ? "Original" : (toolById(by)?.title ?? by));

@@ -77,10 +77,11 @@ export function initPalette(act: PaletteActions): { open(opener?: HTMLElement): 
 
   // ---- shortcuts list ----
   const rows: [string[], string][] = [
-    [[MOD, "K"], "Search tools and commands"], [["/"], "Search tools and commands"], [["?"], "Show this list"], [["Esc"], "Close a dialog, or go back home"],
-    [[MOD, "S"], "Download the current result"], [[MOD, "Z"], "Undo the last step"],
+    [[MOD, "K"], "Search tools and commands"], [["/"], "Search tools and commands"], [["?"], "Show this list"], [["Esc"], "Close a preview or dialog, or go back home"],
+    [[MOD, "S"], "Download the current result"], [[MOD, "Z"], "Undo the last step"], [[MOD, "A"], "Select every page (page grids)"],
+    [["R"], "Turn the selected or focused page right; Shift+R turns left (page grids)"], [["Space"], "Preview the focused page (page grids)"],
     [["↑", "↓"], "Move through search results"], [["Enter"], "Open the chosen result"],
-    [["Alt", "← →"], "Move the focused page (page grids)"], [["Delete"], "Remove the focused page (page grids)"], [["Enter", "Space"], "Select the focused page (Extract)"],
+    [["Alt", "← →"], "Move the focused page (page grids)"], [["Delete"], "Remove the focused page (page grids)"], [["Enter"], "Select the focused page"],
   ];
   const keys = h("dl", { class: "keys", attrs: { "data-testid": "shortcut-list" } }, ...rows.flatMap(([k, d]) => [
     h("dt", {}, ...k.flatMap((x, i) => [i ? " + " : "", h("kbd", { text: x })])), h("dd", { text: d })]));
@@ -96,6 +97,11 @@ export function initPalette(act: PaletteActions): { open(opener?: HTMLElement): 
     input.focus();
   };
   const dialogOpen = () => !!document.querySelector("dialog[open]");
+  /** Esc goes home only from the page itself (body, the view heading or the main area), never from a control, selection mode or an open overlay. */
+  const atRest = () => {
+    const a = document.activeElement;
+    return (!a || a === document.body || a.id === "app" || a.matches("h1")) && !document.querySelector("[data-testid=pg-select-mode][aria-pressed=true]");
+  };
   addEventListener("keydown", (e) => {
     const mod = (e.ctrlKey || e.metaKey) && !e.altKey;
     const k = e.key.toLowerCase();
@@ -114,10 +120,10 @@ export function initPalette(act: PaletteActions): { open(opener?: HTMLElement): 
     } else if (mod && k === "s" && !e.shiftKey) {
       e.preventDefault();
       if (!dialogOpen()) dispatchEvent(new CustomEvent("mosspdf:save"));
-    } else if (mod && k === "z" && !e.shiftKey && !typing(e.target) && !dialogOpen()) {
+    } else if (mod && k === "z" && !e.shiftKey && !e.defaultPrevented && !typing(e.target) && !dialogOpen()) {
       e.preventDefault();
       dispatchEvent(new CustomEvent("mosspdf:undo"));
-    } else if (e.key === "Escape" && !e.defaultPrevented && !typing(e.target) && !dialogOpen() && !document.querySelector(":popover-open") && location.hash.length > 2) {
+    } else if (e.key === "Escape" && !e.defaultPrevented && !typing(e.target) && !dialogOpen() && !document.querySelector(":popover-open") && atRest() && location.hash.length > 2) {
       location.hash = "#/";
     }
   });
