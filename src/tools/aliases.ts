@@ -24,3 +24,9 @@ export function resolveAlias(route: string): string {
   const to = ALIASES[id];
   return query ? `${to}${to.includes("?") ? "&" : "?"}${query}` : to;
 }
+
+/** A route preset (`params.get(name)`) when it is one of `allowed`, else `fallback`. The query is untrusted text. */
+export const presetOf = (params: URLSearchParams, name: string, allowed: readonly string[], fallback: string): string => {
+  const v = params.get(name);
+  return v !== null && allowed.includes(v) ? v : fallback;
+};

@@ -1,7 +1,7 @@
 import type { OpResult } from "../ops/types";
 import { h } from "../ui/dom";
 import { checkField, radioGroup, selectField } from "../ui/fields";
-import { base, pdfLossWarnings } from "./pages";
+import { base, pdfLossWarnings } from "./pagehelp";
 import type { Ctx, ToolDef } from "./types";
 
 const ui = (ctx: Ctx) => ctx.local(() => ({

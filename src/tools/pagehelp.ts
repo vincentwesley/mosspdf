@@ -1,7 +1,7 @@
 // Helpers shared by the page tools (merge, organize, extract, split).
 import { ops } from "../core/store";
 import type { PageSpec } from "../ops/types";
-import type { PageItem } from "../ui/pagegrid";
+import { itemSize, type PageItem } from "../ui/pagegrid";
 import type { Ctx } from "./types";
 
 export const base = (name: string) => name.replace(/\.pdf$/i, "");
@@ -35,6 +35,8 @@ export function pdfLossWarnings(ctx: Ctx): string[] {
 /** Builds one PDF from the chosen grid cards, in their order and rotation. */
 export async function assemble(ctx: Ctx, chosen: PageItem[], name: string) {
   const files = ctx.files;
-  const pages: PageSpec[] = chosen.map((p) => ({ source: files.indexOf(p.file), page: p.page - 1, rotate: p.rotate as PageSpec["rotate"] }));
+  const pages: PageSpec[] = chosen.map((p) => (p.blank
+    ? { source: 0, page: 0, rotate: 0, blank: itemSize(p) } // the card's shown size (a turned blank page swaps its sides)
+    : { source: files.indexOf(p.file), page: p.page - 1, rotate: p.rotate as PageSpec["rotate"] }));
   return [await ops.assemble(files, pages, name, ctx.o)];
 }

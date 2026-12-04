@@ -3,7 +3,7 @@ import { parseRanges } from "../ops/ranges";
 import type { SplitMode } from "../ops/types";
 import { h, plural } from "../ui/dom";
 import { numberField, radioGroup, textField } from "../ui/fields";
-import { compress, pdfLossWarnings } from "./pages";
+import { compress, pdfLossWarnings } from "./pagehelp";
 import type { Ctx, ToolDef } from "./types";
 
 type Mode = "ranges" | "every" | "size" | "bookmarks";

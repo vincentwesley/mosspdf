@@ -1,7 +1,7 @@
 import { ops } from "../core/store";
 import { h } from "../ui/dom";
 import { checkField } from "../ui/fields";
-import { assemble, pdfLossWarnings } from "./pages";
+import { assemble, pdfLossWarnings } from "./pagehelp";
 import type { Ctx, ToolDef } from "./types";
 
 const ui = (ctx: Ctx) => ctx.local(() => ({

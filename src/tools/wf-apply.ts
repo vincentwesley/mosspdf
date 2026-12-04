@@ -4,7 +4,7 @@ import { runChain } from "../core/workflows";
 import { fmtSize, h } from "../ui/dom";
 import { checkField } from "../ui/fields";
 import { stepList } from "../ui/steplist";
-import { pdfLossWarnings } from "./pages";
+import { pdfLossWarnings } from "./pagehelp";
 import type { Ctx, ToolDef } from "./types";
 
 const ui = (ctx: Ctx) => ctx.local(() => ({

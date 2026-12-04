@@ -9,15 +9,14 @@ import { GROUPS, type GroupName, type ToolDef } from "./types";
  *  `remember: false`: the tool opts out of last-used settings memory. */
 export type ToolMeta = Pick<ToolDef, "id" | "title" | "blurb" | "group" | "next"> & { hidden?: true; aka?: string[]; remember?: false };
 
-// Hidden rows with an old id (organize, extract, remove-blank, pdf-to-*, protect, unprotect) are legacy: their modules stay registered until the
-// merged tools (pages, convert, password) absorb them. Users never reach them: src/tools/aliases.ts redirects their routes. Delete row + module together.
+// The old ids (organize, extract, remove-blank, pdf-to-*, protect, unprotect) are gone: src/tools/aliases.ts sends their routes to pages, convert and password.
 export const TOOLS: ToolMeta[] = [
   { id: "merge", title: "Merge", blurb: "Combine PDFs into one.", group: "Pages and files", aka: ["combine", "join", "append"], next: ["sign", "compress", "protect", "page-numbers", "watermark"] },
   { id: "split", title: "Split", blurb: "Cut a PDF into parts.", group: "Pages and files", aka: ["divide", "separate", "cut"] },
   { id: "pages", title: "Pages", blurb: "Reorder, rotate, extract, add or remove pages.", group: "Pages and files", aka: ["Organize pages", "Rotate PDF", "Extract pages", "Add blank pages", "Remove blank pages", "delete pages", "reorder", "turn", "insert"], next: ["compress", "password", "page-numbers", "watermark", "sign"] },
   { id: "nup", title: "Pages per sheet", blurb: "Put 2 or 4 pages on each sheet, or make a booklet.", group: "Pages and files", aka: ["booklet", "n-up", "handout"], next: ["compress", "protect"] },
   { id: "images-to-pdf", title: "Images to PDF", blurb: "Turn JPG, PNG or WebP pictures into one PDF.", group: "Convert", aka: ["jpg to pdf", "png to pdf", "photos to pdf"], next: ["sign", "compress", "protect", "page-numbers", "watermark"] },
-  { id: "convert", title: "Convert PDF to…", blurb: "Word, Excel, PowerPoint, Markdown, text or images.", group: "Convert", aka: ["PDF to Word", "PDF to Excel", "PDF to PowerPoint", "PDF to Markdown", "PDF to text", "PDF to images", "docx", "xlsx", "pptx", "jpg", "png"], next: [] },
+  { id: "convert", title: "Convert PDF to…", blurb: "Word, Excel, PowerPoint, Markdown, text or images.", group: "Convert", aka: ["PDF to Word", "PDF to Excel", "PDF to PowerPoint", "PDF to Markdown", "PDF to text", "PDF to images", "docx", "xlsx", "pptx", "jpg", "png"], next: ["ocr", "extract-images", "compress", "pages", "password"] },
   { id: "extract-images", title: "Extract images", blurb: "Save the pictures inside a PDF.", group: "Convert", next: [] },
   { id: "edit", title: "Edit PDF", blurb: "Add text, highlights and shapes.", group: "Edit", aka: ["annotate", "highlight", "draw", "type on pdf"], next: ["sign", "compress", "protect"] },
   { id: "page-numbers", title: "Page numbers and headers", blurb: "Number pages, add a header or footer.", group: "Edit", aka: ["header", "footer", "bates", "numbering"], next: ["compress", "protect", "watermark", "sign"] },
@@ -29,7 +28,7 @@ export const TOOLS: ToolMeta[] = [
   { id: "create-form", title: "Create form", blurb: "Add fields people can fill in.", group: "Fill and sign", aka: ["fillable form", "make form"], next: ["fill", "protect", "compress"] },
   { id: "sign", title: "Sign", blurb: "Add your signature.", group: "Fill and sign", aka: ["e-sign", "signature", "initial"], remember: false, next: ["flatten", "compress", "protect"] },
   { id: "flatten", title: "Flatten PDF", blurb: "Lock form fields and notes into the page.", group: "Fill and sign", aka: ["lock fields", "bake in"], next: ["compress", "protect", "sign", "page-numbers", "watermark"] },
-  { id: "password", title: "Password", blurb: "Add a password to a PDF, or remove one.", group: "Protect", aka: ["Add password", "Remove password", "Protect", "Unlock", "Unprotect", "encrypt", "decrypt", "lock"], remember: false, next: [] },
+  { id: "password", title: "Password", blurb: "Add a password to a PDF, or remove one.", group: "Protect", aka: ["Add password", "Remove password", "Protect", "Unlock", "Unprotect", "encrypt", "decrypt", "lock"], remember: false, next: ["compress", "pages", "sign", "page-numbers", "watermark"] },
   { id: "redact", title: "Redact", blurb: "Remove text, not just cover it.", group: "Protect", aka: ["black out", "censor", "hide text"], remember: false, next: ["compress", "protect", "watermark"] },
   { id: "photo", title: "Photo clean", blurb: "Strip location and details.", group: "Protect", aka: ["exif", "gps", "strip metadata"] },
   { id: "safety-scan", title: "Safety scan", blurb: "Check a PDF for risky parts.", group: "Protect", aka: ["virus", "malware", "javascript"], next: ["compress", "protect", "sign"] },
@@ -45,18 +44,6 @@ export const TOOLS: ToolMeta[] = [
   // Workflow steps (hidden, routes alias to "pages").
   { id: "rotate", title: "Rotate PDF", blurb: "Turn pages the right way up.", group: "Pages and files", hidden: true, next: ["organize", "compress", "page-numbers", "watermark", "protect"] },
   { id: "add-pages", title: "Add blank pages", blurb: "Insert empty pages where you need them.", group: "Pages and files", hidden: true, next: ["organize", "page-numbers", "compress", "protect"] },
-  // Legacy (hidden until merged into pages / convert / password).
-  { id: "organize", title: "Organize pages", blurb: "Reorder, rotate, delete.", group: "Pages and files", hidden: true, next: ["compress", "protect", "page-numbers", "watermark", "sign"] },
-  { id: "extract", title: "Extract pages", blurb: "Keep only the pages you pick.", group: "Pages and files", hidden: true, next: ["organize", "compress", "protect", "merge"] },
-  { id: "remove-blank", title: "Remove blank pages", blurb: "Drop empty pages from a scan or export.", group: "Pages and files", hidden: true, next: ["organize", "compress", "ocr", "page-numbers", "protect"] },
-  { id: "pdf-to-images", title: "PDF to images", blurb: "Save each page as a picture.", group: "Convert", hidden: true },
-  { id: "pdf-to-text", title: "PDF to text", blurb: "Copy out all the text.", group: "Convert", hidden: true, next: [] },
-  { id: "pdf-to-word", title: "PDF to Word", blurb: "Turn the text into an editable .docx.", group: "Convert", hidden: true, next: [] },
-  { id: "pdf-to-ppt", title: "PDF to PowerPoint", blurb: "Each page becomes a slide.", group: "Convert", hidden: true, next: [] },
-  { id: "pdf-to-markdown", title: "PDF to Markdown", blurb: "Text, headings and lists as Markdown.", group: "Convert", hidden: true, next: [] },
-  { id: "pdf-to-excel", title: "PDF to Excel", blurb: "Pull tables out into a spreadsheet.", group: "Convert", hidden: true, next: [] },
-  { id: "protect", title: "Add password", blurb: "Lock a PDF with a password.", group: "Protect", hidden: true, next: [] },
-  { id: "unprotect", title: "Remove password", blurb: "Unlock a PDF you have the password for.", group: "Protect", hidden: true, next: ["compress", "organize", "sign", "page-numbers", "watermark"] },
 ];
 
 export const toolById = (id: string): ToolMeta | undefined => TOOLS.find((t) => t.id === id);

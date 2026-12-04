@@ -1,9 +1,10 @@
 import type { OpResult } from "../ops/types";
 import { h } from "../ui/dom";
 import { checkField, passwordField } from "../ui/fields";
-import type { Ctx, ToolDef } from "./types";
+import { part, type Part } from "./parts";
+import type { Ctx } from "./types";
 
-const ui = (ctx: Ctx) => ctx.local(() => {
+const ui = (ctx: Ctx) => part(ctx, "add", () => {
   const again = () => ctx.refresh();
   const perm = (id: string, label: string) => checkField({ id: `perm-${id}`, label, checked: true, testid: `perm-${id}`, onChange: again });
   const perms = { print: perm("print", "Allow printing"), copy: perm("copy", "Allow copying text and images"), edit: perm("edit", "Allow editing pages"), comment: perm("comment", "Allow adding comments"), fill: perm("fill", "Allow filling in forms") };
@@ -37,13 +38,9 @@ function problems(ctx: Ctx) {
   };
 }
 
-export const protect: ToolDef = {
-  id: "protect", title: "Add password", heading: "Add a password", group: "Protect",
-  blurb: "Lock a PDF with a password.",
-  lede: "Lock a PDF so it needs a password to open.",
-  how: "Add a PDF, choose a password, then save the locked copy.",
-  next: [],
-  accepts: "pdf", batch: true,
+/** The "Add a password" part of Password. */
+export const protect: Part = {
+  key: "add", label: "Add a password", about: "Lock the PDF so it needs a password to open.",
   options(ctx) { return ui(ctx).box; },
   sync(ctx) {
     const u = ui(ctx);

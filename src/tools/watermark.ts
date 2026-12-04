@@ -3,7 +3,7 @@ import type { OpResult } from "../ops/types";
 import { badChars, ZH_HINT, zhWouldHelp } from "../core/winansi";
 import { h } from "../ui/dom";
 import { colourField, numberField, radioGroup, textField } from "../ui/fields";
-import { pdfLossWarnings } from "./pages";
+import { pdfLossWarnings } from "./pagehelp";
 import { pageChoice } from "./pagesel";
 import type { Ctx, ToolDef } from "./types";
 

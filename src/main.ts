@@ -6,9 +6,10 @@ import "./core/engines";
 import { applyTheme, nextTheme, type Theme } from "./theme";
 import { bootAndSeal, registerEngine, seal } from "./core/seal";
 import { netlog } from "./core/netlog";
-import { badgeText, privacyDialog, privacyPage, VERSION } from "./ui/privacy";
+import { badgeShort, badgeText, privacyDialog, privacyPage, termsPage, VERSION } from "./ui/privacy";
+import { settingsDialog } from "./ui/settings";
+import { store as files } from "./core/store";
 import { homeView } from "./ui/home";
-import { h } from "./ui/dom";
 import { toolById } from "./tools";
 import { resolveAlias } from "./tools/aliases";
 import type { ToolDef } from "./tools/types";
@@ -17,7 +18,6 @@ import { initGlobalIntake } from "./ui/dropzone";
 import { initInstall } from "./ui/install";
 import { initPalette, MOD } from "./ui/palette";
 import { routeOf } from "./core/ocrlangs";
-import { cjkLang, LANG_NAME, LANGS, setCjkLang, type Lang } from "./core/zhfont";
 
 const KEY = "theme";
 const store = {
@@ -49,12 +49,9 @@ btn.addEventListener("click", () => {
   sync(t);
 });
 
-// ---- optional CJK font (D24, D30): choosing a language reloads the tab so the font loads before the seal ----
-const zh = document.querySelector<HTMLSelectElement>("#zh-toggle")!;
-for (const [v, t] of [["off", "Off"], ...LANGS.map((l) => [l, LANG_NAME[l]])]) zh.append(h("option", { attrs: { value: v } }, t));
-zh.value = cjkLang() ?? "off";
-document.querySelector<HTMLElement>("#zh-hint")!.textContent = cjkLang() ? "Changing it reloads the page." : "Adds 2 to 3 MB, reloads the page.";
-zh.addEventListener("change", () => { setCjkLang(zh.value === "off" ? undefined : (zh.value as Lang)); location.reload(); });
+// ---- header menu (native popover) ----
+const menu = document.querySelector<HTMLElement>("#menu")!;
+menu.addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("button, a")) menu.hidePopover?.(); });
 
 // ---- seal badge + privacy dialog ----
 document.querySelector<HTMLElement>("#app-version")!.textContent = VERSION;
@@ -63,15 +60,21 @@ const badge = document.querySelector<HTMLButtonElement>("#seal-badge")!;
 const privacy = privacyDialog();
 document.body.append(privacy.dialog);
 const paintBadge = () => {
-  document.querySelector("#seal-text")!.textContent = badgeText();
+  document.querySelector("#seal-text")!.textContent = badgeShort();
+  document.querySelector("#seal-sr")!.textContent = badgeText();
   badge.dataset.state = seal.status;
 };
 seal.subscribe(paintBadge);
 netlog.subscribe(paintBadge);
 badge.addEventListener("click", () => privacy.open(badge));
 
+// ---- settings ----
+const settings = settingsDialog();
+document.body.append(settings.dialog);
+document.querySelector<HTMLElement>("#menu-settings")!.addEventListener("click", (e) => settings.open(e.currentTarget as HTMLElement));
+
 // ---- command palette ----
-const palette = initPalette({ switchTheme: () => btn.click(), openPrivacy: (o) => privacy.open(o) });
+const palette = initPalette({ switchTheme: () => btn.click(), openPrivacy: (o) => privacy.open(o), openSettings: (o) => settings.open(o) });
 const searchBtn = document.querySelector<HTMLButtonElement>("#palette-btn")!;
 searchBtn.querySelector("kbd")!.textContent = `${MOD} K`;
 searchBtn.addEventListener("click", () => palette.open(searchBtn));
@@ -80,25 +83,29 @@ searchBtn.addEventListener("click", () => palette.open(searchBtn));
 const app = document.querySelector<HTMLElement>("#app")!;
 let current: { destroy: () => void } | null = null;
 initGlobalIntake();
-initInstall(document.querySelector<HTMLElement>(".appfoot")!);
+initInstall(menu);
 
 // D25: tool code is one chunk, imported before the seal (an engine entry) so nothing loads afterwards.
 let defs: Map<string, ToolDef> | undefined;
 let workspace: typeof import("./tools/all").workspace;
-const toolsReady = import("./tools/all").then((m) => {
+let benchBar: (() => HTMLElement) | undefined;
+const toolsReady = Promise.all([import("./tools/all"), import("./ui/benchbar")]).then(([m, b]) => {
   defs = m.defs;
   workspace = m.workspace;
+  benchBar = b.benchBar;
   const r = routeOf(location.hash); // saved workflows were not known when home or their own route first drew
-  if (m.SAVED.length && (!r || m.SAVED.includes(r))) render();
+  if ((m.SAVED.length && (!r || m.SAVED.includes(r))) || (!r && files.files.length)) render(); // home also redraws when files arrived first: the bench bar ships with the tools
 });
 registerEngine({ name: "tools", load: () => toolsReady, first: true });
 
 function resolve(): { el: HTMLElement; destroy: () => void } {
   const route = routeOf(location.hash);
-  if (route === "privacy") return privacyPage();
+  const view = (v: string, r: { el: HTMLElement; destroy: () => void }) => { document.body.dataset.view = v; return r; }; // the credits card shows on home only (shell.css)
+  if (route === "privacy") return view("page", privacyPage());
+  if (route === "terms") return view("page", termsPage());
   const tool = defs?.get(route);
-  if (tool) return workspace(tool);
-  return homeView((h) => { location.hash = h; });
+  if (tool) return view("tool", workspace(tool));
+  return view("home", homeView((h) => { location.hash = h; }, { get defs() { return defs; }, get benchBar() { return benchBar; } })); // getters: the tool chunk may land after home first draws
 }
 
 let first = true;
@@ -125,6 +132,17 @@ function render(): void {
   } else swap();
 }
 addEventListener("hashchange", render);
+
+// Files opened from the operating system (manifest file_handlers): load them, then show the home workbench.
+interface LaunchParams { files?: { getFile(): Promise<File> }[] }
+const lq = (window as unknown as { launchQueue?: { setConsumer(f: (p: LaunchParams) => void): void } }).launchQueue;
+lq?.setConsumer((p) => {
+  void Promise.all((p.files ?? []).map((f) => f.getFile())).then((list) => {
+    if (!list.length) return;
+    void files.add(list, "any");
+    if (location.hash.length > 2) location.hash = "#/";
+  }).catch(() => undefined);
+});
 render();
 
 void bootAndSeal();

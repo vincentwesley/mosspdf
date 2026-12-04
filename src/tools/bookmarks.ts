@@ -1,6 +1,6 @@
 import type { BookmarkItem, OpResult, OutlineInfo } from "../ops";
 import { h } from "../ui/dom";
-import { base } from "./pages";
+import { base } from "./pagehelp";
 import type { Ctx, ToolDef } from "./types";
 
 const MAX_LEVEL = 2; // three levels, as in src/ops/outline.ts

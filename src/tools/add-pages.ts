@@ -1,7 +1,7 @@
 import type { OpResult } from "../ops/types";
 import { h } from "../ui/dom";
 import { numberField, radioGroup } from "../ui/fields";
-import { base } from "./pages";
+import { base } from "./pagehelp";
 import type { Ctx, ToolDef } from "./types";
 
 const ui = (ctx: Ctx) => ctx.local(() => ({

@@ -27,3 +27,14 @@ export function shiftSelected<T>(arr: T[], isSel: (x: T) => boolean, dir: -1 | 1
 
 /** Indexes from `a` to `b`, either way round, both ends included. */
 export const rangeBetween = (a: number, b: number): number[] => Array.from({ length: Math.abs(b - a) + 1 }, (_, i) => Math.min(a, b) + i);
+
+/** A page's width and height as shown: `own` is the page's own /Rotate, `extra` the turn added in the grid. */
+export const shownSize = (s: { w: number; h: number }, own: number, extra: number): { w: number; h: number } =>
+  (((own + extra) / 90) % 2 + 2) % 2 === 1 ? { w: s.h, h: s.w } : { w: s.w, h: s.h };
+
+/** Puts `make(item)` after every selected item, or after the last one when none is selected. */
+export function insertAfterSelected<T>(arr: T[], isSel: (x: T) => boolean, make: (after: T) => T): T[] {
+  if (!arr.length) return arr;
+  const any = arr.some(isSel);
+  return arr.flatMap((x, i) => (any ? isSel(x) : i === arr.length - 1) ? [x, make(x)] : [x]);
+}

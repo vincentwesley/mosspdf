@@ -1,21 +1,18 @@
 import type { OpResult } from "../ops/types";
 import { h } from "../ui/dom";
 import { passwordField } from "../ui/fields";
-import type { Ctx, ToolDef } from "./types";
+import { part, type Part } from "./parts";
+import type { Ctx } from "./types";
 
-const ui = (ctx: Ctx) => ctx.local(() => {
+const ui = (ctx: Ctx) => part(ctx, "remove", () => {
   const pw = passwordField({ id: "pw-current", label: "Password", autocomplete: "current-password", testid: "pw-input", msgTestId: "pw-msg", reserve: true, onInput: () => { pw.setError(null); ctx.refresh(); } });
   const note = h("p", { class: "field__hint" }, "MossPDF can only remove a password you know. It never guesses or breaks passwords. If the file opens but will not let you print, copy or edit, enter its owner password here.");
   return { pw, box: h("div", { class: "protect" }, note, pw.el), prefilled: 0 };
 });
 
-export const unprotect: ToolDef = {
-  id: "unprotect", title: "Remove password", heading: "Remove a password", group: "Protect",
-  blurb: "Unlock a PDF you have the password for.",
-  lede: "Remove the password from a PDF you can already open.",
-  how: "Add the locked PDF, enter its password, then save an unlocked copy.",
-  next: ["compress", "organize", "sign", "page-numbers", "watermark"],
-  accepts: "pdf", batch: true,
+/** The "Remove a password" part of Password. */
+export const unprotect: Part = {
+  key: "remove", label: "Remove a password", about: "Unlock a PDF whose password you know.",
   options(ctx) { return ui(ctx).box; },
   sync(ctx) {
     const u = ui(ctx);

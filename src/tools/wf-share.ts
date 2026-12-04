@@ -6,7 +6,7 @@ import { isSafeLink } from "../core/links";
 import { h } from "../ui/dom";
 import { checkField } from "../ui/fields";
 import { stepList } from "../ui/steplist";
-import { pdfLossWarnings } from "./pages";
+import { pdfLossWarnings } from "./pagehelp";
 import { TITLE } from "./safety-scan";
 import type { Ctx, ToolDef } from "./types";
 

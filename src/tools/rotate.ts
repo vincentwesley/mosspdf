@@ -3,7 +3,7 @@ import { store } from "../core/store";
 import type { OpResult } from "../ops/types";
 import { h } from "../ui/dom";
 import { radioGroup } from "../ui/fields";
-import { base, pdfLossWarnings } from "./pages";
+import { base, pdfLossWarnings } from "./pagehelp";
 import { pageChoice } from "./pagesel";
 import type { Ctx, ToolDef } from "./types";
 

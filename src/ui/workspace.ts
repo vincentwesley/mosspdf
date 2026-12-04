@@ -5,17 +5,21 @@ import { opsRpc } from "../core/engines";
 import type { CallOptions } from "../core/rpc";
 import { PdfError, type OpResult } from "../ops/types";
 import type { Ctx, GridOpts, ToolDef } from "../tools/types";
-import { nextTools } from "../tools";
+import { nextTools, toolById } from "../tools";
+import * as bench from "../core/bench";
+import { clearOpts, loadOpts, remembers, saveOpts } from "../core/optmemory";
+import { restoreKeyed, snapKeyed } from "../core/optsnap";
 import { pushRecent } from "../core/recent";
 import { memoryWarning } from "../core/memguard";
 import { announce, fmtSize, h } from "./dom";
 import { toast } from "./toast";
 import { dropzone, setFilesHandler } from "./dropzone";
 import { fileList } from "./filelist";
-import { openDoc, renderThumb } from "../core/render";
 import { newItem, pageGrid } from "./pagegrid";
 import { saveResult, saveZip } from "./download";
 import { toolBox } from "./toolicons";
+import { benchBar, benchId } from "./benchbar";
+import { previewFor, type Preview } from "./preview";
 import { tray } from "./tray";
 
 const DROP_TITLE = { pdf: "Drop a PDF here", pdfs: "Drop PDFs here", images: "Drop images here", "pdf-pair": "Drop the two PDFs here" } as const;
@@ -54,6 +58,10 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
   let batchFile: LoadedFile | undefined;
   let batchNote = "";
   let failed: string[] = [];
+  /** Bench id of the working file the last result became (undo and "continue with" use it); "" when the result stands alone. */
+  let adopted = "";
+  /** True while a result is being swapped in as the working file: the file changes under the page grid, but the result card stays. */
+  let adopting = false;
   const ofKind = () => store.files.filter((f) => f.kind === kind);
   /** Single-PDF tools work on the newest file; the others on all of their kind. */
   const mine = () => (single ? ofKind().slice(-1) : ofKind());
@@ -80,7 +88,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
 
   // ---- skeleton ----
   const h1 = h("h1", { text: tool.heading ?? tool.title, attrs: { tabindex: -1, "data-testid": "view-heading" } });
-  setFilesHandler((list) => {
+  const intake = (list: File[]) => {
     if (single) {
       // One PDF at a time: a new one replaces the current one, with an undo.
       const pick = list.find(isPdfFile);
@@ -96,12 +104,14 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
       store.notice = "MossPDF compares two PDFs at a time. Kept the two newest.";
       ofKind().slice(0, -2).forEach((f) => store.remove(f.id));
     });
-  });
+  };
+  setFilesHandler(intake);
   const dz = dropzone({ title: tool.dropTitle ?? DROP_TITLE[tool.accepts], accept: ACCEPT[kind === "image" ? "images" : "pdf"], label: CHOOSE[tool.accepts], hint: `${TAKES[tool.accepts]} They stay on this device.` });
   const soon = h("p", { class: "hs-banner hs-banner--info", text: "Coming soon. This tool is not built yet, so nothing here will run.", hidden: !!tool.run, attrs: { "data-testid": "coming-soon" } });
   const notice = h("p", { class: "hs-banner hs-banner--info", attrs: { role: "status", "data-testid": "notice" }, hidden: true });
   const fl = fileList({
     reorder: multi,
+    add: tool.accepts === "pdfs" || tool.accepts === "images" ? { accept: ACCEPT[kind === "image" ? "images" : "pdf"], onAdd: intake } : undefined,
     visible: () => (single ? ofKind().slice(-1) : ofKind()),
     label: tool.accepts === "pdf-pair" ? (_f, i) => (i === 0 ? "Original" : "Changed") : undefined,
   });
@@ -112,7 +122,10 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
   const tip = h("p", { class: "tip", hidden: multi || !!tool.noFiles }, "Want to combine files? ", h("a", { href: "#/merge", text: "Use Merge", attrs: { "data-testid": "tip-merge" } }));
   const warnBox = h("div", { class: "warns", attrs: { "data-testid": "warnings" } });
   const optSet = h("fieldset", { class: "opts__set" });
-  const optBox = h("section", { class: "opts hs-card", hidden: !tool.options, attrs: { "aria-label": "Options" } }, optSet);
+  const memReset = h("button", { class: "hs-btn hs-btn--ghost hs-btn--sm", type: "button", text: "Reset", attrs: { "data-testid": "opts-reset" } });
+  const memBar = h("p", { class: "opts__mem", hidden: true, attrs: { "data-testid": "opts-restored" } }, "Using your last settings.", memReset);
+  const optBox = h("section", { class: "opts hs-card", hidden: !tool.options, attrs: { "aria-label": "Options" } }, memBar, optSet);
+  const bb = single && !tool.noFiles ? benchBar({ only: mine }) : null;
   const gridBox = h("section", { class: "gridbox", attrs: { "aria-label": "Pages" } });
   const resultBox = h("section", { class: "results hs-card", hidden: true, attrs: { "data-testid": "results", "aria-labelledby": "res-h" } });
   // One stable status region for progress and done; failures go to the separate alert so the status element never changes role.
@@ -129,14 +142,6 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
   const memBox = h("p", { class: "hs-banner hs-banner--warn", hidden: true, attrs: { role: "alert", "data-testid": "mem-warning" } }, memText, " ", memOk);
   let memKey = ""; // the files the owner already said "try anyway" for
   const bar = h("div", { class: "actionbar" }, h("div", { class: "actionbar__in" }, memBox, prog, status, errBox, why, h("div", { class: "actionbar__btns" }, primary, cancel, clearAll)));
-
-  // output settings
-  const credit = h("input", { class: "hs-check", id: "credit", type: "checkbox", attrs: { "data-testid": "producer-credit" } });
-  credit.checked = prefs.producerCredit;
-  credit.addEventListener("change", () => { prefs.producerCredit = credit.checked; });
-  const settings = h("details", { class: "settings" },
-    h("summary", { text: "More settings" }),
-    h("div", { class: "settings__row" }, credit, h("label", { attrs: { for: "credit" }, text: "Mention MossPDF in the file's details (Producer)" })));
 
   const kbd = h("details", { class: "kbd", attrs: { "data-testid": "kbd-help" } },
     h("summary", { text: "Keyboard shortcuts" }),
@@ -163,7 +168,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     itemsKey = key;
     ctx.dirty = false;
     ctx.items = files.flatMap((f) => Array.from({ length: f.info!.pageCount }, (_, i) => newItem(f, i + 1)));
-    results = [];
+    if (!adopting) results = [];
     grid.sync();
     tool.onItems?.(ctx);
   }
@@ -175,10 +180,11 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     tip.hidden = multi || !!tool.noFiles || ofKind().length < 2; // only when more than one PDF was added to a one-file tool
     notice.hidden = !store.notice;
     notice.textContent = store.notice;
+    const has = !!tool.noFiles || ofKind().length > 0;
     syncItems();
     warnBox.replaceChildren(...(tool.warnings?.(ctx) ?? []).map((t) => h("p", { class: "hs-banner hs-banner--warn", text: t, attrs: { role: "note" } })));
     tool.sync?.(ctx);
-    if (tool.options) optBox.hidden = [...optSet.children].every((c) => (c as HTMLElement).hidden); // no empty card while a tool hides all its options
+    if (tool.options) optBox.hidden = !has || [...optSet.children].every((c) => (c as HTMLElement).hidden); // no empty card while a tool hides all its options
     gridBox.hidden = !grid || !ctx.pagesOpen || ctx.items.length === 0;
     primaryEnabled = !!tool.run && (tool.ready ? tool.ready(ctx) : tool.accepts === "pdf-pair" ? ctx.files.length === 2 : ctx.files.length > 0);
     primary.textContent = tool.run ? (tool.primaryLabel?.(ctx) ?? tool.title) + (tool.batch && ctx.files.length > 1 ? ` (${ctx.files.length} files)` : "") : "Coming soon";
@@ -196,10 +202,10 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     prog.hidden = !busy;
     status.textContent = busy ? jobNote : status.textContent;
     optSet.disabled = busy;
-    credit.disabled = busy;
     dz.toggleAttribute("inert", busy);
-    dz.hidden = fl.el.hidden = !!tool.noFiles;
-    dz.classList.toggle("dz--compact", store.files.length > 0);
+    dz.hidden = !!tool.noFiles || ofKind().length > 0;
+    fl.el.hidden = !!tool.noFiles || (single && ofKind().length > 0 && ofKind().every((f) => f.status === "ready")); // the bench bar shows a ready single file
+    bar.hidden = !has;
     resultBox.hidden = results.length === 0;
   }
 
@@ -211,6 +217,9 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     if (!memBox.hidden) { memText.textContent = mem; memOk.focus(); return; }
     results = [];
     failed = [];
+    adopted = "";
+    const ins = ctx.files.slice();
+    const opts = tool.options ? snapKeyed(optSet) : {};
     resultBox.hidden = true;
     status.textContent = "";
     errBox.textContent = "";
@@ -240,6 +249,8 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
         if (!results.length) throw new PdfError("unsupported", failed.join(" "));
       } else results = await tool.run(ctx);
       status.textContent = "";
+      if (tool.options && remember) saveOpts(tool.id, opts);
+      await adopt(ins, opts);
       announce(`Done. ${results.length === 1 ? "1 file" : `${results.length} files`} ready to download.`);
     } catch (e) {
       const cancelled = e instanceof PdfError && e.code === "cancelled";
@@ -251,6 +262,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
       abort = null;
       o = {};
       batchNote = "";
+      adopting = false;
       store.setBusy(false);
       renderResults();
       update();
@@ -258,31 +270,38 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     }
   }
 
-  let dropThumb = () => {};
-  /** Small local preview of the first output: page 1 of a single PDF, or the first picture. Null for zip/txt. No object URLs: the CSP has no img-src blob:. */
-  function thumb(): HTMLElement | null {
+  /** Waits until the store has finished re-reading a file whose bytes were just swapped. */
+  async function settled(f: LoadedFile) { for (let i = 0; i < 600 && f.status === "loading"; i++) await new Promise((r) => setTimeout(r, 20)); }
+
+  /** Makes the result the working file (one PDF in, one PDF out: a new version; several in, one out: a new file), or lists non-PDF outputs under the file. */
+  async function adopt(ins: LoadedFile[], opts: Record<string, string | boolean>) {
     const r = results[0];
-    const img = /\.(png|jpe?g)$/i.test(r.name);
-    if (!img && !(results.length === 1 && /\.pdf$/i.test(r.name))) return null;
-    const alt = img ? `Preview of ${r.name}` : "Preview of page 1";
-    const canvas = h("canvas", { class: "out__thumb", attrs: { role: "img", "aria-label": alt, "data-testid": "result-thumb" } });
-    let dead = false, cancel = () => {}, doc: Awaited<ReturnType<typeof openDoc>> | undefined;
-    dropThumb = () => { dead = true; cancel(); void doc?.loadingTask.destroy(); };
-    if (img) { // decoded to a canvas, not a blob: URL, so the page CSP needs no img-src blob:
-      createImageBitmap(new Blob([r.bytes as BlobPart])).then((b) => {
-        if (dead) return b.close();
-        canvas.width = 72 * 2; canvas.height = Math.round((b.height / b.width) * canvas.width);
-        canvas.getContext("2d")?.drawImage(b, 0, 0, canvas.width, canvas.height);
-        b.close();
-      }).catch(() => canvas.remove());
-      return canvas;
+    const pdf = (x: OpResult) => /\.pdf$/i.test(x.name);
+    if (!r || ins.some((f) => f.kind !== "pdf")) return;
+    adopting = true;
+    if (ins.length === 1 && results.length === 1 && pdf(r)) {
+      const f = ins[0], id = benchId(f);
+      bench.commit(id, r, tool.id, opts);
+      await settled(f);
+      if (f.status === "locked" || f.status === "error") { bench.undo(id); await settled(f); return; } // e.g. a password was just added: keep the file usable, the result is still a download
+      adopted = id;
+    } else if (ins.length === 1) {
+      bench.addOutputs(benchId(ins[0]), results.filter((x) => !pdf(x)));
+    } else if (tool.accepts === "pdfs" && !tool.batch && results.length === 1 && pdf(r)) {
+      const snap = store.files.slice();
+      ins.forEach((f) => store.remove(f.id));
+      const [nf] = await store.add([new File([r.bytes as BlobPart], r.name, { type: "application/pdf" })]);
+      if (nf?.status === "ready") {
+        bench.startFrom(benchId(nf), `Made from ${ins.map((f) => f.name).join(", ")}.`);
+        adopted = benchId(nf);
+        toast(`${r.name} is now your working file.`, { label: "Undo", run: () => { store.remove(nf.id); store.restore(snap); results = []; renderResults(); update(); } });
+      } else { if (nf) store.remove(nf.id); store.restore(snap); }
     }
-    openDoc(r.bytes).then((d) => { doc = d; if (dead) return void d.loadingTask.destroy(); const t = renderThumb(d, 1, 0, canvas, 72); cancel = t.cancel; return t.done; }).catch(() => canvas.remove());
-    return canvas;
   }
 
+  let prev: Preview | undefined;
   function renderResults() {
-    dropThumb(); dropThumb = () => {};
+    prev?.dispose(); prev = undefined;
     resultBox.replaceChildren();
     if (!results.length) return;
     const warns = results.flatMap((r) => r.warnings);
@@ -295,12 +314,13 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     const single = results.length === 1 && /\.pdf$/i.test(results[0].name);
     const next = single ? nextTools(tool) : [];
     const zipName = `${stem(ctx.file?.name ?? "mosspdf")}-${tool.zipSuffix ?? tool.id}.zip`;
+    prev = previewFor(results);
     resultBox.append(
       h("h2", { id: "res-h", text: results.length > 1 ? `Done. ${results.length} files are ready.` : "Done. Your file is ready.", attrs: { tabindex: -1 } }),
       ...(tool.summary ? [h("p", { class: "res__sum", text: tool.summary(ctx), attrs: { "data-testid": "result-summary" } })] : inBytes && allPdf ? [h("p", { class: "res__sum", text: `${fmtSize(inBytes)} → ${fmtSize(outBytes)}. ${change}`.trim(), attrs: { "data-testid": "result-summary" } })] : []),
+      prev,
       h("ul", { class: "outs", attrs: { role: "list" } }, ...results.map((r) =>
         h("li", { class: "out", attrs: { "data-testid": "result-row" } },
-          ...(r === results[0] ? [thumb()] : []),
           h("span", { class: "out__name", text: r.name }),
           h("span", { class: "out__size", text: fmtSize(r.bytes.length) }),
           h("button", { class: "hs-btn out__dl", type: "button", text: "Download", attrs: { "aria-label": `Download ${r.name}`, "data-testid": "result-download" }, on: { click: () => void saveResult(r) } })))),
@@ -310,14 +330,18 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
       h("div", { class: "res__next" },
         ...(next.length ? [h("h3", { id: "next-h", text: "Continue with" }), h("ul", { class: "res__tools", attrs: { role: "list", "aria-labelledby": "next-h" } }, ...next.map((t) =>
           h("li", {}, h("button", { class: "hs-btn hs-btn--secondary", type: "button", attrs: { "data-testid": `next-${t.id}` }, on: { click: () => void useIn(results[0], t.id) } }, toolBox(t.id), t.title))))] : []),
-        h("button", { class: "hs-btn hs-btn--ghost", type: "button", text: "Start over", attrs: { "data-testid": "start-over" }, on: { click: startOver } })));
+        h("div", { class: "res__acts" },
+          adopted && bench.canUndo(adopted) && h("button", { class: "hs-btn hs-btn--secondary", type: "button", text: "Undo", attrs: { "data-testid": "result-undo" }, on: { click: () => { if (bench.undo(adopted)) { results = []; adopted = ""; renderResults(); update(); announce("Last step undone."); } } } }),
+          h("button", { class: "hs-btn hs-btn--ghost", type: "button", text: "Start over", attrs: { "data-testid": "start-over" }, on: { click: startOver } }))));
   }
 
-  /** Replaces the loaded files with a result and opens another tool on it. The store is global, so it survives the route change. */
+  /** Opens another tool on the result. When the result is already the working file, only the route changes (the file and its history stay); otherwise the result replaces the loaded files. The store is global, so it survives the route change. */
   async function useIn(r: OpResult, id: string) {
-    store.clear();
     handoff = true;
-    await store.add([new File([r.bytes as BlobPart], r.name, { type: "application/pdf" })]);
+    if (!adopted) {
+      store.clear();
+      await store.add([new File([r.bytes as BlobPart], r.name, { type: "application/pdf" })]);
+    }
     location.hash = `#/${id}`;
   }
   function startOver() {
@@ -332,8 +356,19 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
   const unsub = store.subscribe(() => update());
 
   const el = h("div", { class: "view tool" },
-    h("header", { class: "view__head" }, toolBox(tool.id, true), h1, h("p", { class: "view__lede", text: tool.lede }), ...(tool.how ? [h("p", { class: "view__how", text: tool.how, attrs: { "data-testid": "tool-how" } })] : [])),
-    dz, tr.el, soon, notice, carryBox, fl.el, tip, warnBox, optBox, gridBox, settings, resultBox, bar);
+    h("header", { class: "view__head" }, toolBox(tool.id, true), h1, h("p", { class: "view__lede", text: tool.lede })),
+    dz, tr.el, soon, notice, carryBox, ...(bb ? [bb] : []), fl.el, tip, warnBox, optBox, gridBox, resultBox, bar);
+  // Last-used options come back unless the route carries a preset (#/convert?to=docx) or the tool opts out; Reset returns to the panel's own defaults.
+  const remember = !!tool.options && remembers(tool.id, toolById(tool.id)?.remember);
+  if (remember && !ctx.params.size) {
+    const defaults = snapKeyed(optSet), saved = loadOpts(tool.id);
+    if (saved) {
+      restoreKeyed(optSet, saved);
+      const now = snapKeyed(optSet);
+      memBar.hidden = Object.keys(defaults).every((k) => defaults[k] === now[k]);
+      memReset.addEventListener("click", () => { restoreKeyed(optSet, defaults); clearOpts(tool.id); memBar.hidden = true; h1.focus(); });
+    }
+  }
   update();
-  return { el, destroy: () => { tr.destroy(); dropThumb(); unsub(); grid?.destroy(); abort?.abort(); tool.destroy?.(ctx); } };
+  return { el, destroy: () => { tr.destroy(); prev?.dispose(); unsub(); grid?.destroy(); abort?.abort(); tool.destroy?.(ctx); } };
 }

@@ -73,6 +73,13 @@ export const store = {
     await Promise.all(added.map((f) => store.check(f)));
     return added;
   },
+  /** Swaps in new bytes (a tool result, or an undo) and re-reads the file. Keeps its id, so the bench history follows it. */
+  async replace(f: LoadedFile, bytes: Uint8Array, name: string): Promise<void> {
+    void f.doc?.then((d) => d.loadingTask.destroy()).catch(() => undefined);
+    f.doc = undefined;
+    f.bytes = bytes; f.name = name; f.size = bytes.length; f.info = undefined;
+    await store.check(f);
+  },
   /** Puts back files taken out with remove() (undo). */
   restore(files: LoadedFile[]) { store.files.splice(0, store.files.length, ...files); notify(); },
 

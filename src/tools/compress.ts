@@ -1,7 +1,7 @@
 import type { CompressLevel, CompressResult } from "../ops/compress";
 import { announce, h } from "../ui/dom";
 import { radioGroup } from "../ui/fields";
-import { pdfLossWarnings } from "./pages";
+import { pdfLossWarnings } from "./pagehelp";
 import type { Ctx, ToolDef } from "./types";
 
 const LEVELS: Record<CompressLevel, [label: string, about: string]> = {

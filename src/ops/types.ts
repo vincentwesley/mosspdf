@@ -39,6 +39,8 @@ export interface PageSpec {
   source: number; // index into files
   page: number; // 0-based
   rotate: 0 | 90 | 180 | 270; // added rotation
+  /** A new empty page of this size in points (source and page are then ignored). Its neighbours decide the size; rotate is not applied. */
+  blank?: { w: number; h: number };
 }
 export interface Inspection {
   pageCount: number;

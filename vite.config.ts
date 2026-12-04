@@ -3,7 +3,7 @@ import type { Plugin } from "vite";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, relative } from "node:path";
-import { seoFiles } from "./seo";
+import { homeStatic, seoFiles } from "./seo";
 
 const pkg = JSON.parse(readFileSync("package.json", "utf8")) as { version: string };
 const PDFJS = "node_modules/pdfjs-dist";
@@ -102,6 +102,11 @@ function seoPages(): Plugin {
   };
 }
 
+/** Fills <!--static-home--> in index.html with the no-script home (links to every /tools/<id>/ page). */
+function staticHome(): Plugin {
+  return { name: "mosspdf-static-home", transformIndexHtml: (html) => html.replace("<!--static-home-->", homeStatic()) };
+}
+
 /** Stamps public/sw.js (copied into dist) with the precache list of the finished build and a version derived from it. */
 function swPrecache(): Plugin {
   const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
@@ -122,7 +127,7 @@ function swPrecache(): Plugin {
 
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
-  plugins: [pdfjsData(), licencesTxt(), seoPages(), swPrecache()],
+  plugins: [pdfjsData(), licencesTxt(), staticHome(), seoPages(), swPrecache()],
   build: { assetsInlineLimit: 0 }, // CSP script-src 'self': nothing may be inlined
   worker: {
     format: "es",
