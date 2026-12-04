@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [3.0.0] - 2026-12-04
 
 v3: simpler, file-first, calmer (D40).
 - **File-first workbench:** drop a PDF anywhere and the home page suggests the tools that fit it (forms, locked, scanned, large). Each result becomes your working file, with Undo, a step history, size before and after, and "Continue with" that keeps the same file. Steps you chain can be saved as a workflow.
