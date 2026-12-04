@@ -49,10 +49,6 @@ div.pg__thumb { cursor: default; }
 .pg-bar__count { color: var(--fg-muted); font-size: 0.9rem; }
 
 /* page preview dialog */
-.pg-prev { width: min(56rem, calc(100vw - 2rem)); max-width: none; max-height: calc(100dvh - 2rem); overflow: auto; }
-.pg-prev__canvas { display: block; max-width: 100%; height: auto; margin: 0 auto var(--s3); background: #fff; box-shadow: 0 1px 6px rgb(0 0 0 / 0.35); }
-.pg-prev__bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s3); }
-.pg-prev__nav { min-height: 48px; min-width: 48px; }
 
 /* thumbnail size: S / M / L segmented radios */
 .pg-size { display: inline-flex; align-items: center; gap: var(--s1); border: 0; margin: 0 0 0 auto; padding: 0; min-width: 0; }
