@@ -30,12 +30,8 @@ div.pg__thumb { cursor: default; }
 .pg__btn:hover:not(:disabled) { color: var(--accent); background: var(--accent-soft); }
 .pg__btn:disabled { opacity: 0.35; cursor: not-allowed; }
 .pg__grip { touch-action: none; cursor: grab; }
-/* phones: one row of four icon buttons; no grip or arrows (long-press the thumbnail to drag, Move earlier/later in the toolbar, Alt+arrows) */
-@media (max-width: 40rem) {
-  .pg__bar { flex-wrap: nowrap; }
-  .pg__btn { flex: 1 1 0; }
-  .pg__bar > .pg__grip, .pg__bar > [data-testid="page-move-earlier"], .pg__bar > [data-testid="page-move-later"] { display: none; }
-}
+/* phones: no grip (long-press the thumbnail to drag); Move earlier/later stay on the card, buttons wrap so tap targets stay 48px */
+@media (max-width: 40rem) { .pg__bar > .pg__grip { display: none; } }
 
 /* toolbar above the grid */
 .pg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s2); }
