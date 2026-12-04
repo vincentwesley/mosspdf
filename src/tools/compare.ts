@@ -46,7 +46,7 @@ export const compare: ToolDef = {
   whyDisabled: (ctx) => (ctx.files.length === 0 ? "Add the original and the changed PDF." : "Add one more PDF: the original and the changed one."),
   options(ctx) {
     const u = ui(ctx);
-    return h("div", { class: "cmp-opts" }, h("div", { class: "cmp-opts__row" }, u.ignoreCase.el, u.ignorePunct.el, u.txt.el), u.view.el);
+    return h("div", { class: "cmp-opts", attrs: { "data-output": "" } }, h("div", { class: "cmp-opts__row" }, u.ignoreCase.el, u.ignorePunct.el, u.txt.el), u.view.el);
   },
   sync(ctx) {
     const u = ui(ctx);

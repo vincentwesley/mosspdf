@@ -199,7 +199,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     if (tool.options) optBox.hidden = !has || [...optSet.children].every((c) => (c as HTMLElement).hidden); // no empty card while a tool hides all its options
     gridBox.hidden = !grid || !ctx.pagesOpen || ctx.items.length === 0;
     const done = results.length > 0 && !busy;
-    const fold = done && !optsOpen && !optSet.querySelector("textarea[readonly]"); // a tool that shows its output inside its options keeps them open
+    const fold = done && !optsOpen && !optSet.querySelector("textarea[readonly], [data-output]"); // a tool that shows its output inside its options (text box, scan/compare/repair report) keeps them open
     if (!done) optsOpen = false;
     optBox.classList.toggle("opts--done", fold);
     optSum.hidden = !fold;

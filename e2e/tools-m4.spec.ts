@@ -187,6 +187,7 @@ test.describe("Sign", () => {
     await primary(page).click();
     const dl = await save(page);
     expect((dl.bytes.toString("latin1").match(/\/Subtype\s*\/Image/g) ?? []).length).toBeGreaterThanOrEqual(1);
+    await page.getByTestId("opts-change").click(); // v3: options fold after a result
     await page.getByTestId("sg-forget-all").click();
     await expect(page.getByTestId("sg-saved")).toBeHidden();
     expect(await page.evaluate(() => localStorage.getItem("mosspdf.saved-sigs"))).toBeNull();
