@@ -40,6 +40,7 @@ body.is-dropping::after { content: "Drop to add"; position: fixed; inset: var(--
 footer.foot { padding-top: var(--s4); padding-bottom: var(--s4); }
 footer.foot .appfoot { gap: 0 var(--s4); margin-bottom: var(--s2); font-size: 0.875rem; }
 footer.foot .appfoot a { color: var(--fg-muted); }
+@media (max-width: 30rem) { footer.foot .appfoot { gap: 0 var(--s2); font-size: 0.8rem; } }
 footer.foot .appfoot a:is(:hover, :focus-visible) { color: var(--accent); }
 body:is([data-view="tool"], [data-view="page"]) .creator { display: none; }
 footer.foot .studio-signoff { margin-top: var(--s2); padding-top: var(--s3); gap: var(--s1) var(--s4); font-size: 0.8125rem; color: var(--fg-muted); }

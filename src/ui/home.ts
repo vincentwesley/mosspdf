@@ -128,13 +128,13 @@ export function homeView(navigate: (hash: string) => void, deps: HomeDeps = {}):
     }
     const sug = suggestFor(files);
     el.replaceChildren(
-      h("header", { class: "home__hero home__hero--bench" }, h("h1", { text: "Your file", attrs: { tabindex: -1, "data-testid": "view-heading" } })),
+      h("header", { class: "home__hero home__hero--bench" }, h("h1", { text: files.length > 1 ? "Your files" : "Your file", attrs: { tabindex: -1, "data-testid": "view-heading" } })),
       ...(deps.benchBar ? [deps.benchBar()] : []),
       ...(sug.length ? [h("section", { class: "home__sug", attrs: { "aria-labelledby": "sug-h", "data-testid": "suggested" } },
         h("h2", { id: "sug-h", class: "cat__h", text: "Suggested for this file" }),
         h("ul", { class: "home__sug-list", attrs: { role: "list" } }, ...sug.map((s, i) => h("li", {}, h("a", { class: `hs-btn${i ? " hs-btn--secondary" : ""}`, attrs: { href: s.href, "data-testid": `suggest-${s.id}` } },
           h("span", { text: TOOLS.find((t) => t.id === s.id)?.title ?? s.id }), h("small", { class: "home__why", text: s.why }))))))] : []),
-      catalogue(files), ...(recentRow ? [recentRow] : []));
+      ...(recentRow ? [recentRow] : []), catalogue(files));
     for (const f of files) if (f.kind === "pdf" && f.status === "ready" && !scanned.has(f.id)) void checkScanned(f).then(() => { if (el.isConnected && scanned.get(f.id)) paint(); });
   };
   paint();

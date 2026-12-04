@@ -28,3 +28,8 @@
 .out__size { color: var(--fg-muted); }
 .out__dl { min-height: 56px; padding: 0 var(--s6); font-size: var(--step-1); }
 .out__share { min-height: 56px; padding: 0 var(--s5); }
+
+/* after a result: options fold into one line */
+.opts--done > :not(.opts__sum) { display: none; }
+.opts__sum { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin: 0; color: var(--fg-muted); }
+.opts__sum[hidden] { display: none; }

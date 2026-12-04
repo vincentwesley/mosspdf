@@ -115,6 +115,7 @@ export function benchBar(opts: { only?: () => LoadedFile[] } = {}): HTMLElement 
     const files = opts.only ? opts.only() : store.files;
     bench.prune(store.files.map(benchId));
     el.hidden = !files.length;
+    el.classList.toggle("bench--many", files.length > 1);
     const refocus = el.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.testid : "";
     el.replaceChildren(...files.map(row));
     for (const k of [...thumbs.keys()]) if (!files.some((f) => k.startsWith(`${f.id}:`))) thumbs.delete(k);

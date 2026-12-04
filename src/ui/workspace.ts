@@ -28,7 +28,7 @@ const ACCEPT = {
   pdf: ".pdf,application/pdf",
   images: "image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif",
 } as const;
-const TAKES = { pdf: "Takes a PDF.", pdfs: "Takes two or more PDFs.", images: "Takes JPG, PNG or WebP pictures (HEIC in Safari).", "pdf-pair": "Takes two PDFs: the original and the changed one." } as const;
+const TAKES = { pdf: "Takes one PDF.", pdfs: "Takes two or more PDFs.", images: "Takes pictures (JPG, PNG, WebP; HEIC in Safari).", "pdf-pair": "Takes two PDFs: the original and the changed one." } as const;
 const stem = (name: string) => name.replace(/\.[^.]+$/, "");
 
 /** Tool title last opened, and whether the next open follows a "Use in another tool" hand-off (then carried files are expected). */
@@ -111,7 +111,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     });
   };
   setFilesHandler(intake);
-  const dz = dropzone({ title: tool.dropTitle ?? DROP_TITLE[tool.accepts], accept: ACCEPT[kind === "image" ? "images" : "pdf"], label: CHOOSE[tool.accepts], hint: `${TAKES[tool.accepts]} They stay on this device.` });
+  const dz = dropzone({ title: tool.dropTitle ?? DROP_TITLE[tool.accepts], accept: ACCEPT[kind === "image" ? "images" : "pdf"], label: CHOOSE[tool.accepts], hint: TAKES[tool.accepts] });
   const soon = h("p", { class: "hs-banner hs-banner--info", text: "Coming soon. This tool is not built yet, so nothing here will run.", hidden: !!tool.run, attrs: { "data-testid": "coming-soon" } });
   const notice = h("p", { class: "hs-banner hs-banner--info", attrs: { role: "status", "data-testid": "notice" }, hidden: true });
   const fl = fileList({
@@ -129,7 +129,10 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
   const optSet = h("fieldset", { class: "opts__set" });
   const memReset = h("button", { class: "hs-btn hs-btn--ghost hs-btn--sm", type: "button", text: "Reset", attrs: { "data-testid": "opts-reset" } });
   const memBar = h("p", { class: "opts__mem", hidden: true, attrs: { "data-testid": "opts-restored" } }, "Using your last settings.", memReset);
-  const optBox = h("section", { class: "opts hs-card", hidden: !tool.options, attrs: { "aria-label": "Options" } }, memBar, optSet);
+  let optsOpen = false; // after a result the options fold into one line; "Change options" opens them again
+  const optChange = h("button", { class: "hs-btn hs-btn--secondary hs-btn--sm", type: "button", text: "Change options", attrs: { "data-testid": "opts-change" }, on: { click: () => { optsOpen = true; update(false); optSet.querySelector<HTMLElement>("input, select, textarea, button")?.focus(); } } });
+  const optSum = h("p", { class: "opts__sum", hidden: true, attrs: { "data-testid": "opts-summary" } }, "Options used for this result. ", optChange);
+  const optBox = h("section", { class: "opts hs-card", hidden: !tool.options, attrs: { "aria-label": "Options" } }, optSum, memBar, optSet);
   const bb = single && !tool.noFiles ? benchBar({ only: mine }) : null;
   const gridBox = h("section", { class: "gridbox", attrs: { "aria-label": "Pages" } });
   const resultBox = h("section", { class: "results hs-card", hidden: true, attrs: { "data-testid": "results", "aria-labelledby": "res-h" } });
@@ -195,8 +198,13 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     tool.sync?.(ctx);
     if (tool.options) optBox.hidden = !has || [...optSet.children].every((c) => (c as HTMLElement).hidden); // no empty card while a tool hides all its options
     gridBox.hidden = !grid || !ctx.pagesOpen || ctx.items.length === 0;
+    const done = results.length > 0 && !busy;
+    const fold = done && !optsOpen && !optSet.querySelector("textarea[readonly]"); // a tool that shows its output inside its options keeps them open
+    if (!done) optsOpen = false;
+    optBox.classList.toggle("opts--done", fold);
+    optSum.hidden = !fold;
     primaryEnabled = !!tool.run && (tool.ready ? tool.ready(ctx) : tool.accepts === "pdf-pair" ? ctx.files.length === 2 : ctx.files.length > 0);
-    primary.textContent = tool.run ? (tool.primaryLabel?.(ctx) ?? tool.title) + (tool.batch && ctx.files.length > 1 ? ` (${ctx.files.length} files)` : "") : "Coming soon";
+    primary.textContent = tool.run ? (tool.primaryLabel?.(ctx) ?? tool.title) + (done ? " again" : "") + (tool.batch && ctx.files.length > 1 ? ` (${ctx.files.length} files)` : "") : "Coming soon";
     primary.disabled = !primaryEnabled || busy;
     why.textContent = primaryEnabled || busy ? "" : (tool.whyDisabled?.(ctx) ?? "");
     why.hidden = !why.textContent;

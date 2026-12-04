@@ -24,18 +24,28 @@ div.pg__thumb { cursor: default; }
 .pg__label { font-weight: 600; }
 .pg__src { color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pg__badge { position: absolute; top: var(--s2); left: var(--s2); min-width: 1.5rem; padding: 0 var(--s1); text-align: center; font: 700 0.8rem/1.4rem var(--font-mono); background: var(--bg-elev); color: var(--tag-ink, var(--accent)); border: 2px solid var(--tag, var(--accent)); pointer-events: none; }
-/* card actions: icon buttons share the row; the text "Preview" button takes its own row */
+/* card actions: icon buttons share the row */
 .pg__bar { display: flex; flex-wrap: wrap; gap: 2px; }
 .pg__btn { flex: 1 0 48px; display: inline-grid; place-items: center; min-width: 0; min-height: 48px; padding: 0; color: var(--fg); background: transparent; border: 0; cursor: pointer; }
 .pg__btn:hover:not(:disabled) { color: var(--accent); background: var(--accent-soft); }
 .pg__btn:disabled { opacity: 0.35; cursor: not-allowed; }
-.pg__view { flex: 1 1 100%; font: 600 0.85rem var(--font-body); }
 .pg__grip { touch-action: none; cursor: grab; }
-@media (max-width: 30rem) { .pg__bar > .pg__grip { display: none; } } /* phones: no grip, long-press the thumbnail to drag */
+/* phones: one row of four icon buttons; no grip or arrows (long-press the thumbnail to drag, Move earlier/later in the toolbar, Alt+arrows) */
+@media (max-width: 40rem) {
+  .pg__bar { flex-wrap: nowrap; }
+  .pg__btn { flex: 1 1 0; }
+  .pg__bar > .pg__grip, .pg__bar > [data-testid="page-move-earlier"], .pg__bar > [data-testid="page-move-later"] { display: none; }
+}
 
 /* toolbar above the grid */
 .pg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s2); }
 .pg-bar__btn { min-height: 48px; }
+@media (max-width: 40rem) { /* phones: even two-column buttons, no ragged rows */
+  .pg-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s1); }
+  .pg-bar__btn { padding-inline: var(--s1); font-size: 0.9rem; }
+  .pg-bar__btn:disabled[data-testid^="pg-sel-"] { display: none; } /* Move and Delete appear once pages are selected */
+  .pg-bar__count { grid-column: 1 / -1; }
+}
 .pg-bar__count { color: var(--fg-muted); font-size: 0.9rem; }
 
 /* page preview dialog */

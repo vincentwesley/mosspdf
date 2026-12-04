@@ -1,4 +1,4 @@
-﻿// Page grid: lazy thumbnails, rotate/delete/select, reorder by drag handle, buttons or Alt+Arrow keys.
+// Page grid: lazy thumbnails, rotate/delete/select, reorder by drag handle, buttons or Alt+Arrow keys.
 import { store, type LoadedFile } from "../core/store";
 import { renderThumb } from "../core/render";
 import { announce, h } from "./dom";
@@ -279,7 +279,7 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
         bar.append(
           action("rotateL", "Rotate left", () => rotate(item, -90), "page-rotate-left"),
           action("rotateR", "Rotate right", () => rotate(item, 90), "page-rotate-right"),
-          h("button", { class: "pg__btn pg__view", type: "button", text: "Preview", attrs: { "data-testid": "page-preview-btn" }, on: { click: () => showPreview(o.items().findIndex((x) => x.id === item.id)) } }),
+          h("button", { class: "pg__btn pg__view", type: "button", attrs: { "data-testid": "page-preview-btn", title: "Preview page" }, on: { click: () => showPreview(o.items().findIndex((x) => x.id === item.id)) } }, icon("eye")),
           action("trash", "Delete page", () => remove(item), "page-delete"),
           h("button", { class: "pg__btn pg__grip", type: "button", attrs: { "aria-label": "Drag to move page", title: "Drag to move page", "data-testid": "page-grip" } }, icon("grip")),
           action("left", "Move earlier", () => move(item.id, o.items().findIndex((x) => x.id === item.id) - 1), "page-move-earlier"),

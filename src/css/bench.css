@@ -11,6 +11,12 @@
 .bench__x:is(:hover, :focus-visible) { border-color: var(--border-soft); }
 .bench__x:disabled { opacity: 0.5; cursor: not-allowed; }
 .bench__x svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
+/* several files: compact rows, name and meta on one line */
+.bench--many { gap: var(--s2); }
+.bench--many .bench__file { padding: var(--s1) var(--s3); gap: 0; }
+.bench--many .bench__thumb { width: 32px; max-height: 44px; }
+.bench--many .bench__text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s3); }
+.bench--many .bench__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .bench__hist summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; color: var(--fg-muted); font-weight: 600; }
 .bench__steps { margin: 0 0 var(--s2); padding-left: var(--s5, 1.5rem); display: grid; gap: var(--s1, 0.25rem); }
 .bench__steps li, .bench__outl li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
