@@ -21,3 +21,9 @@ Before a session ends, update `docs/next-session.md`. Both of Vin's Claude accou
 - Waiting on Vin: anything only Vin can do, or "nothing"
 
 Commit it with the session's work. Skip this only when the session changed nothing.
+
+## Done when
+
+Live at a public URL, installable offline, merging, splitting, reordering, rotating and compressing PDFs with no network access, plus the risky-elements scan, with a README.
+
+Once this is met, the project is finished: don't add features or polish, only fix real bugs.
