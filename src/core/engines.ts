@@ -23,24 +23,30 @@ import { scriptUrl } from "./tt";
 export let opsRpc: RpcClient;
 export let pdfjs: typeof PdfJs;
 export let pdfWorker: PdfJs.PDFWorker;
+/** Settle when the ops worker / pdf.js are up. A file added before then (home sample, a quick drop) waits on these instead of hitting an undefined engine. */
+const gate = () => { const g = {} as { p: Promise<void>; ok: () => void; no: (e: unknown) => void }; g.p = new Promise<void>((ok, no) => { g.ok = ok; g.no = no; }); g.p.catch(() => undefined); return g; };
+const opsGate = gate(), pdfjsGate = gate();
+export const opsReady = opsGate.p, pdfjsReady = pdfjsGate.p;
 /** pdf.js binary data (cmaps, standard fonts, wasm), by "<kind>/<filename>". */
 export const pdfjsData = new Map<string, Uint8Array>();
 
+const gated = (g: ReturnType<typeof gate>, fn: () => Promise<void>) => async () => { try { await fn(); g.ok(); } catch (e) { g.no(e); throw e; } };
+
 registerEngine({
   name: "qpdf",
-  async load() {
+  load: gated(opsGate, async () => {
     // The same worker also needs the MozJPEG codecs (compress) and the Noto Sans subset for text beyond WinAnsi (D20); both are fetched here, before the seal.
     const [wasm, jpegDecWasm, jpegEncWasm, font] = await Promise.all([fetchBytes(qpdfWasmUrl), fetchBytes(jpegDecUrl), fetchBytes(jpegEncUrl), fetchBytes(unicodeFontUrl)]);
     const lang = cjkLang(), zhFont = lang ? await fetchBytes(CJK_URL[lang]) : undefined; // the one optional CJK font (D24, D30), only when chosen
     const worker = new Worker(scriptUrl(opsWorkerUrl), { type: "module" });
     opsRpc = new RpcClient(worker);
     await opsRpc.call("init", { qpdfWasm: wasm, jpegDecWasm, jpegEncWasm, font, zhFont }, { transfer: [wasm.buffer as ArrayBuffer, jpegDecWasm.buffer as ArrayBuffer, jpegEncWasm.buffer as ArrayBuffer, font.buffer as ArrayBuffer, ...(zhFont ? [zhFont.buffer as ArrayBuffer] : [])] });
-  },
+  }),
 });
 
 registerEngine({
   name: "pdfjs",
-  async load() {
+  load: gated(pdfjsGate, async () => {
     const [mod, packed] = await Promise.all([import("pdfjs-dist/build/pdf.mjs"), fetchBytes(pdfjsDataUrl)]);
     const hlen = new DataView(packed.buffer, packed.byteOffset).getUint32(0, true);
     const index = JSON.parse(new TextDecoder().decode(packed.subarray(4, 4 + hlen))) as Record<string, [number, number]>;
@@ -55,7 +61,7 @@ registerEngine({
     });
     pdfWorker = new mod.PDFWorker({ port } as never);
     await running;
-  },
+  }),
 });
 
 // OCR (D16, D21): the engine (~3 MB) plus the chosen languages (1 to 3 MB each), so only a page that boots on #/ocr loads them, and only

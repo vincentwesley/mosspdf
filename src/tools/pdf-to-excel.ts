@@ -5,10 +5,11 @@ import { store } from "../core/store";
 import { PdfError, type OpResult } from "../ops/types";
 import { h, plural } from "../ui/dom";
 import { radioGroup } from "../ui/fields";
-import { base } from "./pages";
-import type { Ctx, ToolDef } from "./types";
+import { base } from "./pagehelp";
+import { part, type Part } from "./parts";
+import type { Ctx } from "./types";
 
-const ui = (ctx: Ctx) => ctx.local(() => {
+const ui = (ctx: Ctx) => part(ctx, "xlsx", () => {
   const scan = h("p", { class: "hs-banner hs-banner--warn", hidden: true, attrs: { role: "note", "data-testid": "pte-scan" } });
   const mode = radioGroup({
     name: "pte-mode", legend: "File type", value: "xlsx", testid: (v) => `pte-${v}`,
@@ -17,16 +18,11 @@ const ui = (ctx: Ctx) => ctx.local(() => {
   return { scan, mode, root: h("div", { class: "pte" }, mode.el, h("p", { class: "field__hint", text: "Works best on PDFs made from spreadsheets or reports. Scanned pages need OCR first. Merged cells and borders are not kept." }), scan) };
 });
 
-export const pdfToExcel: ToolDef = {
-  id: "pdf-to-excel", title: "PDF to Excel", heading: "Pull tables out of a PDF", group: "Convert",
-  blurb: "Pull tables out into a spreadsheet.",
-  lede: "Find the rows and columns on each page and save them as an Excel file or CSV.",
-  how: "Add a PDF, check the tables found, then save an Excel file or CSV.",
-  accepts: "pdf", batch: true,
-  next: [],
+/** The "Excel" part of Convert. */
+export const pdfToExcel: Part = {
+  key: "xlsx", label: "Excel", about: "Tables as a spreadsheet (.xlsx), or CSV.",
   options: (ctx) => ui(ctx).root,
-  whyDisabled: () => "Add a PDF first.",
-  primaryLabel: () => "Make Excel file",
+  primaryLabel: () => "Convert to Excel",
   async run(ctx): Promise<OpResult[]> {
     const u = ui(ctx);
     const f = ctx.file!;

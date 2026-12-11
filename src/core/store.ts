@@ -1,11 +1,13 @@
 // In-memory file store. Nothing is persisted; "Clear all" drops every byte.
 import type { PDFDocumentProxy } from "pdfjs-dist/build/pdf.mjs";
-import { opsRpc } from "./engines";
+import { opsReady, opsRpc } from "./engines";
 import { openDoc } from "./render";
 import { PdfError, type Inspection, type InFile, type OpResult, type PageSpec, type SplitMode } from "../ops/types";
 import type { CallOptions } from "./rpc";
 
 export interface LoadedFile {
+  /** Bumped whenever the bytes are swapped (replace); anything derived from the bytes keys on it. */
+  rev?: number;
   id: number; name: string; size: number; password?: string;
   /** PDF bytes. Empty for images: they stay as the original `blob`. */
   bytes: Uint8Array;
@@ -73,6 +75,13 @@ export const store = {
     await Promise.all(added.map((f) => store.check(f)));
     return added;
   },
+  /** Swaps in new bytes (a tool result, or an undo) and re-reads the file. Keeps its id, so the bench history follows it. */
+  async replace(f: LoadedFile, bytes: Uint8Array, name: string): Promise<void> {
+    void f.doc?.then((d) => d.loadingTask.destroy()).catch(() => undefined);
+    f.doc = undefined;
+    f.bytes = bytes; f.name = name; f.size = bytes.length; f.info = undefined; f.rev = (f.rev ?? 0) + 1;
+    await store.check(f);
+  },
   /** Puts back files taken out with remove() (undo). */
   restore(files: LoadedFile[]) { store.files.splice(0, store.files.length, ...files); notify(); },
 
@@ -86,6 +95,7 @@ export const store = {
       if (!PDF_MAGIC.every((b, i) => f.bytes[i] === b) && !new TextDecoder().decode(f.bytes.subarray(0, 1024)).includes("%PDF")) {
         throw new PdfError("not-pdf", "This is not a PDF file. Choose a PDF instead.", f.name);
       }
+      await opsReady;
       f.info = await opsRpc.call<Inspection>("inspect", { file: toIn(f) });
       f.status = f.info.needsPassword ? "locked" : "ready";
       if (f.status === "locked" && f.password) f.error = "That password did not work.";

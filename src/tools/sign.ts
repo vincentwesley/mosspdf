@@ -77,8 +77,8 @@ const ui = (ctx: Ctx) => ctx.local(() => {
   const ini: Maker = sigMaker({ id: "sg-ini", name: "initials", colour: () => PEN[s.pen.value() as keyof typeof PEN], onChange: () => ctx.refresh() });
   const sigBox = h("div", { class: "sg-make", attrs: { "data-testid": "sg-sig-box" } }, h("h4", { text: "Your signature" }), sig.el);
   const iniBox = h("div", { class: "sg-make", attrs: { "data-testid": "sg-ini-box" } }, h("h4", { text: "Your initials" }), ini.el);
-  const note = h("p", { class: "sg-note", text: "Saved only in this browser on this device. Never uploaded. Unless you tick Keep on this device, your signature stays in this tab until you close it." });
-  const disclaimer = h("p", { class: "hs-banner hs-banner--info", text: "This adds a picture of your signature. It is not a certified digital signature, and some organisations require one. It does not prove who signed or that the file has not changed. Whether it is accepted depends on the recipient.", attrs: { role: "note", "data-testid": "sign-disclaimer" } });
+  const note = h("p", { class: "sg-note", text: "Stays in this browser, never uploaded. Tick \"Keep on this device\" to reuse it next time." });
+  const disclaimer = h("p", { class: "hs-banner hs-banner--info", text: "This adds a picture of your signature. It is not a certified digital signature and does not prove who signed.", attrs: { role: "note", "data-testid": "sign-disclaimer" } });
   const today = new Date();
   [...s.dateFmt.input.options].forEach((o) => { o.textContent = DATES[o.value](today); });
   const placed = h("section", { class: "sg-placed", attrs: { "aria-labelledby": "sg-placed-h" } }, h("h3", { id: "sg-placed-h", text: "Placed items" }), s.list);
@@ -93,7 +93,7 @@ const ui = (ctx: Ctx) => ctx.local(() => {
         h("section", { class: "sg-step" }, fold),
         step(2, "Choose what to place", s.savedRow, s.kind.el, s.dateFmt.el, s.text.el, s.dateUnder.el, s.keep.el),
         step(3, "Place it",
-          h("p", { class: "sg-help", text: "Click or tap a page to place it there. Drag to move, drag the corner or press + and - to resize, arrow keys nudge (Shift for bigger steps), Delete removes." }),
+          h("p", { class: "sg-help", text: "Click a page to place it. Drag to move, + and - to resize, Delete to remove." }),
           h("div", { class: "sg-where" }, s.pageNo.el, s.place, s.all.el), s.msg),
         placed, disclaimer),
       s.pv.el));
@@ -115,7 +115,6 @@ const ui = (ctx: Ctx) => ctx.local(() => {
     s.savedRow.hidden = !s.saved.length;
     s.savedRow.replaceChildren(...(s.saved.length ? [
       h("h4", { text: "Saved on this device" }),
-      h("p", { class: "sg-note", text: "Saved only in this browser on this device. Never uploaded." }),
       h("ul", { class: "sg-saved__list", attrs: { role: "list" } }, ...s.saved.map((o, k) => {
         const what = o.saved.kind === "signature" ? "signature" : "initials";
         const thumb = Object.assign(document.createElement("canvas"), { width: o.canvas.width, height: o.canvas.height, className: "sg-saved__img" });
@@ -289,7 +288,7 @@ export const sign: ToolDef = {
   blurb: "Add your signature.",
   lede: "Draw, type or upload a signature, then click a page to place it. You can also add initials, today's date or a line of text.",
   how: "Add a PDF, make your signature, click where it goes, then save.",
-  next: ["flatten", "compress", "protect"],
+  next: ["flatten", "compress", "password"],
   accepts: "pdf",
   options(ctx) {
     const u = ui(ctx);
@@ -334,7 +333,7 @@ export const sign: ToolDef = {
   },
   warnings(ctx) { return ui(ctx).signed ? [SIGNED_WARNING] : []; },
   ready(ctx) { return !!ctx.file && ui(ctx).items.length > 0; },
-  whyDisabled: (ctx) => (ctx.file && !ui(ctx).items.length ? "Place a signature on a page first." : ""),
+  whyDisabled: (ctx) => (ctx.file ? "Place a signature, date or text on a page first." : "Add a PDF first."),
   primaryLabel: () => "Save signed copy",
   destroy(ctx) { ui(ctx).pv.destroy(); },
   async run(ctx) {

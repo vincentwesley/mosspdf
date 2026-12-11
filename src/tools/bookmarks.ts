@@ -1,6 +1,6 @@
 import type { BookmarkItem, OpResult, OutlineInfo } from "../ops";
 import { h } from "../ui/dom";
-import { base } from "./pages";
+import { base } from "./pagehelp";
 import type { Ctx, ToolDef } from "./types";
 
 const MAX_LEVEL = 2; // three levels, as in src/ops/outline.ts
@@ -71,12 +71,12 @@ async function load(ctx: Ctx) {
 }
 
 export const bookmarks: ToolDef = {
-  id: "bookmarks", title: "Bookmarks", group: "Edit",
+  id: "bookmarks", title: "Bookmarks", heading: "Edit bookmarks", group: "Edit",
   blurb: "Add, rename or remove the bookmarks list.",
   lede: "Bookmarks are the clickable list of sections beside a PDF. Edit them here. Your original is never changed.",
   how: "Add a PDF, edit its bookmark list, then save.",
   accepts: "pdf",
-  next: ["compress", "protect", "page-numbers", "organize", "watermark"],
+  next: ["compress", "password", "page-numbers", "pages", "watermark"],
   options(ctx) {
     const u = ui(ctx);
     const add = () => { u.rows.push({ title: `Bookmark ${u.rows.length + 1}`, page: 1, level: 0, key: u.next++ }); render(ctx); ctx.refresh(); u.list.querySelector<HTMLElement>("li:last-child .bm__title")?.focus(); };

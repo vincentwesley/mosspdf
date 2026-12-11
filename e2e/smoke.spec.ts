@@ -23,5 +23,19 @@ test("A-REL-1: seal, merge two PDFs, qpdf-valid download, zero requests after th
   const check = qpdfCheck(dl.path);
   expect(check.ok, `qpdf --check: ${check.output}`).toBe(true);
   expect(check.output).toContain("No syntax or stream encoding errors");
-  await expect(page.getByTestId("seal-badge")).toContainText(/Sealed\W+0 requests/);
+  // the visible badge text is short ("Private"); the full text is its accessible name
+  await expect(page.getByTestId("seal-badge")).toContainText("Private");
+  await expect(page.getByTestId("seal-badge")).toHaveAccessibleName(/Sealed\W+0 requests/);
+});
+
+test("A-REL-1: seal, compress a PDF, qpdf-valid download, zero requests after the seal", async ({ page }) => {
+  await loadApp(page, "/#/compress");
+  await page.getByTestId("file-input").setInputFiles(resolve("tests/corpus/generated/plain-3p.pdf"));
+  await expect(page.locator('[data-testid="file-row"][data-status="ready"]')).toHaveCount(1);
+  await page.getByTestId("primary-action").click();
+  const dl = await downloadAndCheck(page, () => page.getByTestId("result-download").first().click());
+  const check = qpdfCheck(dl.path);
+  expect(check.ok, `qpdf --check: ${check.output}`).toBe(true);
+  await expect(page.getByTestId("seal-badge")).toContainText("Private");
+  await expect(page.getByTestId("seal-badge")).toHaveAccessibleName(/Sealed\W+0 requests/);
 });

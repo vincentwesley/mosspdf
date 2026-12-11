@@ -33,12 +33,12 @@ const ui = (ctx: Ctx) => ctx.local(() => {
     langs, picked, load, msg,
     lang: h("fieldset", { class: "radios", attrs: { "data-testid": "ocr-langs" } }, h("legend", { text: "Languages" }), ...langs.map((f) => f.el)),
     skip: checkField({ id: "ocr-skip", label: "Skip pages that already have text", checked: true, testid: "ocr-skip", onChange: () => ctx.refresh() }),
-    straighten: checkField({ id: "ocr-straighten", label: "Straighten crooked pages", checked: true, testid: "ocr-straighten", onChange: () => ctx.refresh() }),
-    crop: checkField({ id: "ocr-crop", label: "Crop to the page (trim dark scanner edges)", checked: true, testid: "ocr-crop", onChange: () => ctx.refresh() }),
-    clean: checkField({ id: "ocr-clean", label: "Clearer text (even out shadows, stronger contrast)", checked: true, testid: "ocr-clean", onChange: () => ctx.refresh() }),
-    keep: checkField({ id: "ocr-use-cleaned", label: "Use the straightened, cropped pages in the PDF (otherwise your original pages stay as they are)", checked: false, testid: "ocr-use-cleaned", onChange: () => ctx.refresh() }),
+    straighten: checkField({ id: "ocr-straighten", label: "Straighten pages", checked: true, testid: "ocr-straighten", onChange: () => ctx.refresh() }),
+    crop: checkField({ id: "ocr-crop", label: "Trim scanner edges", checked: true, testid: "ocr-crop", onChange: () => ctx.refresh() }),
+    clean: checkField({ id: "ocr-clean", label: "Clearer text", checked: true, testid: "ocr-clean", onChange: () => ctx.refresh() }),
+    keep: checkField({ id: "ocr-use-cleaned", label: "Keep the cleaned-up pages", checked: false, testid: "ocr-use-cleaned", onChange: () => ctx.refresh() }),
     pdf: checkField({ id: "ocr-out-pdf", label: "Searchable PDF", checked: true, testid: "ocr-out-pdf", onChange: () => ctx.refresh() }),
-    txt: checkField({ id: "ocr-out-txt", label: "Plain text (.txt)", checked: false, testid: "ocr-out-txt", onChange: () => ctx.refresh() }),
+    txt: checkField({ id: "ocr-out-txt", label: "Plain text file (.txt)", checked: false, testid: "ocr-out-txt", onChange: () => ctx.refresh() }),
     missing: h("div", { class: "hs-banner hs-banner--info", attrs: { "data-testid": "ocr-missing", role: "note" } }, msg, clears, load),
     clears,
   };
@@ -52,16 +52,22 @@ function pageText(words: OcrWord[]): string {
 }
 
 export const ocr: ToolDef = {
-  id: "ocr", title: "OCR", heading: "Make a scan searchable", group: "OCR",
-  blurb: "Make scans searchable.",
+  id: "ocr", title: "OCR", heading: "Make a scan searchable", group: "Fix and check",
+  blurb: "Make scanned pages searchable.",
   lede: "Read the words on scanned pages and add them to the PDF, so you can search and copy from it. Reading happens on this device. Results can contain mistakes, especially on blurry, skewed or handwritten pages, so check them.",
   how: "Add a scanned PDF. MossPDF reads the words and adds them as hidden text you can search.",
-  next: ["compress", "redact", "protect"],
+  next: ["compress", "redact", "password"],
   accepts: "pdf",
   options(ctx) {
     const u = ui(ctx);
     window.addEventListener("mosspdf:sealed", () => ctx.refresh(), { once: true }); // the engine finishes loading just before the seal
-    return h("div", { class: "ocropts" }, u.missing, u.lang, u.skip.el, h("fieldset", { class: "radios", attrs: { "data-testid": "ocr-cleanup" } }, h("legend", { text: "Clean up the scan first" }), u.straighten.el, u.crop.el, u.clean.el, u.keep.el), h("fieldset", { class: "radios" }, h("legend", { text: "Save as" }), u.pdf.el, u.txt.el));
+    const hint = (f: { el: HTMLElement }, text: string) => h("div", {}, f.el, h("p", { class: "field__hint", text }));
+    const more = h("details", { class: "more", attrs: { "data-testid": "ocr-more" } }, h("summary", { text: "More options" }),
+      h("fieldset", { class: "radios", attrs: { "data-testid": "ocr-cleanup" } }, h("legend", { text: "Tidy the scan first" }),
+        hint(u.straighten, "Fixes pages scanned at an angle."), hint(u.crop, "Cuts away dark borders around the page."), hint(u.clean, "Evens out shadows and boosts contrast before reading."),
+        hint(u.keep, "Off: your original pages stay as they are, with hidden text added.")),
+      h("fieldset", { class: "radios" }, h("legend", { text: "Save as" }), hint(u.pdf, "Your pages plus hidden text you can search and copy."), hint(u.txt, "Just the words, no pages.")));
+    return h("div", { class: "ocropts" }, u.missing, u.lang, hint(u.skip, "Pages that already have text are left alone."), more);
   },
   sync(ctx) {
     const u = ui(ctx);
@@ -75,6 +81,13 @@ export const ocr: ToolDef = {
     u.clears.hidden = store.files.length === 0;
   },
   ready(ctx) { const u = ui(ctx); return !!ctx.file && !!ocrRpc && same(u.picked(), ocrLangs) && (u.pdf.input.checked || u.txt.input.checked); },
+  whyDisabled(ctx) {
+    const u = ui(ctx);
+    if (!ctx.file) return "Add a scanned PDF first.";
+    if (!ocrRpc) return "Load the OCR engine first (see the note above).";
+    if (!same(u.picked(), ocrLangs)) return "Load the languages you picked first (see the note above).";
+    return "Choose what to save: a searchable PDF or a text file.";
+  },
   primaryLabel: () => "Make PDF searchable",
   async run(ctx) {
     const u = ui(ctx);
@@ -154,7 +167,7 @@ export const ocr: ToolDef = {
       canvas.width = canvas.height = 0;
     }
     if (!done.length) throw new PdfError("unsupported", `${total === 1 ? "This page already has" : "Every page already has"} text, so there is nothing to read. Turn off "Skip pages that already have text" to read it anyway.`);
-    if (!done.some((p) => p.words.length)) throw new PdfError("unsupported", "No words were found. The pages may be blank, or too faint or small to read. Try turning on the clean-up options and try again.");
+    if (!done.some((p) => p.words.length)) throw new PdfError("unsupported", "No words were found. The pages may be blank, or too faint or small to read. Try the options under \"More options\" and try again.");
     const results: OpResult[] = [];
     if (u.pdf.input.checked) {
       ctx.note("Adding the text to your PDF");

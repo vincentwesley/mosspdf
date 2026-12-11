@@ -1,6 +1,7 @@
 // Build-time static pages for search engines and first-timers: /tools/<id>/, /help/, sitemap.xml, robots.txt (used by vite.config.ts, tested in tests/seo.test.ts).
 // Plain HTML, no JS: only the theme-init script and one ld+json data block. Every page passes the same strict CSP as the app.
-import { TOOLS, toolById, type ToolMeta } from "./src/tools/index";
+import { CATALOG, TOOLS, toolById, type ToolMeta } from "./src/tools/index";
+import { resolveAlias } from "./src/tools/aliases";
 
 export const ORIGIN = "https://mosspdf.pages.dev";
 const PRIVATE = "Runs in your browser; files never leave your device.";
@@ -50,7 +51,7 @@ ${p.ld ? `<script type="application/ld+json">${p.ld}</script>\n` : ""}</head>
 <main id="main" class="sp">
 ${p.body}
 </main>
-<footer class="sp sp--foot"><nav aria-label="Footer"><a href="/">All tools</a> <a href="/help/">Help</a> <a href="/#/privacy">Privacy and terms</a> <a href="/licences.txt">Licences</a></nav>
+<footer class="sp sp--foot"><nav aria-label="Footer"><a href="/">All tools</a> <a href="/help/">Help</a> <a href="/#/privacy">Privacy</a> <a href="/#/terms">Terms</a> <a href="/licences.txt">Licences</a></nav>
 <p>Copyright 2026 Vin's Atelier. Designed and built by Vin.</p></footer>
 </body>
 </html>
@@ -64,7 +65,7 @@ export function toolPage(css: string[], t: ToolMeta, how?: string): { path: stri
   const description = `${t.blurb} ${PRIVATE}`;
   const body = `<h1>${esc(t.title)}</h1>
 <p class="sp__lede">${esc(t.blurb)} ${PRIVATE}</p>
-<p><a class="hs-btn hs-btn--primary sp__cta" href="/#/${t.id}">Open ${esc(t.title)}</a></p>
+<p><a class="hs-btn hs-btn--primary sp__cta" href="/#/${resolveAlias(t.id)}">Open ${esc(t.title)}</a></p>
 <h2>How it works</h2>
 <ol>
 <li>Open ${esc(t.title)} and add your files: drop them on the page or pick them from your device.</li>
@@ -95,13 +96,34 @@ export function helpPage(css: string[]): { path: string; html: string } {
 <p class="sp__lede">Short answers for first-time visitors. ${PRIVATE}</p>
 <p><a class="hs-btn hs-btn--primary sp__cta" href="/">Open MossPDF</a></p>
 ${FAQ.map(([q, a]) => `<h2>${esc(q)}</h2>\n<p>${esc(a).replace(ISSUES, `<a href="${ISSUES}" rel="noopener">${ISSUES}</a>`)}</p>`).join("\n")}
-<p><a href="/#/privacy">Privacy and terms</a> · <a href="/licences.txt">Licences</a> · <a href="${ISSUES}" rel="noopener">GitHub issues</a></p>`;
+<p><a href="/#/privacy">Privacy</a> · <a href="/#/terms">Terms</a> · <a href="/licences.txt">Licences</a> · <a href="${ISSUES}" rel="noopener">GitHub issues</a></p>`;
   return { path, html: shell(css, { title: "Help — free, private PDF tools | MossPDF", description: `Answers about privacy, offline use, limits and browsers. ${PRIVATE}`, path, body }) };
+}
+
+/** Old tool ids whose search-engine pages stay live (canonical stays theirs). Their Open button goes to the merged tool via resolveAlias. Skipped when the registry still has the row. */
+const OLD: [string, string, string][] = [
+  ["organize", "Organize pages", "Reorder, rotate, delete."], ["extract", "Extract pages", "Keep only the pages you pick."], ["remove-blank", "Remove blank pages", "Drop empty pages from a scan or export."],
+  ["pdf-to-images", "PDF to images", "Save each page as a picture."], ["pdf-to-text", "PDF to text", "Copy out all the text."], ["pdf-to-word", "PDF to Word", "Turn the text into an editable .docx."],
+  ["pdf-to-ppt", "PDF to PowerPoint", "Each page becomes a slide."], ["pdf-to-markdown", "PDF to Markdown", "Text, headings and lists as Markdown."], ["pdf-to-excel", "PDF to Excel", "Pull tables out into a spreadsheet."],
+  ["protect", "Add password", "Lock a PDF with a password."], ["unprotect", "Remove password", "Unlock a PDF you have the password for."],
+];
+export const LEGACY: ToolMeta[] = OLD.filter(([id]) => !toolById(id)).map(([id, title, blurb]) => ({ id, title, blurb, group: id.startsWith("pdf-to") ? "Convert" : id.endsWith("protect") ? "Protect" : "Pages and files", hidden: true }));
+
+/** The home page without scripts: headline and a link to every visible tool's page, grouped. The app replaces it when JS runs (vite.config.ts fills index.html). */
+export function homeStatic(): string {
+  return `<div class="view home home--static">
+<h1>PDF tools that stay on your device.</h1>
+<p>${PRIVATE} Turn on JavaScript to use the tools; these pages explain each one.</p>
+${CATALOG.map((g) => `<section class="cat__group"><h2 class="cat__h">${esc(g.name)}</h2>
+<ul class="cat__list">
+${g.tools.map((t) => `<li class="cat__item"><a class="cat__link" href="/tools/${t.id}/"><span class="cat__title">${esc(t.title)}</span> <span class="cat__blurb">${esc(t.blurb)}</span></a></li>`).join("\n")}
+</ul></section>`).join("\n")}
+</div>`;
 }
 
 /** Every generated page plus sitemap.xml and robots.txt, keyed by dist-relative file name. */
 export function seoFiles(css: string[], hows: Record<string, string> = {}): Record<string, string> {
-  const pages = [...TOOLS.map((t) => toolPage(css, t, hows[t.id])), helpPage(css)];
+  const pages = [...[...TOOLS, ...LEGACY].map((t) => toolPage(css, t, hows[t.id])), helpPage(css)];
   const out: Record<string, string> = {};
   for (const p of pages) out[`${p.path.slice(1)}index.html`] = p.html;
   const urls = ["/", ...pages.map((p) => p.path)];

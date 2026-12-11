@@ -28,8 +28,15 @@ test("A-NET-3: headers on a JS asset", async ({ request }) => {
 test("A-NET-3: headers on the engine workers (connect-src 'none', Trusted Types)", async ({ request }) => {
   const html = await (await request.get("/")).text();
   const entry = /<script[^>]+src="(\/assets\/[^"]+\.js)"/.exec(html)?.[1];
-  const src = (await (await request.get(entry!)).text()).match(/assets\/workers\/ops\.worker-[\w-]+\.js/)?.[0];
-  expect(src, "ops worker URL not found in the entry chunk").toBeTruthy();
+  // v3 moved the engine loader out of the entry: look in the entry and the chunks it imports statically
+  const entryText = await (await request.get(entry!)).text();
+  const chunks = [...entryText.matchAll(/from"\.\/([\w.-]+\.js)"/g)].map((m) => `/assets/${m[1]}`);
+  let src: string | undefined;
+  for (const text of [entryText, ...(await Promise.all(chunks.map(async (c) => (await request.get(c)).text())))]) {
+    src = text.match(/assets\/workers\/ops\.worker-[\w-]+\.js/)?.[0];
+    if (src) break;
+  }
+  expect(src, "ops worker URL not found in the entry chunk or its imports").toBeTruthy();
   const res = await request.get("/" + src);
   expect(res.status()).toBe(200);
   const got = res.headers();

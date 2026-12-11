@@ -1,0 +1,17 @@
+import { delegate } from "./parts";
+import { pdfToExcel } from "./pdf-to-excel";
+import { pdfToImages } from "./pdf-to-images";
+import { pdfToMarkdown } from "./pdf-to-markdown";
+import { pdfToPpt } from "./pdf-to-ppt";
+import { pdfToText } from "./pdf-to-text";
+import { pdfToWord } from "./pdf-to-word";
+import type { ToolDef } from "./types";
+
+export const convert: ToolDef = {
+  id: "convert", title: "Convert PDF to…", heading: "Convert a PDF", group: "Convert",
+  blurb: "Word, Excel, PowerPoint, Markdown, text or images.",
+  lede: "Turn a PDF into Word, Excel, PowerPoint, Markdown, text or pictures.",
+  next: [],
+  accepts: "pdf", batch: true,
+  ...delegate({ id: "cv-to", legend: "Convert to", param: "to", idle: "Add a PDF first.", parts: [pdfToWord, pdfToExcel, pdfToPpt, pdfToMarkdown, pdfToText, pdfToImages] }),
+};

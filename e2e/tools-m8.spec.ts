@@ -9,7 +9,8 @@ const corpus = (n: string) => resolve("tests/corpus/generated", `${n}.pdf`);
 const THEMES: Theme[] = ["dark", "light"];
 const isMobile = () => test.info().project.name.startsWith("mobile");
 const add = (page: Page, ...names: string[]) => page.getByTestId("file-input").setInputFiles(names.map(corpus));
-const readyRows = (page: Page, n: number) => expect(page.locator('[data-testid="file-row"][data-status="ready"]')).toHaveCount(n);
+/** A ready single file shows as the bench bar (single-PDF tools); several files, or batch tools, show file rows. */
+const readyRows = (page: Page, n: number) => expect(page.locator('[data-testid="bench"], [data-testid="file-row"][data-status="ready"]')).toHaveCount(n);
 const done = (page: Page) => page.getByTestId("results").waitFor({ timeout: 90_000 }); // not expect().toBeVisible(): that pairing crashes Firefox in the following axe run
 
 test.describe("Command palette", () => {
@@ -55,10 +56,13 @@ test.describe("Command palette", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("privacy-dialog")).toBeVisible();
     await page.keyboard.press("Escape");
-    await page.getByTestId("find-tool").focus();
-    await page.keyboard.type("?");
+    await page.keyboard.press("Control+k");
+    await page.getByTestId("palette-input").focus();
+    await page.keyboard.type("?"); // typing in a field never opens the list
     await expect(page.getByTestId("shortcuts")).toBeHidden();
-    await page.getByTestId("find-tool").blur();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("palette")).toBeHidden();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); // focus is back on the opener button, a control the shortcut ignores in WebKit
     await page.keyboard.press("?");
     await expect(page.getByTestId("shortcuts")).toBeVisible();
     await expect(page.getByTestId("shortcut-list")).toContainText("Search tools");
@@ -165,7 +169,7 @@ test.describe("Batch", () => {
   });
 
   test("A-E2E-9 a single-file tool still replaces the file, with undo", async ({ page }) => {
-    await loadApp(page, "/#/extract");
+    await loadApp(page, "/#/bookmarks");
     await add(page, "plain-3p");
     await readyRows(page, 1);
     await add(page, "mixed-sizes");

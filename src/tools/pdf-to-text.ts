@@ -3,13 +3,14 @@ import { joinPages, pageText, type StrItem } from "../core/pagetext";
 import { store } from "../core/store";
 import { PdfError, type OpResult } from "../ops/types";
 import { announce, h, plural } from "../ui/dom";
-import { base } from "./pages";
-import type { Ctx, ToolDef } from "./types";
+import { base } from "./pagehelp";
+import { part, type Part } from "./parts";
+import type { Ctx } from "./types";
 
 /** The preview shows this much; Copy and the download have everything. */
 const PREVIEW_CHARS = 100_000;
 
-const ui = (ctx: Ctx) => ctx.local(() => {
+const ui = (ctx: Ctx) => part(ctx, "txt", () => {
   const area = h("textarea", { class: "hs-input ptt__area", attrs: { readonly: true, rows: 12, "aria-label": "Text from the PDF", "data-testid": "ptt-text" } });
   const copy = h("button", { class: "hs-btn hs-btn--secondary", type: "button", text: "Copy text", attrs: { "data-testid": "ptt-copy" } });
   const scan = h("p", { class: "hs-banner hs-banner--warn", hidden: true, attrs: { role: "note", "data-testid": "ptt-scan" } });
@@ -22,21 +23,16 @@ const ui = (ctx: Ctx) => ctx.local(() => {
   return s;
 });
 
-export const pdfToText: ToolDef = {
-  id: "pdf-to-text", title: "PDF to text", heading: "Copy the text out of a PDF", group: "Convert",
-  blurb: "Copy out all the text.",
-  lede: "Get all the text of a PDF as a .txt file, or copy it. Pages are separated by a line.",
-  how: "Add a PDF, then copy its text or save a .txt file.",
-  accepts: "pdf", batch: true,
-  next: [],
+/** The "Text" part of Convert. */
+export const pdfToText: Part = {
+  key: "txt", label: "Text", about: "All the text as a .txt file, or copy it.",
   options: (ctx) => ui(ctx).root,
   sync(ctx) {
     const u = ui(ctx);
     const key = ctx.file ? String(ctx.file.id) : "";
     if (key !== u.key) { u.key = key; u.root.hidden = true; u.full = ""; u.area.value = ""; }
   },
-  whyDisabled: () => "Add a PDF first.",
-  primaryLabel: () => "Get text",
+  primaryLabel: () => "Convert to text",
   async run(ctx): Promise<OpResult[]> {
     const u = ui(ctx);
     const f = ctx.file!;

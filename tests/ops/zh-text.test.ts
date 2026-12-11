@@ -15,7 +15,7 @@ const sc = new Uint8Array(readFileSync(font("notosanssc-gb2312-400-normal.ttf"))
 describe("D24 optional Simplified Chinese font", () => {
   it("is off by default: refused by name, with the switch offered", async () => {
     setUnicodeFont(noto);
-    await expect(watermark(corpus("plain-3p"), { text: "机密" }, opts(), engines)).rejects.toMatchObject({ message: expect.stringContaining("Extra text") });
+    await expect(watermark(corpus("plain-3p"), { text: "机密" }, opts(), engines)).rejects.toMatchObject({ message: expect.stringContaining("Chinese, Japanese, Korean") });
     expect(zhWouldHelp(badChars("机密", undefined))).toBe(true);
   });
   it("round-trips in a stamp, page numbers and a form field; Tamil stays refused", async () => {
