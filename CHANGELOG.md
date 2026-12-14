@@ -11,6 +11,8 @@ v3.1: page viewer, drag sorting, thumbnail sizes, and a design pass.
 - **Page cards:** four large buttons (drag, rotate, delete, More); View large, Rotate left and the moves are in the More menu. Two cards a row on phones.
 - **Page toolbar:** grouped buttons; the moves, Duplicate and Delete appear in a bar that stays in view once pages are selected, with Clear selection.
 - **Calmer pages:** the file tray is one line when every file is in use; files that can't be opened get a warning icon and a red edge; even suggestion buttons on phones; small text follows one type scale.
+- **Home:** six popular tools (Merge, Compress, Split, Convert, Sign, Edit) as large cards above the full list; the full list sits in one panel per group with tinted icons; suggestions for a loaded file are cards that say why; the drop zone has an upload mark, the sample PDF as a second button, and lights up while you drag files over the page.
+- **Tool pages:** a ticked header and the size change as a tag when a result is ready; "Continue with" tools in an even grid; a striped bar while a job runs; errors in a red-edged box. Motion stays off with reduced motion.
 - Fixes: blank page thumbnails in Safari on iPhone when the grid starts low on the page; viewer keys stop working after reaching the first or last page.
 - Saved settings, signatures and workflows from earlier versions keep working (a test checks every storage key).
 

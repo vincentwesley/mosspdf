@@ -18,6 +18,7 @@ import { fileList } from "./filelist";
 import { newItem, pageGrid } from "./pagegrid";
 import { canShareResult, saveResult, saveZip, shareResult } from "./download";
 import { toolBox } from "./toolicons";
+import { icon } from "./icons";
 import { benchBar, benchId } from "./benchbar";
 import { previewFor, type Preview } from "./preview";
 import { tray } from "./tray";
@@ -222,6 +223,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     dz.hidden = !!tool.noFiles || ofKind().length > 0;
     fl.el.hidden = !!tool.noFiles || (single && ofKind().length > 0 && ofKind().every((f) => f.status === "ready")); // the bench bar shows a ready single file
     bar.hidden = !has;
+    bar.classList.toggle("is-busy", busy);
     resultBox.hidden = results.length === 0;
   }
 
@@ -338,7 +340,8 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     const zipName = `${stem(ctx.file?.name ?? "mosspdf")}-${tool.zipSuffix ?? tool.id}.zip`;
     prev = previewFor(results);
     resultBox.append(
-      h("h2", { id: "res-h", text: results.length > 1 ? `Done. ${results.length} files are ready.` : "Done. Your file is ready.", attrs: { tabindex: -1 } }),
+      h("div", { class: "res__head" }, h("span", { class: "res__ok" }, icon("check")),
+        h("h2", { id: "res-h", text: results.length > 1 ? `Done. ${results.length} files are ready.` : "Done. Your file is ready.", attrs: { tabindex: -1 } })),
       ...(tool.summary ? [h("p", { class: "res__sum", text: tool.summary(ctx), attrs: { "data-testid": "result-summary" } })] : inBytes && allPdf ? [h("p", { class: "res__sum", text: `${fmtSize(inBytes)} → ${fmtSize(outBytes)}. ${change}`.trim(), attrs: { "data-testid": "result-summary" } })] : []),
       prev,
       h("ul", { class: "outs", attrs: { role: "list" } }, ...results.map((r) =>
