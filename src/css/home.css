@@ -45,14 +45,16 @@ body.is-dropping .dz { outline-color: var(--accent); background: color-mix(in sr
 .card.is-drop::after { content: attr(data-drop); position: absolute; inset: 0; display: grid; place-items: center; padding: var(--s2); text-align: center; font-weight: 700; color: var(--accent-fg); background: var(--accent); }
 @media (prefers-reduced-motion: no-preference) { .card { transition: transform 0.24s var(--fx-ease), box-shadow 0.24s var(--fx-ease), border-color var(--dur-fast); } }
 @media (max-width: 40rem) {
+  /* phones: popular tools are two columns of icon + title (the blurb is in the list below too); suggestions keep their reason, one a row */
   .cards { grid-template-columns: 1fr 1fr; gap: var(--s2); }
-  .card { grid-template-columns: 1fr; align-content: start; min-height: 0; padding: var(--s3); row-gap: var(--s2); }
-  .card > .ibox { grid-row: auto; }
-  .card__title { font-size: var(--step-0); }
-  .card__line { font-size: var(--step--1); }
+  .card { min-height: 64px; padding: var(--s2) var(--s3); column-gap: var(--s2); }
+  .card > .ibox { grid-row: auto; width: 2.5rem; height: 2.5rem; }
+  .card .ibox--lg .tico { width: 24px; height: 24px; }
+  .card__title { align-self: center; font-size: var(--step-0); }
+  #pop-h + .cards .card__line { display: none; }
   #sug-h + .cards { grid-template-columns: 1fr; }
-  #sug-h + .cards .card { grid-template-columns: auto 1fr; }
   #sug-h + .cards .card > .ibox { grid-row: 1 / span 2; }
+  #sug-h + .cards .card__title { align-self: end; }
 }
 
 .cat__cols { display: grid; gap: var(--s3); grid-template-columns: 1fr; align-items: start; }
@@ -81,4 +83,4 @@ body.is-dropping .dz { outline-color: var(--accent); background: color-mix(in sr
 .home--static .cat__list { grid-template-columns: 1fr; }
 .home--static .cat__link { display: block; }
 .home--static .cat__blurb { display: inline; }
-@media (max-width: 40rem) { .home { gap: var(--s5); } .cat__group { padding: var(--s2) var(--s3) var(--s3); } .cat__link { column-gap: var(--s2); } .cat__link > .ibox { width: 2rem; height: 2rem; } }
+@media (max-width: 40rem) { .home { gap: var(--s4); } .cat__group { padding: var(--s2) var(--s3) var(--s3); } .cat__link { column-gap: var(--s2); } .cat__link > .ibox { width: 2rem; height: 2rem; } }
