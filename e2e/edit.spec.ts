@@ -20,7 +20,7 @@ test("A-E2E-1 add text, white-out and a highlight, save, the text reads back; De
   await page.getByTestId("ed-kind-highlight").check();
   await overlay(page).click({ position: { x: 200, y: 380 } });
   await page.getByTestId("ed-kind-line").check();
-  await overlay(page).click({ position: { x: 200, y: 440 } });
+  await overlay(page).click({ position: { x: 200, y: 400 } });
   await expect(page.getByTestId("ed-row")).toHaveCount(4);
   await expect(page.getByTestId("ed-row").first()).toContainText("Text: Žluťoučký Привет edit, page 1");
   await page.getByTestId("sg-item").last().press("Delete"); // the line

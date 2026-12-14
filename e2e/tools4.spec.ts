@@ -38,6 +38,7 @@ test("flatten: forms only keeps notes; forms and annotations removes both", asyn
   expect(docA.getForm().getFields()).toHaveLength(0);
   expect(docA.getPage(0).node.Annots()?.size()).toBe(1);
 
+  await page.getByTestId("opts-change").click(); // v3: options fold after a result
   await page.getByTestId("flat-all").check();
   await primary(page).click();
   await expect(page.locator(".out__name")).toHaveText("t-flattened-flattened.pdf"); // the first result became the working file, so the second run builds on it

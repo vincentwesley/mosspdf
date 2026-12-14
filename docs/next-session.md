@@ -23,6 +23,9 @@ Continue work on **MossPDF** (repo `vincentwesley/mosspdf`, public). Live: https
 - Text: `ops/ufont.ts` `pickFont` (Helvetica → Noto Sans → Chinese font when on), client gate `core/winansi.ts` `badChars`.
 
 ## Current state
+- **RESUME HERE (local copy deleted 2026-12-04; re-clone):**
+  - **v3.0.0:** PR #27 (branch `v3`), all known CI failures fixed and pushed (474fe3c). Check `gh pr checks 27`. If green, follow the ship flow: squash-merge, deploy, `smoke:prod`, release, tag v3.0.0, GitHub release, IndexNow.
+  - **v3.1:** branch `v3.1` pushed. It has C (thumbnails), A (viewer) and B (sorting) merged at 768cef0, compile-checked only; e2e not run yet (`viewer.spec`, `sorting.spec`). Plan `docs/V3.1-PLAN.md`, roadmap order `docs/BIG-ROADMAP.md`. After v3 merges, rebase v3.1 onto main, run its test round, ship as 3.1.0.
 - **v3.0.0 (2026-12-04, D40):** file-first workbench, 26 tools in 6 groups (convert/password/pages merged, old ids aliased), calm style, settings dialog, QoL. Plan `docs/V3-PLAN.md`, contracts `docs/V3-CONTRACTS.md`. Local test round done: unit 414 green, e2e chromium green per spec, webkit green on shell/home + tools specs, visual-check 0 axe violations, security review (password-memory fix 387284b). Shipped via PR from branch `v3`; CI runs the 5-project matrix.
 - qpdf for local tests: portable build at `~/tools/qpdf/qpdf-12.4.2-msvc64/bin` (put it on PATH; `gh release download v12.4.2 -R qpdf/qpdf -p qpdf-12.4.2-msvc64.zip`); the winget installer needs admin.
 - **v2.0.0 released (2026-11-26):** https://github.com/vincentwesley/mosspdf/releases/tag/v2.0.0 (live until v3 ships).

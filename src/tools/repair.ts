@@ -2,7 +2,7 @@ import type { RepairResult } from "../ops/types-m3";
 import { h, plural } from "../ui/dom";
 import type { Ctx, ToolDef } from "./types";
 
-const ui = (ctx: Ctx) => ctx.local(() => ({ box: h("div", { class: "repair", attrs: { "data-testid": "repair-report" } }), last: undefined as RepairResult | undefined, fileId: 0 }));
+const ui = (ctx: Ctx) => ctx.local(() => ({ box: h("div", { class: "repair", attrs: { "data-testid": "repair-report", "data-output": "" } }), last: undefined as RepairResult | undefined, fileId: 0 }));
 
 function show(ctx: Ctx) {
   const u = ui(ctx);
