@@ -2,7 +2,7 @@
 .pg-grid { list-style: none; margin: 0; padding: var(--s2); display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fill, minmax(var(--thumb, 11rem), 1fr)); }
 @media (max-width: 40rem) { .pg-grid { grid-template-columns: repeat(auto-fill, minmax(min(var(--thumb, 11rem), 45vw), 1fr)); gap: var(--s3); padding: var(--s1); } }
 @media (max-width: 23rem) { .pg-grid { grid-template-columns: 1fr; } }
-.pg { position: relative; display: grid; gap: var(--s1); align-content: start; padding: var(--s1); background: var(--bg-elev); border: 2px solid var(--border-soft); min-width: 0; content-visibility: auto; contain-intrinsic-size: auto var(--thumb, 11rem) auto calc(var(--thumb, 11rem) * 1.4 + 5rem); }
+.pg { position: relative; display: grid; gap: var(--s1); align-content: start; padding: var(--s1); background: var(--bg-elev); border: 2px solid var(--border-soft); min-width: 0; }
 .pg.is-selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .pg.is-dragging { touch-action: none; }
 .pg[data-tag] { --tag: var(--accent); --tag-ink: var(--accent); border-top: 3px solid var(--tag); }

@@ -123,6 +123,9 @@ export function openViewer(o: ViewerOpts): { close: () => void; refresh: () => v
     canvas.setAttribute("aria-label", `${p.label}${p.blank ? ", a new blank page" : ""}`);
     (prev as HTMLButtonElement).disabled = at === 0;
     (next as HTMLButtonElement).disabled = at === pages.length - 1;
+    // a focused button that turns disabled drops focus to <body>, out of reach of the viewer's keys: move it to the other one, or the page
+    const lost = [prev, next].find((b) => (b as HTMLButtonElement).disabled && document.activeElement === b);
+    if (lost) { const other = (lost === prev ? next : prev) as HTMLButtonElement; (other.disabled ? stage : other).focus(); }
     if (p.size) asp = p.size.h / p.size.w;
     let hit: ImageBitmap | undefined;
     for (const s of ["V", "L", "M", "S"]) { const k = p.cacheKey?.(s); if (k && (hit = thumbs.get(k))) break; }

@@ -130,7 +130,8 @@ test.describe("sorting pages", () => {
     await page.getByTestId("pg-sel-move-to").click();
     await page.getByTestId("move-to-input").fill("5");
     await page.getByTestId("move-to-go").click();
-    expect(await order(page)).toEqual(["p3", "m1", "m2", "p1", "p2", "m3"]);
+    expect(await order(page)).toEqual(["p3", "m1", "m2", "m3", "p1", "p2"]); // the first selected page lands at 5, the next follows it
+    await expect(page.getByTestId("live")).toContainText("2 pages moved to positions 5 to 6 of 6");
   });
 
   test("duplicate, reverse and reset order all undo", async ({ page }) => {
@@ -156,7 +157,12 @@ test.describe("sorting pages", () => {
     const names = () => page.locator('[data-testid="file-row"] .file__name').allTextContents();
     const [a, b] = await names();
     const rows = page.getByTestId("file-row");
-    await dragTo(page, rows.nth(1).getByTestId("file-grip"), rows.first());
+    // a list row counts as passed once the pointer is above its middle: aim at its top edge, whatever the row height
+    const g = await centre(rows.nth(1).getByTestId("file-grip"));
+    const t = (await rows.first().boundingBox())!;
+    await page.mouse.move(g.x, g.y);
+    await page.mouse.down();
+    await page.mouse.move(t.x + 20, t.y + 6, { steps: 25 });
     await expect(page.locator(".sort-ghost")).toHaveCount(1);
     await page.mouse.up();
     expect(await names()).toEqual([b, a]);
