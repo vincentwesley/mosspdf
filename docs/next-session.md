@@ -5,7 +5,7 @@ Continue work on **MossPDF** (repo `vincentwesley/mosspdf`, public). Live: https
 ## Status
 - Status: In review
 - Updated: 2026-12-14
-- This session: v3.1 + design pass on draft PR #30 (into `v3`): fixed v3.1's CI failures, page cards with four buttons and a More menu, two cards a row on phones, grouped page toolbar with a selection bar, quieter tray, clearer error rows, one type scale, saved-data key test.
+- This session: v3.1 + two design passes on draft PR #30 (into `v3`). Pass 1: fixed v3.1's CI failures, page cards with four buttons and a More menu, two cards a row on phones, grouped page toolbar with a selection bar, quieter tray, clearer error rows, one type scale, saved-data key test. Pass 2: home with a bigger drop zone, six popular tool cards and grouped tool panels; suggestions as cards; clear working / error / done states on tool pages; motion only without reduced motion. Saved-data keys unchanged.
 - Next step: Vin merges PR #30 into `v3`, then ships PR #27 (v3 + v3.1) with the ship flow below.
 - Waiting on Vin: review and merge PR #30, then PR #27; deploy and release.
 
