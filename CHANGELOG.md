@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+v3.1: page viewer, drag sorting, thumbnail sizes, and a design pass.
+- **Page viewer:** open any page large, zoom, step through with the arrow keys, thumbnail strip.
+- **Sorting:** drag pages and files with a lifted card and a gap where they'll land; select several and move them together; Move to… a position; Duplicate, Reverse order, Reset order; all undoable.
+- **Thumbnails:** S, M or L (remembered), sharper renders when idle, cached while the tab is open.
+- **Page cards:** four large buttons (drag, rotate, delete, More); View large, Rotate left and the moves are in the More menu. Two cards a row on phones.
+- **Page toolbar:** grouped buttons; the moves, Duplicate and Delete appear in a bar that stays in view once pages are selected, with Clear selection.
+- **Calmer pages:** the file tray is one line when every file is in use; files that can't be opened get a warning icon and a red edge; even suggestion buttons on phones; small text follows one type scale.
+- Fixes: blank page thumbnails in Safari on iPhone when the grid starts low on the page; viewer keys stop working after reaching the first or last page.
+- Saved settings, signatures and workflows from earlier versions keep working (a test checks every storage key).
+
 ## [3.0.0] - 2026-12-04
 
 v3: simpler, file-first, calmer (D40).

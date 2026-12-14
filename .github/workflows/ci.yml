@@ -98,12 +98,6 @@ jobs:
           path: qa-output/screens/
           retention-days: 7
           if-no-files-found: ignore
-      - name: Print review screenshots to the log (desktop Chromium; cloud review sessions cannot download artifacts)
-        if: always() && matrix.project == 'chromium'
-        env:
-          PLAYWRIGHT_BROWSERS_PATH: "0"
-          SHOTS: dark-home-375,dark-home-1280,light-home-1280,dark-workbench-375,dark-workbench-1280,dark-merge-1280,dark-merge-pages-375,dark-merge-pages-1280,light-organize-375,dark-compress-1280,dark-error-375,dark-sign-1280,dark-tray-tool-375,light-fill-1280,dark-result-next-1280,dark-settings-dialog-375,dark-home-tray-1280
-        run: test -d qa-output/screens && node scripts/print-shots.mjs || true
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
