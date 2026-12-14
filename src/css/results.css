@@ -18,7 +18,7 @@
 .results p, .res__sum { margin: 0; }
 .res__sum { font-weight: 600; }
 .res__next { display: grid; gap: var(--s3); margin-top: var(--s3); }
-.res__next h3 { margin: 0; font-size: 1rem; }
+.res__next h3 { margin: 0; font-size: var(--step-0); }
 .res__tools { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s3); }
 .res__tools .hs-btn { gap: var(--s2); padding-left: var(--s2); }
 .outs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }

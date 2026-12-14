@@ -68,7 +68,7 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
     }));
   const sel = () => o.items().filter((i) => i.selected);
   const ul = h("ul", { class: "pg-grid", attrs: { role: "list", "data-testid": "page-grid", "aria-label": "Pages" } });
-  const applySize = () => ul.style.setProperty("--thumb", SIZES[size].min); // CSSOM: no style attribute under our CSP
+  const applySize = () => { ul.style.setProperty("--thumb", SIZES[size].min); ul.dataset.size = size; }; // CSSOM: no style attribute under our CSP
   applySize();
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) {
@@ -78,7 +78,7 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
       if (e.isIntersecting) draw(item, c);
       else release(c);
     }
-  }, { rootMargin: "500px 0px" });
+  }, { rootMargin: "100% 0px" }); // a screen ahead: on phones the grid can start more than 500px below the fold
 
   function draw(item: PageItem, c: Card) {
     const key = keyOf(item);
@@ -396,9 +396,16 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
     mv: tbtn("Move to…", () => openMove(sel()), "pg-sel-move-to"), dup: tbtn("Duplicate", duplicate, "pg-sel-duplicate"),
     del: tbtn("Delete", removeSel, "pg-sel-delete"),
     rev: tbtn("Reverse order", reverse, "pg-reverse"), reset: tbtn("Reset order", resetOrder, "pg-reset"),
-    count: h("span", { class: "pg-bar__count", attrs: { "data-testid": "pg-sel-count" } }),
+    clear: tbtn("Clear selection", () => { o.items().forEach((i) => (i.selected = false)); sync(); announce("Selection cleared."); }, "pg-sel-clear"),
+    count: h("span", { class: "pg-bar__count", attrs: { "data-testid": "pg-sel-count", "aria-live": "polite" } }),
   } : null;
-  const wrap = h("div", { class: "pg-wrap" }, h("div", { class: "pg-bar", attrs: { ...(tb ? { role: "toolbar", "aria-label": "Page tools" } : {}) } }, ...(tb ? Object.values(tb) : []), sizeBar), ul);
+  const grp = (...b: HTMLElement[]) => h("div", { class: "pg-bar__grp" }, ...b);
+  // the bar holds what works on every page; the moves, copy and delete appear in a second bar (sticky while scrolling) once pages are selected
+  const selbar = tb && h("div", { class: "pg-selbar", hidden: true, attrs: { role: "toolbar", "aria-label": "Selected pages", "data-testid": "pg-selbar" } },
+    tb.count, grp(tb.up, tb.dn, tb.mv), grp(tb.dup, tb.del), tb.clear);
+  const wrap = h("div", { class: "pg-wrap" },
+    h("div", { class: "pg-bar", attrs: { ...(tb ? { role: "toolbar", "aria-label": "Page tools" } : {}) } }, ...(tb ? [grp(tb.undo, tb.redo), grp(tb.mode, tb.rl, tb.rr), grp(tb.rev, tb.reset)] : []), sizeBar),
+    ...(selbar ? [selbar] : []), ul);
   const keys = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement | null;
     if (!wrap.isConnected || wrap.closest("[hidden]") || e.altKey || t?.closest("dialog.viewer")) return;
@@ -475,6 +482,7 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
       for (const b of [tb.rev, tb.reset]) b.disabled = items.length < 2;
       for (const b of [tb.rl, tb.rr]) { b.disabled = items.length === 0; b.title = n ? "Turn the selected pages" : "Turn every page"; }
       tb.count.textContent = n ? `${n} selected` : "";
+      if (selbar) selbar.hidden = n === 0;
     }
     const now = snap();
     const outside = !fresh && !recorded && !!last && (last.order.length !== now.order.length || last.order.some((x, k) => x.id !== now.order[k].id || last!.rot[k] !== now.rot[k]));

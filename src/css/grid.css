@@ -1,7 +1,6 @@
 /* Page grid (organize, merge, split): cards are flat; the selected page gets an accent frame. */
 .pg-grid { list-style: none; margin: 0; padding: var(--s2); display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fill, minmax(var(--thumb, 11rem), 1fr)); }
-@media (max-width: 40rem) { .pg-grid { grid-template-columns: repeat(auto-fill, minmax(min(var(--thumb, 11rem), 45vw), 1fr)); gap: var(--s3); padding: var(--s1); } }
-@media (max-width: 23rem) { .pg-grid { grid-template-columns: 1fr; } }
+@media (max-width: 40rem) { .pg-grid { grid-template-columns: repeat(auto-fill, minmax(min(var(--thumb, 11rem), calc(50% - var(--s3))), 1fr)); gap: var(--s3); padding: var(--s1) 0; } } /* two cards a row on phones */
 .pg { position: relative; display: grid; gap: var(--s1); align-content: start; padding: var(--s1); background: var(--bg-elev); border: 2px solid var(--border-soft); min-width: 0; }
 .pg.is-selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .pg.is-dragging { touch-action: none; }
@@ -20,7 +19,7 @@ div.pg__thumb { cursor: default; }
 .pg__skel .hs-skel > * { height: 0.5rem; background: #d9ddcd; }
 .pg__skelnum { position: absolute; right: 8%; bottom: 6%; font: 700 1.5rem var(--font-head); color: #4a5040; }
 .pg.is-drawn .pg__skel { display: none; }
-.pg__meta { display: flex; flex-direction: column; font-size: 0.85rem; min-height: 1.4rem; padding: 0 var(--s1); min-width: 0; }
+.pg__meta { display: flex; flex-direction: column; font-size: var(--step--1); min-height: 1.4rem; padding: 0 var(--s1); min-width: 0; }
 .pg__label { font-weight: 600; }
 .pg__src { color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pg__badge { position: absolute; top: var(--s2); left: var(--s2); min-width: 1.5rem; padding: 0 var(--s1); text-align: center; font: 700 0.8rem/1.4rem var(--font-mono); background: var(--bg-elev); color: var(--tag-ink, var(--accent)); border: 2px solid var(--tag, var(--accent)); pointer-events: none; }
@@ -39,27 +38,32 @@ div.pg__thumb { cursor: default; }
 .pg-menu .menu__item:disabled { color: var(--fg-muted); opacity: 0.6; cursor: not-allowed; background: transparent; }
 .pg-menu .menu__item .ico { color: var(--fg-muted); }
 
-/* toolbar above the grid */
-.pg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s2); }
-.pg-bar__btn { min-height: 48px; }
-@media (max-width: 40rem) { /* phones: even two-column buttons, no ragged rows */
-  .pg-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s1); }
-  .pg-bar__btn { padding-inline: var(--s1); font-size: 0.9rem; }
-  .pg-bar__btn:disabled[data-testid^="pg-sel-"] { display: none; } /* Move and Delete appear once pages are selected */
-  .pg-bar__count { grid-column: 1 / -1; }
+/* toolbar above the grid: three groups (history, select and turn, order) and the thumbnail size */
+.pg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); padding: var(--s2) 0; }
+.pg-bar__grp { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.pg-bar__btn { min-height: 44px; padding-inline: var(--s3); }
+/* selection bar: shown once pages are selected, stays in view while scrolling the grid */
+.pg-selbar { position: sticky; top: var(--s2); z-index: var(--z-nav); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin-bottom: var(--s3); padding: var(--s2) var(--s3); background: var(--bg-elev); border: 2px solid var(--accent); box-shadow: 4px 4px 0 0 color-mix(in srgb, #000 35%, transparent); }
+.pg-selbar[hidden] { display: none; }
+.pg-bar__count { font-weight: 700; color: var(--accent); }
+.pg-selbar [data-testid="pg-sel-clear"] { margin-left: auto; }
+@media (max-width: 40rem) { /* phones: each group fills a row with even buttons */
+  .pg-bar, .pg-selbar { gap: var(--s1); }
+  .pg-bar__grp { flex: 1 1 100%; }
+  .pg-bar__grp > * { flex: 1 1 0; padding-inline: var(--s1); font-size: var(--step--1); }
+  .pg-bar__count, .pg-selbar [data-testid="pg-sel-clear"] { flex: 1 1 auto; }
 }
-.pg-bar__count { color: var(--fg-muted); font-size: 0.9rem; }
 
 /* page preview dialog */
 
 /* thumbnail size: S / M / L segmented radios */
 .pg-size { display: inline-flex; align-items: center; gap: var(--s1); border: 0; margin: 0 0 0 auto; padding: 0; min-width: 0; }
-.pg-size legend { float: left; padding: 0 var(--s1) 0 0; color: var(--fg-muted); font-size: 0.9rem; }
+.pg-size legend { float: left; padding: 0 var(--s1) 0 0; color: var(--fg-muted); font-size: var(--step--1); }
 .pg-size label { display: inline-grid; place-items: center; min-width: 48px; min-height: 48px; cursor: pointer; border: 2px solid var(--border-soft); background: var(--bg-elev); font-weight: 600; }
 .pg-size input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .pg-size label:has(:checked) { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .pg-size label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
-@media (max-width: 40rem) { .pg-size { grid-column: 1 / -1; margin: 0; } }
+@media (max-width: 40rem) { .pg-size { flex: 1 1 100%; margin: 0; } .pg-grid[data-size="L"] { grid-template-columns: 1fr; } }
 
 /* drag to reorder (ui/sortable.ts): lifted ghost, dashed placeholder, neighbours slide */
 .pg-grid, .files { position: relative; }

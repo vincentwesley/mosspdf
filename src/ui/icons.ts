@@ -20,6 +20,7 @@ const PATHS = {
   shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",
   file: "M6 3h8l4 4v14H6zM14 3v4h4",
   more: "M5 12h.01M12 12h.01M19 12h.01",
+  alert: "M12 3 2 21h20L12 3zM12 10v5M12 18h.01",
 } as const;
 export type IconName = keyof typeof PATHS;
 

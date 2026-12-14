@@ -15,7 +15,7 @@ export function fileList(o: { reorder: boolean; /** Multi-file tools: shows "Add
   function row(f: LoadedFile, i: number, n: number): HTMLElement {
     const meta = f.kind === "image" ? `${f.width} × ${f.height} px · ${fmtSize(f.size)}` : f.status === "ready" && f.info ? `${plural(f.info.pageCount, "page")} · ${fmtSize(f.size)}` : f.status === "loading" ? "Reading…" : fmtSize(f.size);
     const li = h("li", { class: "file", attrs: { "data-testid": "file-row", "data-file-id": f.id, "data-status": f.status } },
-      f.thumb ? thumbCanvas(f.thumb, f.name) : h("span", { class: "file__icon" }, icon(f.status === "locked" ? "lock" : "file")),
+      f.thumb ? thumbCanvas(f.thumb, f.name) : h("span", { class: "file__icon" }, icon(f.status === "locked" ? "lock" : f.status === "error" ? "alert" : "file")),
       h("div", { class: "file__main" },
         o.label && h("p", { class: "file__tag", text: o.label(f, i), attrs: { "data-testid": "file-label" } }),
         h("p", { class: "file__name", text: f.name }),

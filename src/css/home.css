@@ -6,7 +6,7 @@
 .dz--compact { flex-direction: row; flex-wrap: wrap; justify-content: space-between; padding: var(--s4) var(--s5); text-align: left; }
 .dz--compact .dz__title { font-size: var(--step-1); }
 .dz--compact .dz__hint { display: none; }
-.dz--compact .hs-btn { min-height: 52px; font-size: 1rem; padding: 0 var(--s5); }
+.dz--compact .hs-btn { min-height: 52px; font-size: var(--step-0); padding: 0 var(--s5); }
 @media (max-width: 40rem) { .dz .hs-btn { width: 100%; justify-content: center; } }
 @media (max-width: 25rem) { .dz .hs-btn { padding-inline: var(--s3); } }
 
@@ -22,7 +22,9 @@
 .cat__h { margin: 0 0 var(--s1); font: 700 var(--step-1) var(--font-head); letter-spacing: 0; text-transform: none; color: var(--fg); }
 .home__recent-list, .home__sug-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s2); }
 .home__sug-list .hs-btn { flex-direction: column; align-items: flex-start; gap: 0; height: auto; padding-block: var(--s2); text-align: left; }
-.home__why { font-size: 0.8rem; font-weight: 400; opacity: 0.85; }
+.home__why { font-size: var(--step--1); font-weight: 400; opacity: 0.85; }
+.home__sug-list .hs-btn { min-width: 14rem; }
+@media (max-width: 40rem) { .home__sug-list > li { flex: 1 1 100%; } .home__sug-list .hs-btn { width: 100%; } } /* phones: even full-width suggestions */
 
 .cat__cols { display: grid; gap: var(--s4) var(--s5); grid-template-columns: 1fr; align-items: start; }
 .cat__group { display: grid; gap: var(--s1); }
@@ -34,8 +36,8 @@
 .cat__link:is(:hover, :focus-visible) { background: var(--accent-soft); border-left-color: var(--accent); }
 .cat__ico { display: inline-grid; color: var(--accent); }
 .cat__title { font-weight: 600; overflow-wrap: anywhere; }
-.cat__blurb { display: none; grid-column: 2; font-size: 0.85rem; color: var(--fg-muted); }
-.cat__why { grid-column: 2; font-size: 0.75rem; color: var(--fg-muted); }
+.cat__blurb { display: none; grid-column: 2; font-size: var(--step--1); color: var(--fg-muted); }
+.cat__why { grid-column: 2; font-size: var(--step--1); color: var(--fg-muted); }
 .cat__link.is-dim .cat__title { color: var(--fg-muted); } /* dimmed by colour, not opacity: opacity would drop the small text under 4.5:1 */
 .cat__link.is-dim .cat__ico { color: var(--fg-muted); }
 .cat__link.is-drop { outline: 3px solid var(--accent); outline-offset: 2px; }

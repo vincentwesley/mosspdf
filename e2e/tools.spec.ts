@@ -325,16 +325,7 @@ const loaded = (route: string, ...files: string[]): ((page: Page) => Promise<voi
   await loadApp(page, route);
   await add(page, ...files);
   await readyRows(page, files.length);
-  if (route.includes("/pages")) {
-    const warns: string[] = []; // TEMP diagnostics for mobile WebKit
-    page.on("console", (m) => { if (m.type() === "warning" || m.type() === "error") warns.push(m.text()); });
-    try { await page.locator(".pg.is-drawn").first().waitFor({ timeout: 20_000 }); } // not expect().toBeVisible(): that pairing crashes Firefox in the following axe run
-    catch (e) {
-      const st = await page.evaluate(() => [...document.querySelectorAll(".pg")].map((li) => { const r = li.getBoundingClientRect(); const c = li.querySelector("canvas"); const t = li.querySelector(".pg__thumb")?.getBoundingClientRect(); return `${li.className} rect=${Math.round(r.top)},${Math.round(r.width)}x${Math.round(r.height)} thumb=${t ? `${Math.round(t.width)}x${Math.round(t.height)}` : "-"} canvas=${c?.width}x${c?.height}`; }).join(" | ") + ` vw=${innerWidth} dpr=${devicePixelRatio} ric=${"requestIdleCallback" in window}`);
-      console.log(`DIAG ${st} warns=${JSON.stringify(warns)}`);
-      throw e;
-    }
-  }
+  if (route.includes("/pages")) await page.locator(".pg.is-drawn").first().waitFor({ timeout: 20_000 }); // not expect().toBeVisible(): that pairing crashes Firefox in the following axe run
 };
 const VIEWS: View[] = [
   { name: "home", open: (p) => loadApp(p) },
