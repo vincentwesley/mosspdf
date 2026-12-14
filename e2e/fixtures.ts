@@ -1,7 +1,7 @@
 ﻿// Every spec imports { test, expect } from here. The extended context fails a test on: console.error, page error, unhandled rejection,
 // CSP violation, any cross-origin request (A-NET-2), and any request after `mosspdf:sealed` (A-NET-1, measured per docs/spikes/csp.md:
 // context.route + serviceWorkers "block"; page.on('request') is unreliable in Chromium).
-import { test as base, expect, type BrowserContext, type Page } from "@playwright/test";
+import { test as base, expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
@@ -91,6 +91,15 @@ export async function expectNoOverflow(page: Page): Promise<void> {
 }
 
 /** axe (wcag2a/2aa/21aa/22aa); fails on any violation with a readable summary. `exclude`: selectors to skip (only for a reported bug). */
+/** Runs one of a page card's More-menu actions (page-move-earlier, page-move-later, page-move-to, page-rotate-left, page-preview-btn). */
+export async function pageAction(card: Locator, testid: string): Promise<void> {
+  await card.getByTestId("page-more").click();
+  const menu = card.page().getByTestId("page-menu");
+  await expect(menu).toBeVisible();
+  await menu.getByTestId(testid).click();
+  await expect(menu).toBeHidden();
+}
+
 export async function checkA11y(page: Page, name: string, exclude: string[] = []): Promise<void> {
   await page.waitForTimeout(800); // entrance animations
   const axe = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]);
