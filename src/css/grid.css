@@ -24,16 +24,20 @@ div.pg__thumb { cursor: default; }
 .pg__label { font-weight: 600; }
 .pg__src { color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pg__badge { position: absolute; top: var(--s2); left: var(--s2); min-width: 1.5rem; padding: 0 var(--s1); text-align: center; font: 700 0.8rem/1.4rem var(--font-mono); background: var(--bg-elev); color: var(--tag-ink, var(--accent)); border: 2px solid var(--tag, var(--accent)); pointer-events: none; }
-/* card actions: icon buttons share the row */
-.pg__bar { display: flex; flex-wrap: wrap; gap: 2px; }
-.pg__btn { flex: 1 0 48px; display: inline-grid; place-items: center; min-width: 0; min-height: 48px; padding: 0; color: var(--fg); background: transparent; border: 0; cursor: pointer; }
+/* card actions: four even icon buttons (drag, rotate, delete, More); the More menu holds view, rotate left and the moves */
+.pg__bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; border-top: 1px solid var(--border-soft); padding-top: var(--s1); }
+.pg__btn { display: inline-grid; place-items: center; min-width: 0; min-height: 44px; padding: 0; color: var(--fg-muted); background: transparent; border: 0; cursor: pointer; }
 .pg__btn:hover:not(:disabled) { color: var(--accent); background: var(--accent-soft); }
 .pg__btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.pg__btn[data-testid="page-delete"]:hover { color: var(--danger); background: var(--danger-soft); }
+.pg__more[aria-expanded="true"] { color: var(--accent); background: var(--accent-soft); }
 .pg__grip { touch-action: none; cursor: grab; }
-/* phones: the buttons wrap to two rows of four, grip and Move earlier/later included (no drag needed) */
-@media (max-width: 40rem) {
-  .pg__bar .pg__btn { flex: 1 0 calc(25% - 2px); }
-}
+.pg__grip:active { cursor: grabbing; }
+/* the card's More menu (popover, placed by script under its button) */
+.pg-menu { top: 0; right: auto; left: 0; min-width: 11rem; box-shadow: 4px 4px 0 0 color-mix(in srgb, #000 35%, transparent); }
+.pg-menu .menu__item { gap: var(--s3); }
+.pg-menu .menu__item:disabled { color: var(--fg-muted); opacity: 0.6; cursor: not-allowed; background: transparent; }
+.pg-menu .menu__item .ico { color: var(--fg-muted); }
 
 /* toolbar above the grid */
 .pg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s2); }

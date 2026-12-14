@@ -308,6 +308,56 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
     input.focus();
     input.select();
   }
+  // "More" on a card: one shared menu (native popover: Esc and a click outside close it), placed under the button that opened it
+  let menuItem: PageItem | undefined, menuFrom: HTMLButtonElement | undefined;
+  const mitem = (name: IconName, text: string, testid: string, fn: (it: PageItem) => void) =>
+    h("button", { class: "menu__item", type: "button", attrs: { role: "menuitem", tabindex: -1, "data-testid": testid }, on: { click: () => { const it = menuItem; pgMenu.hidePopover(); if (it) fn(it); } } }, icon(name), h("span", { text }));
+  const indexOf = (it: PageItem) => o.items().findIndex((x) => x.id === it.id);
+  const mView = mitem("eye", "View large", "page-preview-btn", (it) => { const i = indexOf(it); if (i >= 0) openAt(it, menuFrom ?? (cards.get(it.id)!.thumb as HTMLElement)); });
+  const mLeft = mitem("rotateL", "Rotate left", "page-rotate-left", (it) => rotate(it, -90));
+  const mTo = mitem("moveTo", "Move to…", "page-move-to", (it) => openMove(it.selected && sel().length > 1 ? sel() : [it]));
+  const mUp = mitem("left", "Move earlier", "page-move-earlier", (it) => move(it.id, indexOf(it) - 1, false));
+  const mDn = mitem("right", "Move later", "page-move-later", (it) => move(it.id, indexOf(it) + 1, false));
+  const pgMenu = h("div", { class: "menu pg-menu", attrs: { popover: "auto", role: "menu", "aria-label": "Page actions", "data-testid": "page-menu" } }, mView, mLeft, mTo, mUp, mDn);
+  const menuButtons = () => [...pgMenu.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+  pgMenu.addEventListener("keydown", (e) => {
+    const list = menuButtons(), i = list.indexOf(document.activeElement as HTMLButtonElement);
+    const to = e.key === "ArrowDown" ? i + 1 : e.key === "ArrowUp" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? list.length - 1 : null;
+    if (to === null) { if (e.key === "Tab") pgMenu.hidePopover(); return; }
+    e.preventDefault();
+    list[(to + list.length) % list.length]?.focus();
+  });
+  pgMenu.addEventListener("toggle", (e) => {
+    const open = (e as ToggleEvent).newState === "open";
+    menuFrom?.setAttribute("aria-expanded", String(open));
+    if (open) return;
+    // closed by Esc, a pick or a click elsewhere: the focus goes back to the card unless it already moved on (the viewer, a dialog)
+    const back = menuFrom, it = menuItem;
+    menuItem = undefined;
+    queueMicrotask(() => {
+      if (document.querySelector("dialog[open]")) return;
+      const a = document.activeElement;
+      if (a && a !== document.body && !pgMenu.contains(a)) return;
+      (back?.isConnected ? back : it && cards.get(it.id)?.li.querySelector<HTMLElement>("[data-testid=page-more]"))?.focus();
+    });
+  });
+  function openMenu(item: PageItem, from: HTMLButtonElement) {
+    if (pgMenu.matches(":popover-open") && menuItem === item) { pgMenu.hidePopover(); return; }
+    if (!pgMenu.isConnected) document.body.append(pgMenu);
+    const i = indexOf(item), n = o.items().length;
+    mUp.disabled = i <= 0;
+    mDn.disabled = i >= n - 1;
+    mTo.disabled = n < 2;
+    mView.setAttribute("aria-label", `View page ${i + 1} large`);
+    menuItem = item; menuFrom = from;
+    pgMenu.showPopover();
+    const r = from.getBoundingClientRect(), mw = pgMenu.offsetWidth, mh = pgMenu.offsetHeight;
+    const left = Math.max(8, Math.min(r.right - mw, innerWidth - mw - 8));
+    const top = r.bottom + 4 + mh > innerHeight - 8 ? Math.max(8, r.top - mh - 4) : r.bottom + 4;
+    pgMenu.style.setProperty("left", `${left}px`); // CSSOM: no style attribute under our CSP
+    pgMenu.style.setProperty("top", `${top}px`);
+    menuButtons()[0]?.focus();
+  }
   const duplicate = () => {
     if (!sel().length) return;
     record();
@@ -384,15 +434,13 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
         c = build(item);
         cards.set(item.id, c);
         const bar = c.li.querySelector(".pg__bar")!;
+        // four on the card (drag, the turn people use most, delete, More); the rest live in the More menu, so each target stays 44px+
+        const more = h("button", { class: "pg__btn pg__more", type: "button", attrs: { "aria-haspopup": "menu", "aria-expanded": "false", title: "More", "data-testid": "page-more" }, on: { click: (e) => openMenu(item, e.currentTarget as HTMLButtonElement) } }, icon("more"));
         bar.append(
-          action("rotateL", "Rotate left", () => rotate(item, -90), "page-rotate-left"),
-          action("rotateR", "Rotate right", () => rotate(item, 90), "page-rotate-right"),
-          h("button", { class: "pg__btn pg__view", type: "button", attrs: { "data-testid": "page-preview-btn", title: "View page" }, on: { click: (e) => openAt(item, e.currentTarget as HTMLElement) } }, icon("eye")),
-          action("trash", "Delete page", () => remove(item), "page-delete"),
           h("button", { class: "pg__btn pg__grip", type: "button", attrs: { "aria-label": "Drag to move page", title: "Drag to move page", "data-testid": "page-grip" } }, icon("grip")),
-          action("moveTo", "Move page to…", () => openMove(item.selected && sel().length > 1 ? sel() : [item]), "page-move-to"),
-          action("left", "Move earlier", () => move(item.id, o.items().findIndex((x) => x.id === item.id) - 1), "page-move-earlier"),
-          action("right", "Move later", () => move(item.id, o.items().findIndex((x) => x.id === item.id) + 1), "page-move-later"),
+          action("rotateR", "Rotate right", () => rotate(item, 90), "page-rotate-right"),
+          action("trash", "Delete page", () => remove(item), "page-delete"),
+          more,
         );
       }
       if (ul.children[i] !== c.li) ul.insertBefore(c.li, ul.children[i] ?? null);
@@ -415,9 +463,7 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
       c.li.classList.toggle("is-selected", item.selected);
       c.check.checked = item.selected;
       c.check.setAttribute("aria-label", `Select page ${i + 1}`);
-      c.li.querySelector("[data-testid=page-preview-btn]")?.setAttribute("aria-label", `View page ${i + 1}`);
-      c.li.querySelectorAll<HTMLButtonElement>("[data-testid=page-move-earlier]").forEach((b) => (b.disabled = i === 0));
-      c.li.querySelectorAll<HTMLButtonElement>("[data-testid=page-move-later]").forEach((b) => (b.disabled = i === items.length - 1));
+      c.li.querySelector("[data-testid=page-more]")?.setAttribute("aria-label", `More for page ${i + 1}`);
       const k = keyOf(item);
       if (c.key && c.key !== k) draw(item, c);
     });
@@ -456,5 +502,5 @@ export function pageGrid(o: { items: () => PageItem[]; set: (p: PageItem[]) => v
     },
   });
   sync();
-  return { el: wrap, sync, destroy: () => { mvDlg?.close(); mvDlg?.remove(); viewer?.close(); io.disconnect(); document.removeEventListener("keydown", keys); cards.forEach((c) => c.cancel?.()); } };
+  return { el: wrap, sync, destroy: () => { if (pgMenu.matches(":popover-open")) pgMenu.hidePopover(); pgMenu.remove(); mvDlg?.close(); mvDlg?.remove(); viewer?.close(); io.disconnect(); document.removeEventListener("keydown", keys); cards.forEach((c) => c.cancel?.()); } };
 }

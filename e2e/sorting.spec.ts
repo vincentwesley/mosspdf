@@ -1,7 +1,7 @@
 // Page sorting (v3.1 B): pointer drag with ghost and gap, multi-select drag, Esc, keyboard, Move to..., toolbar extras, file list.
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
-import { test, expect, loadApp } from "./fixtures";
+import { test, expect, loadApp, pageAction } from "./fixtures";
 
 const corpus = (n: string) => resolve("tests/corpus/generated", `${n}.pdf`);
 const cards = (page: Page) => page.getByTestId("page-card");
@@ -112,16 +112,16 @@ test.describe("sorting pages", () => {
 
   test("Move to...: position, to start, to end", async ({ page }) => {
     await openGrid(page);
-    await cards(page).first().getByTestId("page-move-to").click();
+    await pageAction(cards(page).first(), "page-move-to");
     await expect(page.getByTestId("move-to-dialog")).toBeVisible();
     await page.getByTestId("move-to-input").fill("3");
     await page.getByTestId("move-to-go").click();
     expect(await order(page)).toEqual(["p2", "p3", "p1", "m1", "m2", "m3"]);
     await expect(page.getByTestId("live")).toContainText("Page 1 moved to position 3 of 6");
-    await cards(page).nth(2).getByTestId("page-move-to").click();
+    await pageAction(cards(page).nth(2), "page-move-to");
     await page.getByTestId("move-to-end").click();
     expect(await order(page)).toEqual(["p2", "p3", "m1", "m2", "m3", "p1"]);
-    await cards(page).nth(5).getByTestId("page-move-to").click();
+    await pageAction(cards(page).nth(5), "page-move-to");
     await page.getByTestId("move-to-start").click();
     expect(await order(page)).toEqual(["p1", "p2", "p3", "m1", "m2", "m3"]);
     // a selection moves together from the toolbar
@@ -140,7 +140,7 @@ test.describe("sorting pages", () => {
     expect(await order(page)).toEqual([...START].reverse());
     await page.getByTestId("pg-undo").click();
     expect(await order(page)).toEqual(START);
-    await cards(page).nth(1).getByTestId("page-move-later").click();
+    await pageAction(cards(page).nth(1), "page-move-later");
     await page.getByTestId("pg-reset").click();
     expect(await order(page)).toEqual(START);
     await page.getByTestId("pg-undo").click();
