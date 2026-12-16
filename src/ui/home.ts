@@ -1,5 +1,7 @@
 // Home: no file -> headline, one drop zone, recent tools, the tool list. With files it becomes the workbench: bench bar, tools suggested for the file, the list with unfit tools dimmed.
 import { isPdfFile, store, type LoadedFile } from "../core/store";
+import { cadKindByName } from "../cad/ext";
+import { handCad } from "../cad/handoff";
 import { getRecent } from "../core/recent";
 import { CATALOG, TOOLS, type ToolMeta } from "../tools";
 import type { ToolDef } from "../tools/types";
@@ -75,7 +77,12 @@ function whyNot(d: ToolDef | undefined, files: LoadedFile[]): string {
 }
 
 export function homeView(navigate: (hash: string) => void, deps: HomeDeps = {}): { el: HTMLElement; destroy: () => void } {
-  const intake = (files: File[]) => { void store.add(files, "any"); };
+  const intake = (files: File[]) => {
+    const cad = files.filter((f) => cadKindByName(f.name));
+    const rest = files.filter((f) => !cad.includes(f));
+    if (rest.length) void store.add(rest, "any");
+    if (cad.length) { handCad(cad); navigate("#/cad"); } // drawings and models go to the CAD & BIM page, which says what it can do with them
+  };
   setFilesHandler(intake);
 
   // Dropping files on a list item loads them and opens that tool.
@@ -107,7 +114,8 @@ export function homeView(navigate: (hash: string) => void, deps: HomeDeps = {}):
     const wf = CATALOG.find((g) => g.name === "Workflows");
     return h("nav", { class: "cat", attrs: { "aria-label": "All tools" } },
       h("div", { class: "cat__cols" }, ...main.map((g) => group(g, CATALOG.indexOf(g)))),
-      wf ? h("div", { class: "cat__wf" }, group(wf, CATALOG.indexOf(wf))) : null);
+      wf ? h("div", { class: "cat__wf" }, group(wf, CATALOG.indexOf(wf))) : null,
+      h("p", { class: "cat__more" }, "Working with drawings or building models? ", h("a", { href: "#/cad", text: "CAD & BIM", attrs: { "data-testid": "home-cad" } })));
   };
 
   const recent = getRecent().map((id) => TOOLS.find((t) => t.id === id)).filter((t): t is ToolMeta => !!t && !t.hidden);

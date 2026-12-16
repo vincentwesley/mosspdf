@@ -29,6 +29,7 @@ export function initPalette(act: PaletteActions): { open(opener?: HTMLElement): 
     { id: "cmd-theme", label: "Switch theme", hint: "Command", blurb: "dark light appearance", run: () => act.switchTheme() },
     { id: "cmd-privacy", label: "Privacy log", hint: "Command", blurb: "requests seal network", run: () => { skipRefocus = true; act.openPrivacy(opener ?? document.body); } },
     { id: "cmd-settings", label: "Settings", hint: "Command", blurb: "chinese japanese korean cjk producer remembered options", run: () => { skipRefocus = true; act.openSettings(opener ?? document.body); } },
+    { id: "cmd-cad", label: "CAD & BIM", hint: "Page", blurb: "cad bim dxf dwg autocad revit rvt rfa ifc step stl drawing model architecture", run: go("cad") },
     { id: "cmd-help", label: "Help", hint: "Command", blurb: "faq questions offline limits browsers", run: () => { location.href = "/help/"; } },
     { id: "cmd-clear", label: "Clear all files", hint: "Command", blurb: "remove delete files", run: () => {
       const snap = store.files.slice();
