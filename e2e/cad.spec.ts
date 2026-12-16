@@ -1,7 +1,7 @@
 // CAD & BIM page (#/cad): honest format table, file recognition, export help; home and PDF tools send CAD files there.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { test, expect, checkA11y, expectNoOverflow, loadApp, setTheme, type Theme } from "./fixtures";
+import { test, expect, checkA11y, downloadAndCheck, expectNoOverflow, loadApp, qpdfCheck, setTheme, waitForSeal, type Theme } from "./fixtures";
 
 const OLE = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, ...new Array(56).fill(0)]);
 const rvt = { name: "house.rvt", mimeType: "application/octet-stream", buffer: OLE };
@@ -71,4 +71,85 @@ test("the palette finds CAD & BIM by format names", async ({ page }) => {
   await expect(page.getByTestId("palette-option").first()).toContainText("CAD & BIM");
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("view-heading")).toHaveText("CAD & BIM");
+});
+
+// ---- DXF to PDF (#/dxf-to-pdf): loads only on its own route, reads on the device, writes a scaled PDF ----
+const plan = { name: "sample-plan.dxf", mimeType: "application/dxf", buffer: readFileSync(resolve("tests/fixtures/cad", "sample-plan.dxf")) };
+const binaryDxf = { name: "binary.dxf", mimeType: "application/dxf", buffer: Buffer.concat([Buffer.from("AutoCAD Binary DXF\r\n\x1a\0", "latin1"), Buffer.alloc(64)]) };
+const notDxf = { name: "notes.dxf", mimeType: "application/dxf", buffer: Buffer.from("These are meeting notes, not a drawing.\n") };
+
+for (const theme of ["dark", "light"] as Theme[]) {
+  test(`DXF to PDF turns the sample plan into a scaled PDF and passes axe (${theme})`, async ({ page }) => {
+    await loadApp(page, "/#/dxf-to-pdf");
+    await setTheme(page, theme);
+    await expect(page.getByTestId("view-heading")).toHaveText("DXF to PDF");
+    await page.getByTestId("file-input").setInputFiles(plan);
+    await expect(page.getByTestId("dxf-summary")).toContainText("sample-plan.dxf");
+    await expect(page.getByTestId("dxf-fit")).toContainText("Fits on A3 landscape");
+    await checkA11y(page, `dxf to pdf ${theme}`);
+    const { path, bytes, name } = await downloadAndCheck(page, async () => {
+      await page.getByTestId("dxf-make").click();
+      await expect(page.getByTestId("dxf-results")).toBeVisible();
+      await page.getByTestId("dxf-download").click();
+    });
+    expect(name).toBe("sample-plan.pdf");
+    expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(qpdfCheck(path).ok).toBe(true);
+    await expect(page.getByTestId("preview")).toBeVisible();
+  });
+}
+
+test("DXF to PDF: a fixed scale that doesn't fit says why, and the support note lists what isn't drawn", async ({ page }) => {
+  await loadApp(page, "/#/dxf-to-pdf");
+  await page.getByTestId("file-input").setInputFiles(plan);
+  await expect(page.getByTestId("dxf-fit")).toContainText("Fits on");
+  await page.getByTestId("dxf-sheet").selectOption("a4");
+  await page.getByTestId("dxf-scale").selectOption("20");
+  await expect(page.getByTestId("dxf-fit")).toContainText("At 1:20 the drawing is");
+  await expect(page.getByTestId("dxf-make")).toBeDisabled();
+  await page.getByTestId("dxf-scale").selectOption("100");
+  await expect(page.getByTestId("dxf-fit")).toContainText("at 1:100");
+  await expect(page.getByTestId("dxf-make")).toBeEnabled();
+  await page.getByTestId("dxf-support").locator("summary").click();
+  await expect(page.getByTestId("dxf-support")).toContainText("Paper space layouts");
+});
+
+test("DXF to PDF: binary and non-DXF files get a plain error", async ({ page }) => {
+  await loadApp(page, "/#/dxf-to-pdf");
+  await page.getByTestId("file-input").setInputFiles(binaryDxf);
+  await expect(page.getByTestId("dxf-error")).toContainText(/binary/i);
+  await page.getByTestId("file-input").setInputFiles(notDxf);
+  await expect(page.getByTestId("dxf-error")).not.toBeEmpty();
+  await expect(page.getByTestId("dxf-make")).toBeDisabled();
+});
+
+test("DXF to PDF fits a 375px phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await loadApp(page, "/#/dxf-to-pdf");
+  await page.getByTestId("file-input").setInputFiles(plan);
+  await expect(page.getByTestId("dxf-fit")).toContainText("Fits on");
+  await expectNoOverflow(page);
+  await checkA11y(page, "dxf to pdf phone");
+});
+
+test("the PDF tools don't load DXF to PDF; from home it loads with one reload", async ({ page }) => {
+  const cad: string[] = [];
+  page.on("request", (r) => { if (/cad\.worker|dxf-page/.test(r.url())) cad.push(r.url()); });
+  await loadApp(page);
+  expect(cad).toEqual([]);
+  await page.goto("/#/dxf-to-pdf"); // a hash change: the page is sealed, so it offers to load
+  await expect(page.getByTestId("dxf-load")).toBeVisible();
+  await Promise.all([page.waitForEvent("load"), page.getByTestId("dxf-load").click()]);
+  await waitForSeal(page);
+  await expect(page.getByTestId("dxf-make")).toBeAttached();
+  expect(cad.length).toBeGreaterThan(0);
+});
+
+test("a DXF dropped on the CAD & BIM page opens in DXF to PDF", async ({ page }) => {
+  await loadApp(page, "/#/cad");
+  await page.getByTestId("file-input").setInputFiles(plan);
+  await expect(page.getByTestId("cad-result")).toContainText('"sample-plan.dxf" is');
+  await page.getByTestId("cad-open-dxf").click();
+  await expect(page.getByTestId("view-heading")).toHaveText("DXF to PDF");
+  await expect(page.getByTestId("dxf-summary")).toContainText("sample-plan.dxf");
 });

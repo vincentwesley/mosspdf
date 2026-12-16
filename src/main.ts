@@ -1,7 +1,7 @@
 import "./core/netlog"; // start observing requests as early as possible
 import "./style.css";
 import "./credits/credits.js";
-import "./core/engines";
+import { cadRpc, dxfPage } from "./core/engines";
 import { applyTheme, nextTheme, type Theme } from "./theme";
 import { bootAndSeal, registerEngine, seal } from "./core/seal";
 import { netlog } from "./core/netlog";
@@ -62,19 +62,19 @@ const paintBadge = () => {
 seal.subscribe(paintBadge);
 netlog.subscribe(paintBadge);
 
-/** Plain pages (no tool): privacy, terms and the CAD & BIM page. They ship in the extras chunk below. */
-const PAGES = ["privacy", "terms", "cad"];
+/** Plain pages (no tool): privacy, terms, the CAD & BIM page and DXF to PDF's loader. They ship in the extras chunk below. */
+const PAGES = ["privacy", "terms", "cad", "dxf-to-pdf"];
 
 // ---- dialogs, pages and the command palette: one lazy chunk, imported before the seal (an engine entry below) ----
 type Overlay = { dialog: HTMLDialogElement; open: (opener: HTMLElement) => void };
 let privacy: Overlay, settings: Overlay, palette: { open(opener?: HTMLElement): void };
-let pages: { privacyPage: typeof import("./ui/privacy-ui").privacyPage; termsPage: typeof import("./ui/privacy-ui").termsPage; cadPage: typeof import("./ui/cad-hub").cadPage } | undefined;
+let pages: { privacyPage: typeof import("./ui/privacy-ui").privacyPage; termsPage: typeof import("./ui/privacy-ui").termsPage; cadPage: typeof import("./ui/cad-hub").cadPage; dxfLoader: typeof import("./ui/cad-hub").dxfLoader } | undefined;
 const searchBtn = document.querySelector<HTMLButtonElement>("#palette-btn")!;
 searchBtn.querySelector("kbd")!.textContent = `${MOD} K`;
 const extrasReady = Promise.all([import("./ui/privacy-ui"), import("./ui/settings"), import("./ui/palette"), import("./ui/cad-hub"), import("./brand/logo-resize")]).then(([p, s, k, c]) => {
   privacy = p.privacyDialog(); settings = s.settingsDialog();
   document.body.append(privacy.dialog, settings.dialog);
-  pages = { privacyPage: p.privacyPage, termsPage: p.termsPage, cadPage: c.cadPage };
+  pages = { privacyPage: p.privacyPage, termsPage: p.termsPage, cadPage: c.cadPage, dxfLoader: c.dxfLoader };
   if (PAGES.includes(routeOf(location.hash))) render(); // opened by link before the chunk landed
   palette = k.initPalette({ switchTheme: () => btn.click(), openPrivacy: (o) => privacy.open(o), openSettings: (o) => settings.open(o) });
 });
@@ -109,6 +109,8 @@ function resolve(): { el: HTMLElement; destroy: () => void } {
   if (pages && route === "privacy") return view("page", pages.privacyPage());
   if (pages && route === "terms") return view("page", pages.termsPage());
   if (pages && route === "cad") return view("page", pages.cadPage((h) => { location.hash = h; }));
+  if (route === "dxf-to-pdf" && cadRpc && dxfPage) return view("page", dxfPage(cadRpc));
+  if (pages && route === "dxf-to-pdf") return view("page", pages.dxfLoader());
   const tool = defs?.get(route);
   if (tool) return view("tool", workspace(tool));
   return view("home", homeView((h) => { location.hash = h; }, { get defs() { return defs; }, get benchBar() { return benchBar; } })); // getters: the tool chunk may land after home first draws
@@ -138,6 +140,7 @@ function render(): void {
   } else swap();
 }
 addEventListener("hashchange", render);
+addEventListener("mosspdf:cad-ready", () => { if (routeOf(location.hash) === "dxf-to-pdf") render(); }); // the CAD chunk landed after the loader drew
 
 // Files opened from the operating system (manifest file_handlers): load them, then show the home workbench.
 interface LaunchParams { files?: { getFile(): Promise<File> }[] }

@@ -1,5 +1,12 @@
 > Update at the end of any session that changed state. Keep it lean.
 
+## Status
+- Status: In review
+- Updated: 2026-12-16
+- This session: CAD & BIM section in draft PRs: plan (#34), CAD & BIM page (#35), DXF reader (#36), DXF to PDF page with its own small PDF writer (next PR). Plan in `docs/cad-bim-plan.md`.
+- Next step: Vin merges the v3 stack, then the CAD stack from the top down; after that, IFC (web-ifc, MPL-2.0) as an opt-in tool.
+- Waiting on Vin: merges (v3 stack, then CAD PRs), and the CAD decisions in the Duet Mailbox (home page link, no GPL DWG library, IFC size limit).
+
 Continue work on **MossPDF** (repo `vincentwesley/mosspdf`, public). Live: https://mosspdf.pages.dev. Owner handed the project over fully: decide and do, never stop to ask; owner-only items go in `docs/NEEDS-VIN.md`.
 
 ## Before anything
