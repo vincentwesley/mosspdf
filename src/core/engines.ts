@@ -11,6 +11,7 @@ import ocrWasmUrl from "tesseract.js-core/tesseract-core-simd-lstm.wasm?url";
 import pdfjsDataUrl from "virtual:pdfjs-data";
 import opsWorkerUrl from "../workers/ops.worker.ts?worker&url";
 import ocrWorkerUrl from "../workers/ocr.worker.ts?worker&url";
+import cadWorkerUrl from "../workers/cad.worker.ts?worker&url";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.mjs?worker&url";
 import type * as PdfJs from "pdfjs-dist/build/pdf.mjs";
 import { chosenLangs, routeOf } from "./ocrlangs";
@@ -85,6 +86,27 @@ registerEngine({
     await rpc.call("init", { wasm, langs }, { transfer: [wasm.buffer as ArrayBuffer, ...langs.map((l) => l.gz.buffer as ArrayBuffer)] });
     ocrRpc = rpc;
     ocrLangs = codes;
+  },
+});
+
+// CAD (DXF to PDF): the drawing reader and PDF writer run in their own worker, and the page in its own chunk. Like OCR, they load only
+// when the page boots on a CAD route, so the PDF tools never carry them. Booting on the CAD & BIM page loads them too, so a drawing
+// dropped there can go straight to DXF to PDF.
+export const CAD_ROUTES = ["cad", "dxf-to-pdf"];
+/** True when this page load fetches the CAD code (it booted on a CAD route); the code is ready once `cadRpc` is set. */
+export const cadBooted = CAD_ROUTES.includes(bootRoute);
+export let cadRpc: RpcClient | undefined;
+export let dxfPage: typeof import("../cad/dxf-page").dxfPage | undefined;
+registerEngine({
+  name: "cad",
+  async load() {
+    if (!cadBooted) return;
+    const page = await import("../cad/dxf-page");
+    const rpc = new RpcClient(new Worker(scriptUrl(cadWorkerUrl), { type: "module" }));
+    await rpc.call("init", {}); // returns once the worker script runs, i.e. before the seal (D14)
+    cadRpc = rpc;
+    dxfPage = page.dxfPage;
+    dispatchEvent(new Event("mosspdf:cad-ready"));
   },
 });
 

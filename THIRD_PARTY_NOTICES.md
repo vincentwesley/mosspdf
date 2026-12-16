@@ -82,5 +82,6 @@ All under the SIL Open Font License 1.1, full text in `src/fonts/OFL.txt` (it tr
 - `tests/corpus/external/irs-fw9.pdf`: IRS Form W-9, Internal Revenue Service, public domain (US federal work, 17 USC 105), https://www.irs.gov/pub/irs-pdf/fw9.pdf. Downloaded on demand by `scripts/corpus.mjs --external`, not committed.
 - `tests/corpus/generated/*`: self-generated, CC0 (see `tests/corpus/README.md`).
 - `tests/fixtures/cad/*.dxf`: self-generated sample drawings, CC0, made by `scripts/cad/make-sample-dxf.py` with ezdxf 1.4.2 (MIT, Manfred Moitzi, https://github.com/mozman/ezdxf). ezdxf is only needed to remake them; it is not installed by npm and not part of the build.
+- `src/cad/pdf/helv.ts`: Helvetica character widths (WinAnsi) for laying out text in CAD PDFs, taken from the standard-font metrics in @cantoo/pdf-lib (MIT), which come from Adobe's Core 14 AFM files (free to use and redistribute under Adobe's AFM licence). Data only; no font file is shipped, PDF readers supply Helvetica.
 - qpdf CLI 12.4.2 (Apache-2.0), used by tests as an independent verifier, not committed.
 - Dev dependencies (Vite, Vitest, Playwright, axe-core, fast-check, ESLint, TypeScript, wrangler, knip) are MIT, Apache-2.0 or ISC and are not part of the build output.

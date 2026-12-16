@@ -3,10 +3,35 @@
 // the converters themselves load only on their own routes.
 import { cadKindByName, sniffCad } from "../cad/detect";
 import { ACCEPT, CAD_FORMATS, verdict } from "../cad/formats";
-import { takeCad } from "../cad/handoff";
+import { handCad, takeCad } from "../cad/handoff";
+import { cadBooted, cadRpc } from "../core/engines";
+import { seal } from "../core/seal";
 import { store } from "../core/store";
 import { announce, h } from "./dom";
 import { dropzone, setFilesHandler } from "./dropzone";
+
+/** Open DXF to PDF. Its code loads only on a fresh page load (nothing can be fetched once the page is sealed), so from a page that
+ * didn't load it this reloads into #/dxf-to-pdf. `files` (DXF drawings) go along when no reload is needed. */
+export function openDxf(navigate: (hash: string) => void, files: File[] = []): void {
+  if (cadRpc) { if (files.length) handCad(files); navigate("#/dxf-to-pdf"); return; }
+  location.hash = "#/dxf-to-pdf";
+  location.reload();
+}
+const clearsNote = () => (store.files.length ? h("p", { class: "field__hint", text: "Files you added in this tab will be cleared.", attrs: { "data-testid": "dxf-load-clears" } }) : null);
+const openBtn = (text: string, run: () => void, testid: string) => h("button", { class: "hs-btn", type: "button", text, attrs: { "data-testid": testid }, on: { click: run } });
+
+/** #/dxf-to-pdf before its code is here: "loading" when this load fetches it, else a button that reloads into it. */
+export function dxfLoader(): { el: HTMLElement; destroy: () => void } {
+  const failed = seal.status === "failed";
+  const body = cadBooted
+    ? [h("p", { class: `hs-banner ${failed ? "hs-banner--warn" : "hs-banner--info"}`, text: failed ? "DXF to PDF could not load. Reload the page to try again." : "Loading DXF to PDF…", attrs: { role: "status", "data-testid": "dxf-loading" } })]
+    : [h("p", { text: "DXF to PDF loads only when you open it, so the PDF tools stay fast. It stays on this device, like everything in MossPDF." }),
+      openBtn("Load DXF to PDF", () => openDxf(() => undefined), "dxf-load"), clearsNote()];
+  const el = h("div", { class: "view prose cad" },
+    h("h1", { text: "DXF to PDF", attrs: { tabindex: -1, "data-testid": "view-heading" } }), ...body,
+    h("p", {}, h("a", { href: "#/cad", text: "Back to CAD & BIM" })));
+  return { el, destroy: () => undefined };
+}
 
 const step = (...parts: (string | Node)[]) => h("li", {}, ...parts);
 const menu = (t: string) => h("strong", { text: t });
@@ -28,8 +53,11 @@ export function cadPage(navigate: (hash: string) => void = (x) => { location.has
       if (!cad.length) { announce(`Added ${rest.length === 1 ? rest[0].name : `${rest.length} files`}.`); navigate("#/"); return; }
     }
     const lines = await Promise.all(cad.map(async (f) => ({ f, v: verdict(f.name, sniffCad(f.name, new Uint8Array(await f.slice(0, 4096).arrayBuffer()))) })));
+    const dxfs = lines.filter(({ v }) => v.dxf).map(({ f }) => f);
     result.replaceChildren(...lines.map(({ v }) => h("p", { class: "hs-banner hs-banner--info cad__verdict" }, v.text,
-      ...(v.section ? [" ", h("button", { class: "home__link cad__jump", type: "button", text: "Show what to do", on: { click: () => jump(v.section!) } })] : []))),
+      ...(v.section && !v.dxf ? [" ", h("button", { class: "home__link cad__jump", type: "button", text: "Show what to do", on: { click: () => jump(v.section!) } })] : []))),
+    ...(dxfs.length ? [h("div", { class: "cad__go" }, openBtn(cadRpc ? `Open ${dxfs.length === 1 ? dxfs[0].name : "the first drawing"} in DXF to PDF` : "Open DXF to PDF", () => openDxf(navigate, dxfs), "cad-open-dxf"),
+      !cadRpc && h("p", { class: "field__hint", text: "DXF to PDF loads now. Add the drawing again once it opens." }), !cadRpc && clearsNote())] : []),
     ...(rest.length ? [h("p", { class: "hs-banner hs-banner--ok", text: `Also added ${rest.length === 1 ? rest[0].name : `${rest.length} files`} to your PDF files on the home page.` })] : []));
   };
   setFilesHandler((files) => void check(files));
@@ -51,7 +79,8 @@ export function cadPage(navigate: (hash: string) => void = (x) => { location.has
     result,
     table,
     sec("cad-dxf", "DXF drawings (.dxf)",
-      h("p", { text: "DXF is AutoCAD's open drawing format, and almost every CAD app can save it. DXF to PDF is being built: it will read the drawing on this device and lay it out on a sheet at a scale you choose, with the layers you pick." })),
+      h("p", { text: "DXF is AutoCAD's open drawing format, and almost every CAD app can save it. DXF to PDF reads the drawing on this device and lays it out on a sheet at the scale you choose, with the layers you pick." }),
+      h("div", { class: "cad__go" }, openBtn("Open DXF to PDF", () => openDxf(navigate), "cad-dxf-open"), !cadRpc && clearsNote())),
     sec("cad-revit", "Revit models (.rvt, .rfa)",
       h("p", { text: "Revit files use a closed Autodesk format. The only ways to read one are Autodesk's own cloud service or a paid toolkit, so either your model would leave this device or MossPDF would stop being free. MossPDF won't fake it. Export from Revit instead, which takes a minute." }),
       h("h3", { text: "To make a PDF" }),
