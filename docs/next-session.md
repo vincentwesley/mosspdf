@@ -2,10 +2,10 @@
 
 ## Status
 - Status: In review
-- Updated: 2026-12-16
-- This session: CAD & BIM section in draft PRs: plan (#34), CAD & BIM page (#35), DXF reader (#36), DXF to PDF page with its own small PDF writer (next PR). Plan in `docs/cad-bim-plan.md`.
-- Next step: Vin merges the v3 stack, then the CAD stack from the top down; after that, IFC (web-ifc, MPL-2.0) as an opt-in tool.
-- Waiting on Vin: merges (v3 stack, then CAD PRs), and the CAD decisions in the Duet Mailbox (home page link, no GPL DWG library, IFC size limit).
+- Updated: 2026-12-17
+- This session: IFC to PDF (CAD & BIM): storey floor plans and a summary page from IFC models, web-ifc in its own lazy worker; draft PR stacked on DXF to PDF (#37). Plan notes in `docs/cad-bim-plan.md` section 6.
+- Next step: Vin merges the v3 stack, then the CAD stack from the top down (IFC PR, #37, #36, #35, #34).
+- Waiting on Vin: merges, and the CAD decisions in the Duet Mailbox (home page link, no GPL DWG library).
 
 Continue work on **MossPDF** (repo `vincentwesley/mosspdf`, public). Live: https://mosspdf.pages.dev. Owner handed the project over fully: decide and do, never stop to ask; owner-only items go in `docs/NEEDS-VIN.md`.
 

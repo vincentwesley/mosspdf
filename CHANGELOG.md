@@ -2,6 +2,9 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+- **IFC to PDF** (CAD & BIM): open an IFC model (IFC2x3, IFC4, IFC4.3) and get a floor plan of each storey, cut at the height you choose, with room names and areas, plus a summary page of storeys, elements and rooms. Runs on your device; the reader (web-ifc, MPL-2.0) loads only on this page.
+
 ## [3.0.0] - 2026-12-04
 
 v3: simpler, file-first, calmer (D40).

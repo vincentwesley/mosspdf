@@ -35,6 +35,8 @@ export interface PdfOptions {
   title: string;
   /** Name MossPDF as the PDF's producer (the "Credit MossPDF" setting). */
   producer: boolean;
+  /** Leave the scale out of the title line (a page of text, such as a summary, has no drawing scale). */
+  noScale?: boolean;
 }
 
 export interface Placement {
@@ -84,11 +86,11 @@ export const scaleLabel = (n: number, fitted: boolean) => {
   return r >= 1 ? `about 1:${r}` : `about ${Number((1 / r).toPrecision(2))}:1`;
 };
 
-/** Where the drawing goes on the sheet, or a plain sentence on why it can't go there. */
-export function layout(d: Drawing, o: PdfOptions): Layout {
+/** Where the drawing goes on the sheet, or a plain sentence on why it can't go there. `extent` replaces the drawing's own visible
+ * extent: pages that share one (the storeys of a building) come out at the same scale, lined up. */
+export function layout(d: Drawing, o: PdfOptions, extent?: Bounds | null): Layout {
   const sheet = SHEETS.find((s) => s.id === o.sheet) ?? SHEETS[1];
-  const layers = new Set(o.layers ?? defaultLayers(d));
-  const b = visibleBounds(d, layers);
+  const b = extent ?? visibleBounds(d, new Set(o.layers ?? defaultLayers(d)));
   if (!b) return { ok: false, message: d.prims.length ? "Every layer with something on it is turned off. Turn at least one on." : "This drawing has nothing MossPDF can draw in its model space." };
   // A single point or a straight line along one axis still gets a sheet: treat it as at least a millimetre each way.
   const wmm = Math.max((b.maxX - b.minX) * d.unit.mm, 1), hmm = Math.max((b.maxY - b.minY) * d.unit.mm, 1);
@@ -264,23 +266,74 @@ function concat(parts: Uint8Array[]): Uint8Array {
   return out;
 }
 
+/** One page to write: a drawing, its options, and the extent it shares with other pages (see `layout`). */
+export interface PdfPage { d: Drawing; o: PdfOptions; extent?: Bounds | null }
+
 /** The drawing as a one-page vector PDF. Throws an Error with a plain sentence when it doesn't fit (see `layout`). */
 export async function drawingToPdf(d: Drawing, o: PdfOptions, hooks: WriteHooks = {}): Promise<PdfResult> {
-  const L = layout(d, o);
-  if (!L.ok) throw new Error(L.message);
-  const layers = new Set(o.layers ?? defaultLayers(d));
-  const { k, ox, oy, bounds: b } = L;
-  const X = (x: number) => f2(ox + (x - b.minX) * k), Y = (y: number) => f2(oy + (y - b.minY) * k);
-  const z = await compressor();
-  const sink = new Sink((s) => z.write(s));
+  const r = await drawingsToPdf([{ d, o }], o, hooks);
+  return { bytes: r.bytes, placement: r.placements[0], warnings: r.warnings };
+}
+
+/** Several drawings as one vector PDF, a page each. `info` gives the document's title and producer. */
+export async function drawingsToPdf(pages: PdfPage[], info: Pick<PdfOptions, "title" | "producer">, hooks: WriteHooks = {}): Promise<{ bytes: Uint8Array; placements: Placement[]; warnings: string[] }> {
+  const placed = pages.map((p) => {
+    const L = layout(p.d, p.o, p.extent);
+    if (!L.ok) throw new Error(L.message);
+    return L;
+  });
   const bad = new Set<string>();
-  const total = d.prims.length * 3;
-  let done = 0, stroke = "", fill = "", width = "";
+  const total = pages.reduce((n, p) => n + p.d.prims.length * 3, 0);
+  let done = 0;
   const tick = () => {
     if (++done % 20000) return;
     if (hooks.signal?.aborted) throw new DOMException("Cancelled.", "AbortError");
     hooks.progress?.(done, total);
   };
+  const streams: { bytes: Uint8Array; flate: boolean }[] = [];
+  for (let i = 0; i < pages.length; i++) streams.push(await pageContent(pages[i].d, pages[i].o, placed[i], bad, tick));
+
+  // Objects: 1 catalog, 2 pages, 3 font, 4 info, then a page and its content stream for each page.
+  const n = pages.length;
+  const pageObj = (i: number) => 5 + 2 * i;
+  const head = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Pages /Kids [${pages.map((_, i) => `${pageObj(i)} 0 R`).join(" ")}] /Count ${n} >>`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    `<< ${info.title ? `/Title ${infoStr(info.title)} ` : ""}${info.producer ? `/Producer ${infoStr(PRODUCER)} ` : ""}>>`,
+  ];
+  const enc = new TextEncoder();
+  const parts: Uint8Array[] = [];
+  let at = 0;
+  const offsets: number[] = [];
+  const push = (b: Uint8Array | string) => { const u = typeof b === "string" ? enc.encode(b) : b; parts.push(u); at += u.length; };
+  const obj = (body: string) => { offsets.push(at); push(`${offsets.length} 0 obj\n${body}\nendobj\n`); };
+  push(new Uint8Array([...enc.encode("%PDF-1.7\n%"), 0xe2, 0xe3, 0xcf, 0xd3, 10])); // the binary comment marks the file as binary
+  head.forEach(obj);
+  placed.forEach((L, i) => {
+    const { bytes: content, flate } = streams[i];
+    obj(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f2(L.pageW * MM_PT)} ${f2(L.pageH * MM_PT)}] /Resources << /Font << /F1 3 0 R >> >> /Contents ${pageObj(i) + 1} 0 R >>`);
+    offsets.push(at);
+    push(`${offsets.length} 0 obj\n<< /Length ${content.length}${flate ? " /Filter /FlateDecode" : ""} >>\nstream\n`);
+    push(content);
+    push("\nendstream\nendobj\n");
+  });
+  const xref = at;
+  push(`xref\n0 ${offsets.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`);
+  push(`trailer\n<< /Size ${offsets.length + 1} /Root 1 0 R /Info 4 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+
+  const warnings = bad.size ? [`Some characters can't be shown in this PDF's font yet and were printed as "?": ${[...bad].slice(0, 12).join(" ")}${bad.size > 12 ? " and more" : ""}.`] : [];
+  return { bytes: concat(parts), placements: placed, warnings };
+}
+
+/** One page's content stream, compressed when the browser can. */
+async function pageContent(d: Drawing, o: PdfOptions, L: Placement, bad: Set<string>, tick: () => void): Promise<{ bytes: Uint8Array; flate: boolean }> {
+  const layers = new Set(o.layers ?? defaultLayers(d));
+  const { k, ox, oy, bounds: b } = L;
+  const X = (x: number) => f2(ox + (x - b.minX) * k), Y = (y: number) => f2(oy + (y - b.minY) * k);
+  const z = await compressor();
+  const sink = new Sink((s) => z.write(s));
+  let stroke = "", fill = "", width = "";
   const setFill = (c: string) => (c === fill ? "" : (fill = c) + "\n");
   const ring = (pts: number[]) => {
     let s = `${X(pts[0])} ${Y(pts[1])} m`;
@@ -318,40 +371,11 @@ export async function drawingToPdf(d: Drawing, o: PdfOptions, hooks: WriteHooks 
     return ops && setFill(col(inkOf(p.color, o.mono), "rg")) + ops;
   });
 
-  const label = `${scaleLabel(L.n, L.fitted)} on ${L.sheet.label}${L.fitted ? "" : " (print at actual size)"}`;
   if (o.title) {
-    const codes = encode(`${o.title}  \u00b7  ${label}`, bad);
+    const label = `${scaleLabel(L.n, L.fitted)} on ${L.sheet.label}${L.fitted ? "" : " (print at actual size)"}`;
+    const codes = encode(o.noScale ? o.title : `${o.title}  \u00b7  ${label}`, bad);
     await sink.put(`${setFill("0.35 0.35 0.35 rg")}BT /F1 7 Tf 1 0 0 1 ${f2(MARGIN * MM_PT)} ${f2((MARGIN + 1.5) * MM_PT)} Tm (${pdfStr(codes)}) Tj ET\n`);
   }
   await sink.drain();
-  const { bytes: content, flate } = await z.finish();
-
-  const pw = f2(L.pageW * MM_PT), ph = f2(L.pageH * MM_PT);
-  const objs = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>`,
-    null, // the content stream
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
-    `<< ${o.title ? `/Title ${infoStr(o.title)} ` : ""}${o.producer ? `/Producer ${infoStr(PRODUCER)} ` : ""}>>`,
-  ];
-  const enc = new TextEncoder();
-  const parts: Uint8Array[] = [];
-  let at = 0;
-  const offsets: number[] = [];
-  const push = (b: Uint8Array | string) => { const u = typeof b === "string" ? enc.encode(b) : b; parts.push(u); at += u.length; };
-  push(new Uint8Array([...enc.encode("%PDF-1.7\n%"), 0xe2, 0xe3, 0xcf, 0xd3, 10])); // the binary comment marks the file as binary
-  objs.forEach((body, i) => {
-    offsets.push(at);
-    if (body !== null) return push(`${i + 1} 0 obj\n${body}\nendobj\n`);
-    push(`${i + 1} 0 obj\n<< /Length ${content.length}${flate ? " /Filter /FlateDecode" : ""} >>\nstream\n`);
-    push(content);
-    push("\nendstream\nendobj\n");
-  });
-  const xref = at;
-  push(`xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((n) => `${String(n).padStart(10, "0")} 00000 n \n`).join("")}`);
-  push(`trailer\n<< /Size ${objs.length + 1} /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
-
-  const warnings = bad.size ? [`Some characters can't be shown in this PDF's font yet and were printed as "?": ${[...bad].slice(0, 12).join(" ")}${bad.size > 12 ? " and more" : ""}.`] : [];
-  return { bytes: concat(parts), placement: L, warnings };
+  return z.finish();
 }
