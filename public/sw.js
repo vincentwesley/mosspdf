@@ -29,6 +29,7 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   // OCR engine files and the optional Chinese font (D24) are not precached (about 6 MB, D16): kept the first time OCR loads, so it then works offline.
-  const keep = /\/assets\/(tesseract-core|notosanssc-gb2312-400-normal|(eng|chi_sim|msa|tam)\.traineddata)-/.test(url.pathname);
+  // The same for the IFC reader (web-ifc, about 8 MB): kept the first time IFC to PDF loads.
+  const keep = /\/assets\/(tesseract-core|notosanssc-gb2312-400-normal|(eng|chi_sim|msa|tam)\.traineddata|web-ifc|workers\/ifc\.worker)-/.test(url.pathname);
   e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => { if (keep && r.ok) { const c = r.clone(); caches.open(CACHE).then((k) => k.put(req, c)); } return r; })));
 });

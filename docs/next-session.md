@@ -2,12 +2,19 @@
 
 ## Status
 - Status: In review
-- Updated: 2026-12-16
-- This session: CAD & BIM section in draft PRs: plan (#34), CAD & BIM page (#35), DXF reader (#36), DXF to PDF page with its own small PDF writer (next PR). Plan in `docs/cad-bim-plan.md`.
-- Next step: Vin merges the v3 stack, then the CAD stack from the top down; after that, IFC (web-ifc, MPL-2.0) as an opt-in tool.
-- Waiting on Vin: merges (v3 stack, then CAD PRs), and the CAD decisions in the Duet Mailbox (home page link, no GPL DWG library, IFC size limit).
+- Updated: 2026-12-17
+- This session: IFC to PDF (CAD & BIM): storey floor plans and a summary page from IFC models, web-ifc in its own lazy worker; draft PR stacked on DXF to PDF (#37). Plan notes in `docs/cad-bim-plan.md` section 6.
+- Next step: Vin merges the v3 stack, then the CAD stack from the top down (IFC PR, #37, #36, #35, #34).
+- Waiting on Vin: merges, and the CAD decisions in the Duet Mailbox (home page link, no GPL DWG library).
 
 Continue work on **MossPDF** (repo `vincentwesley/mosspdf`, public). Live: https://mosspdf.pages.dev. Owner handed the project over fully: decide and do, never stop to ask; owner-only items go in `docs/NEEDS-VIN.md`.
+
+## Status
+- Status: In review
+- Updated: 2026-12-14
+- This session: v3.1 + two design passes on draft PR #30 (into `v3`). Pass 1: fixed v3.1's CI failures, page cards with four buttons and a More menu, two cards a row on phones, grouped page toolbar with a selection bar, quieter tray, clearer error rows, one type scale, saved-data key test. Pass 2: home with a bigger drop zone, six popular tool cards and grouped tool panels; suggestions as cards; clear working / error / done states on tool pages; motion only without reduced motion. Saved-data keys unchanged.
+- Next step: Vin merges PR #30 into `v3`, then ships PR #27 (v3 + v3.1) with the ship flow below.
+- Waiting on Vin: review and merge PR #30, then PR #27; deploy and release.
 
 ## Before anything
 1. Work in `C:\Coding Projects\mosspdf`. Read this file, `docs/HANDOVER.md` (section 3 = next ideas), `docs/DECISIONS.md` (D12 tools, D14 seal, D20-D28 latest).
@@ -30,6 +37,7 @@ Continue work on **MossPDF** (repo `vincentwesley/mosspdf`, public). Live: https
 - Text: `ops/ufont.ts` `pickFont` (Helvetica → Noto Sans → Chinese font when on), client gate `core/winansi.ts` `badChars`.
 
 ## Current state
+- **2026-12-14 (cloud):** branch `claude/project-thread-moucj1` = `v3.1` merged with `v3` + fixes + design pass, draft PR #30 into `v3`. All 5 CI projects green on it. Saved data rule (Vin): storage keys from earlier versions must keep working; `tests/storage-keys.test.ts` lists them. CI uploads desktop Chromium screenshots as the `screens-chromium` artifact.
 - **RESUME HERE (local copy deleted 2026-12-04; re-clone):**
   - **v3.0.0:** PR #27 (branch `v3`), all known CI failures fixed and pushed (474fe3c). Check `gh pr checks 27`. If green, follow the ship flow: squash-merge, deploy, `smoke:prod`, release, tag v3.0.0, GitHub release, IndexNow.
   - **v3.1:** branch `v3.1` pushed. It has C (thumbnails), A (viewer) and B (sorting) merged at 768cef0, compile-checked only; e2e not run yet (`viewer.spec`, `sorting.spec`). Plan `docs/V3.1-PLAN.md`, roadmap order `docs/BIG-ROADMAP.md`. After v3 merges, rebase v3.1 onto main, run its test round, ship as 3.1.0.
