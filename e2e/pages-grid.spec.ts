@@ -1,7 +1,7 @@
 // One page grid across files (merge "Edit pages", organize): cross-file drag, keyboard move, undo/redo, multi-select. Output read back with pdf.js.
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
-import { test, expect, downloadAndCheck, loadApp, qpdfCheck } from "./fixtures";
+import { test, expect, downloadAndCheck, loadApp, qpdfCheck, pageAction } from "./fixtures";
 import { marker, readPdf } from "../tests/helpers/qpdf";
 
 const corpus = (n: string) => resolve("tests/corpus/generated", `${n}.pdf`);
@@ -38,7 +38,7 @@ test.describe("page grid across files", () => {
       await page.mouse.move(target.x + 20, target.y + 20, { steps: 25 });
       await page.mouse.move(target.x + 30, target.y + 30, { steps: 10 });
       await page.mouse.up();
-    } else for (let i = 0; i < 4; i++) await cards(page).nth(4 - i).getByTestId("page-move-earlier").click(); // WebKit's scaled viewport puts the sticky action bar over the grip
+    } else for (let i = 0; i < 4; i++) await pageAction(cards(page).nth(4 - i), "page-move-earlier"); // WebKit's scaled viewport puts the sticky action bar over the grip
     expect(await order(page)).toEqual(["m2", "p1", "p2", "p3", "m1", "m3"]);
 
     await cards(page).first().getByTestId("page-select").focus();
@@ -58,7 +58,7 @@ test.describe("page grid across files", () => {
 
   test("v3-bug: merge saves the arranged pages as a download", async ({ page }) => {
     await open(page, "/#/merge");
-    await cards(page).nth(1).getByTestId("page-move-earlier").click();
+    await pageAction(cards(page).nth(1), "page-move-earlier");
     expect(await save(page)).toEqual(["p2", "p1", "p3", "m1", "m2", "m3"]);
   });
 
