@@ -94,6 +94,28 @@ describe("sample house", () => {
     expect(b.maxY - b.minY).toBeGreaterThan(6.9);
   });
 
+  it("cuts the same outline as web-ifc's whole-model section, at every cut height", () => {
+    // storeyPlan cuts each element's own mesh (fast on big models); it must draw what GetSection, which re-meshes the whole
+    // model, finds. At 1.2 m a stair step's bottom face lies on the plane: touching is not a cut.
+    const ids = new Set(m.elems.map((e) => e.id));
+    const run = (pts: number[], closed: boolean) => {
+      let L = 0;
+      const n = pts.length / 2;
+      for (let i = 1; i < n + (closed ? 1 : 0); i++) L += Math.hypot(pts[(i % n) * 2] - pts[(i - 1) * 2], pts[(i % n) * 2 + 1] - pts[(i - 1) * 2 + 1]);
+      return L;
+    };
+    for (const s of m.storeys) for (const cut of [0.2, 0.45, 1, 1.2, 2.1]) {
+      const y = s.elev + cut;
+      let want = 0;
+      for (const x of m.api.GetSection(m.modelID, { point: [m.ox, y, m.oz], normal: [0, 1, 0] })) {
+        if (!ids.has(x.expressID)) continue;
+        for (let k = 0; k + 5 < x.lines.length; k += 6) want += Math.hypot(x.lines[k + 3] - x.lines[k], x.lines[k + 5] - x.lines[k + 2]);
+      }
+      const got = storeyPlan(m, s, cut).prims.reduce((a, p) => a + (p.k === "path" && p.color === 0 ? run(p.pts, p.closed) : 0), 0);
+      expect(got, `${s.name} at ${cut} m`).toBeCloseTo(want, 3);
+    }
+  });
+
   it("first floor has no ground floor furniture", () => {
     const d = storeyPlan(m, m.storeys[1], 1.2);
     expect(d.layers.map((l) => l.name)).not.toContain("Furniture and fittings");

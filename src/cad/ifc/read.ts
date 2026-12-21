@@ -203,6 +203,8 @@ export function closeIfc(m: IfcModel): void {
   try { m.api.CloseModel(m.modelID); } catch { /* already closed */ }
 }
 
+/** The same weld and gap closing GetSection uses (model frame, metres). */
+const SECTION = { weld: 1e-5, closeGap: 1e-3 };
 const CUT_LW = 0.5, THIN_LW = 0.25, BELOW_LW = 0.18, BELOW_COLOR = 0x737373;
 /** Elements whose top is this far under the floor still count as on it (a slab's top is the floor). */
 const FLOOR_TOL = 0.05;
@@ -218,14 +220,16 @@ export function storeyPlan(m: IfcModel, s: Storey, cut: number): Drawing {
     for (const pts of rings) prims.push({ k: "path", layer, color, lw, pts, closed: true });
     for (const pts of open) prims.push({ k: "path", layer, color, lw, pts, closed: false });
   };
-  const byId = new Map(m.elems.map((e) => [e.id, e]));
   const cutIds = new Set<number>();
-  for (const sec of m.api.GetSection(m.modelID, { point: [m.ox, y, m.oz], normal: [0, 1, 0] })) {
-    const e = byId.get(sec.expressID);
-    if (!e) continue; // openings, spaces, the site
+  // Cut only the elements whose height range spans the plane, using the meshes already read (placed, and shifted by ox/oz).
+  // web-ifc's GetSection would re-mesh the whole model for every storey: about 7 s a storey on a 60 MB model.
+  for (const e of m.elems) {
+    if (e.minY >= y - 1e-6 || e.maxY <= y + 1e-6) continue; // only touching the plane (a step's top or bottom face on it) is not a cut, as with GetSection
+    const L = m.api.SectionMesh(e.pos, e.idx, { point: [0, y, 0], normal: [0, 1, 0] }, SECTION).lines;
+    if (!L.length) continue;
     cutIds.add(e.id);
-    const L = sec.lines, segs: number[] = [];
-    for (let i = 0; i + 5 < L.length; i += 6) segs.push(L[i] - m.ox, -(L[i + 2] - m.oz), L[i + 3] - m.ox, -(L[i + 5] - m.oz));
+    const segs: number[] = [];
+    for (let i = 0; i + 5 < L.length; i += 6) segs.push(L[i], -L[i + 2], L[i + 3], -L[i + 5]);
     const { rings, open } = chain(segs);
     const solid = SOLID_LAYERS.has(e.layer);
     if (solid && rings.length) prims.push({ k: "fill", layer: e.layer, color: 0, lw: 0, rings, pattern: "cut" });
