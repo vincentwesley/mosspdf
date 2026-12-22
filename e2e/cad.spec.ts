@@ -153,3 +153,74 @@ test("a DXF dropped on the CAD & BIM page opens in DXF to PDF", async ({ page })
   await expect(page.getByTestId("view-heading")).toHaveText("DXF to PDF");
   await expect(page.getByTestId("dxf-summary")).toContainText("sample-plan.dxf");
 });
+
+// ---- IFC to PDF (#/ifc-to-pdf): web-ifc in its own worker, loaded only on its own route ----
+const house = { name: "sample-house.ifc", mimeType: "application/x-step", buffer: readFileSync(resolve("tests/fixtures/cad", "sample-house.ifc")) };
+const notIfc = { name: "notes.ifc", mimeType: "application/x-step", buffer: Buffer.from("These are meeting notes, not a model.\n") };
+const zipped = { name: "house.ifc", mimeType: "application/x-step", buffer: Buffer.concat([Buffer.from("PK\x03\x04", "latin1"), Buffer.alloc(64)]) };
+
+for (const theme of ["dark", "light"] as Theme[]) {
+  test(`IFC to PDF turns the sample house into plans and a summary and passes axe (${theme})`, async ({ page }) => {
+    await loadApp(page, "/#/ifc-to-pdf");
+    await setTheme(page, theme);
+    await expect(page.getByTestId("view-heading")).toHaveText("IFC to PDF");
+    await page.getByTestId("file-input").setInputFiles(house);
+    await expect(page.getByTestId("ifc-summary")).toContainText("sample-house.ifc");
+    await expect(page.getByTestId("ifc-summary")).toContainText("2 storeys");
+    await expect(page.getByTestId("ifc-fit")).toContainText(/\d+ pages? on A\d/);
+    await checkA11y(page, `ifc to pdf ${theme}`);
+    const { path, bytes, name } = await downloadAndCheck(page, async () => {
+      await page.getByTestId("ifc-make").click();
+      await expect(page.getByTestId("ifc-results")).toBeVisible();
+      await page.getByTestId("ifc-download").click();
+    });
+    expect(name).toBe("sample-house.pdf");
+    expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(qpdfCheck(path).ok).toBe(true);
+    await expect(page.getByTestId("preview")).toBeVisible();
+  });
+}
+
+test("IFC to PDF: zipped and non-IFC files get a plain error", async ({ page }) => {
+  await loadApp(page, "/#/ifc-to-pdf");
+  await page.getByTestId("file-input").setInputFiles(zipped);
+  await expect(page.getByTestId("ifc-error")).toContainText(/unzip/i);
+  await page.getByTestId("file-input").setInputFiles(notIfc);
+  await expect(page.getByTestId("ifc-error")).toContainText("doesn't look like an IFC model");
+  await expect(page.getByTestId("ifc-make")).toBeDisabled();
+});
+
+test("IFC to PDF fits a 375px phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await loadApp(page, "/#/ifc-to-pdf");
+  await page.getByTestId("file-input").setInputFiles(house);
+  await expect(page.getByTestId("ifc-fit")).toContainText(/pages? on/);
+  await expectNoOverflow(page);
+  await checkA11y(page, "ifc to pdf phone");
+});
+
+test("the PDF tools and DXF to PDF don't load web-ifc; from home it loads with one reload", async ({ page }) => {
+  const ifc: string[] = [];
+  page.on("request", (r) => { if (/web-ifc|ifc\.worker|ifc-page/.test(r.url())) ifc.push(r.url()); });
+  await loadApp(page);
+  await page.goto("/#/dxf-to-pdf");
+  expect(ifc).toEqual([]);
+  await page.goto("/#/ifc-to-pdf");
+  await expect(page.getByTestId("ifc-load")).toBeVisible();
+  await Promise.all([page.waitForEvent("load"), page.getByTestId("ifc-load").click()]);
+  await waitForSeal(page);
+  await expect(page.getByTestId("ifc-make")).toBeAttached();
+  expect(ifc.length).toBeGreaterThan(0);
+});
+
+test("an IFC dropped on the CAD & BIM page offers IFC to PDF, which loads with one reload", async ({ page }) => {
+  await loadApp(page, "/#/cad");
+  await page.getByTestId("file-input").setInputFiles(house);
+  await expect(page.getByTestId("cad-result")).toContainText('"sample-house.ifc" is');
+  await expect(page.getByTestId("cad-result")).toContainText("Add the model again once it opens.");
+  await Promise.all([page.waitForEvent("load"), page.getByTestId("cad-open-ifc").click()]);
+  await waitForSeal(page);
+  await expect(page.getByTestId("view-heading")).toHaveText("IFC to PDF");
+  await page.getByTestId("file-input").setInputFiles(house);
+  await expect(page.getByTestId("ifc-summary")).toContainText("sample-house.ifc");
+});

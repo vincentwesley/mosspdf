@@ -26,7 +26,7 @@ main:focus-visible { outline-offset: 4px; box-shadow: none; }
 .sp__lede { font-size: var(--step-1); }
 .sp__cta { display: inline-flex; align-items: center; min-height: 3rem; font-size: var(--step-1); text-decoration: none; }
 .sp li { margin-bottom: var(--s2); }
-.sp--foot { font-size: 0.9rem; }
+.sp--foot { font-size: var(--step--1); }
 .sp--foot nav a { margin-right: var(--s4); display: inline-block; min-height: 3rem; line-height: 3rem; }
 
 @media (prefers-reduced-motion: no-preference) {

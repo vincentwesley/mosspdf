@@ -3,5 +3,6 @@
   ".css": 80,
   ".wasm": 4700,
   ".gz": 27000,
-  "main-gzip": 16
+  "main-gzip": 16.5,
+  "match:[\\\\/](web-ifc|ifc\\.worker)-[\\w-]+\\.(js|wasm)$": 5600
 }

@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
-import { test, expect, checkA11y, downloadAndCheck, expectNoOverflow, loadApp, qpdfCheck, setTheme, waitForSeal, type Theme } from "./fixtures";
+import { test, expect, checkA11y, downloadAndCheck, expectNoOverflow, loadApp, qpdfCheck, setTheme, waitForSeal, type Theme, pageAction } from "./fixtures";
 import { marker, readPdf } from "../tests/helpers/qpdf";
 
 const corpus = (n: string) => resolve("tests/corpus/generated", `${n}.pdf`);
@@ -104,7 +104,7 @@ test.describe("tools", () => {
     await cards.nth(1).getByTestId("page-rotate-right").click();
     await cards.nth(2).getByTestId("page-delete").click();
     await expect(cards).toHaveCount(2);
-    await cards.nth(0).getByTestId("page-move-later").click();
+    await pageAction(cards.nth(0), "page-move-later");
     await expect(cards.nth(1).locator(".pg__src")).toHaveText("was 1");
     await run(page);
     const [file] = await saveAll(page, 1);
@@ -118,7 +118,7 @@ test.describe("tools", () => {
     const cards = page.getByTestId("page-card");
     await expect(cards).toHaveCount(3);
     await cards.nth(1).getByTestId("page-rotate-right").click();
-    await cards.nth(0).getByTestId("page-move-later").click();
+    await pageAction(cards.nth(0), "page-move-later");
     await run(page);
     const [file] = await saveAll(page, 1);
     expect(markers(file.pages)).toEqual(["p2", "p1", "p3"]);

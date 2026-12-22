@@ -31,6 +31,7 @@ export function initPalette(act: PaletteActions): { open(opener?: HTMLElement): 
     { id: "cmd-settings", label: "Settings", hint: "Command", blurb: "chinese japanese korean cjk producer remembered options", run: () => { skipRefocus = true; act.openSettings(opener ?? document.body); } },
     { id: "cmd-cad", label: "CAD & BIM", hint: "Page", blurb: "cad bim dxf dwg autocad revit rvt rfa ifc step stl drawing model architecture", run: go("cad") },
     { id: "cmd-dxf", label: "DXF to PDF", hint: "Page", blurb: "dxf cad drawing autocad plan sheet scale layers convert", run: go("dxf-to-pdf") },
+    { id: "cmd-ifc", label: "IFC to PDF", hint: "Page", blurb: "ifc bim building model revit archicad floor plan storey rooms areas convert", run: go("ifc-to-pdf") },
     { id: "cmd-help", label: "Help", hint: "Command", blurb: "faq questions offline limits browsers", run: () => { location.href = "/help/"; } },
     { id: "cmd-clear", label: "Clear all files", hint: "Command", blurb: "remove delete files", run: () => {
       const snap = store.files.slice();
