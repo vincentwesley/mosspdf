@@ -1,9 +1,9 @@
 ## Status
 - Status: In review
 - Updated: 2026-12-22
-- This session: added `.github/workflows/release.yml` (draft PR), so v3.0.0 ships from GitHub's cloud with no local clone: Actions > Release > Run workflow on main checks, deploys to Cloudflare Pages, runs smoke:prod, builds the zip, tags and creates the GitHub release. Earlier today: v3 (#27) and the CAD stack (#41) merged into main.
-- Next step: Vin merges the release workflow PR, adds the two Cloudflare secrets, then runs Release from the Actions tab.
-- Waiting on Vin: merge the workflow PR; repository secrets CLOUDFLARE_API_TOKEN (Cloudflare Pages: Edit only) and CLOUDFLARE_ACCOUNT_ID; then Run workflow.
+- This session: Firefox CI crashed ("Page crashed") in axe checks 1-2 times a run since November, always where a web-first `expect()` came right before `checkA11y` on a page with files or images. Switched the last four spots to `locator.waitFor()` (tests only, draft PR). Earlier today: cloud Release workflow (#42) merged.
+- Next step: Vin adds the Cloudflare token and the two repo secrets, then runs Actions > Release.
+- Waiting on Vin: Cloudflare token, repo secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, then Run workflow.
 
 > Update at the end of any session that changed state. Keep it lean.
 
@@ -67,4 +67,4 @@ Continue work on **MossPDF** (repo `vincentwesley/mosspdf`, public). Live: https
 - Firefox offline test skipped (setOffline broken with service workers); keyboard-only tests skip on touch projects.
 - Repair uses about 3x the file size in memory (no streaming output in this qpdf build).
 - Logo drag-hint test (`e2e/logo.spec.ts`) is occasionally flaky on webkit (passes on retry).
-- Firefox CI: the photo tool's axe check sometimes crashes the Firefox page ("Page crashed"); it passes on retry, so the job stays green.
+- Firefox CI: a web-first `expect()` right before an axe check on a page with files or images crashes the Firefox page ("Page crashed"). Use `locator.waitFor()` (with `filter({ hasText })` for text) before `checkA11y` instead. 2026-12-22: the last four such spots (home workbench, photo, unprotect error, compare) switched; before that, about 1-2 crashes per Firefox run since November.

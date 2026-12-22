@@ -212,7 +212,7 @@ const AXE_VIEWS: { name: string; route: string; open: (page: Page) => Promise<vo
     await unlock(page, "test-pass");
     await page.getByTestId("pw-input").fill("nope");
     await primary(page).click();
-    await expect(page.getByTestId("pw-msg")).toContainText("doesn't open");
+    await page.getByTestId("pw-msg").filter({ hasText: /doesn't open/ }).waitFor({ timeout: 10_000 }); // not expect(): that pairing crashes Firefox in the following axe run
   } },
   { name: "scan findings", route: "/#/safety-scan", open: async (page) => {
     await addFixture(page, "risk-everything");
