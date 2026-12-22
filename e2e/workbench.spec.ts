@@ -14,6 +14,8 @@ test("home without a file: drop zone, sample link, catalogue of groups; no old f
   await expect(page.getByTestId("sample-pdf")).toHaveText("Try a sample PDF");
   await expect(page.locator(".cat__group h2")).toHaveText(["Pages and files", "Convert", "Edit", "Fill and sign", "Protect", "Fix and check", "Workflows"]);
   await expect(page.getByTestId("tile-merge")).toHaveAttribute("href", "#/merge");
+  await expect(page.getByTestId("popular").getByRole("link")).toHaveCount(6); // popular tools as cards above the full list
+  await expect(page.getByTestId("pop-compress")).toHaveAttribute("href", "#/compress");
   await expect(page.getByTestId("tile-pdf-to-word")).toHaveCount(0); // merged into Convert
   await expect(page.getByTestId("tile-rotate")).toHaveCount(0); // hidden workflow step
   for (const gone of ["find-tool", "find-none", "install"]) await expect(page.getByTestId(gone)).toHaveCount(0);
