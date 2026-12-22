@@ -83,4 +83,10 @@ describe("verdict", () => {
     expect(verdict("p.dxf", { kind: "dxf", label: "DXF drawing", binary: true, detail: "binary DXF" }).text).toMatch(/text \(ASCII\) DXF/);
     expect(verdict("x.zip", null)).toEqual({ text: '"x.zip" is not a CAD or BIM file MossPDF knows.' });
   });
+  it("offers the converter for DXF and IFC only", () => {
+    expect(verdict("p.dxf", { kind: "dxf", label: "DXF drawing" }).open).toBe("dxf");
+    expect(verdict("m.ifc", { kind: "ifc", label: "IFC model" }).open).toBe("ifc");
+    expect(verdict("p.dxf", { kind: "dxf", label: "DXF drawing", binary: true }).open).toBeUndefined();
+    expect(verdict("house.rvt", { kind: "revit", label: "Revit model" }).open).toBeUndefined();
+  });
 });

@@ -21,3 +21,23 @@
   .cad__table tr { padding: var(--s2) 0; border-bottom: 1px solid var(--border-soft); }
   .cad__table th, .cad__table td { padding: 0; border: 0; }
 }
+.cad__go { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.cad__go .field__hint { margin: 0; }
+
+/* DXF to PDF (#/dxf-to-pdf) */
+.dxf { max-width: 56rem; }
+.dxf__fileline { margin: 0; font-family: var(--font-mono, monospace); font-size: 0.9em; overflow-wrap: anywhere; }
+.dxf__fit { margin: var(--s3) 0 0; }
+.dxf__fit:empty { display: none; }
+.dxf__layerset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.dxf__layerset legend { font-weight: 600; padding: 0; }
+.dxf__layerbtns { display: flex; gap: var(--s2); margin: var(--s1) 0 var(--s2); }
+.dxf__layers { display: grid; gap: var(--s1); max-height: 18rem; overflow: auto; padding: var(--s1) var(--s2); border: 1px solid var(--border-soft); }
+.dxf__layers .field--check { flex-wrap: wrap; }
+.dxf__layers label { display: inline-flex; align-items: center; gap: var(--s2); overflow-wrap: anywhere; }
+.dxf__swatch { inline-size: 0.9em; block-size: 0.9em; flex: none; background: var(--c); border: 1px solid var(--border); }
+.dxf__layernote { flex-basis: 100%; padding-left: 2rem; font-size: 0.85em; color: var(--fg-muted); }
+.dxf__support { margin-top: var(--s4); }
+.dxf__support summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.dxf__subh { font-size: var(--step-1); margin: var(--s3) 0 var(--s1); }
+.dxf__support ul { padding-left: var(--s5); margin: 0; }
