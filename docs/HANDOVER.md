@@ -27,5 +27,5 @@ Resume here. Roadmap to 2.0: `docs/ROADMAP.md`. Original plan: `docs/PLAN.md`. C
 - Node 24: in PowerShell `fnm env --use-on-cd | Out-String | Invoke-Expression; fnm use 24`.
 - Playwright browsers are project-local: `PLAYWRIGHT_BROWSERS_PATH=0`.
 - qpdf CLI for tests goes in `tools/qpdf/` (gitignored; Windows release zip 12.4.2).
-- Deploy: `npm run deploy`, then `npm run smoke:prod` (wrangler is authenticated locally).
+- Deploy: `npm run deploy`, then `npm run smoke:prod` (wrangler is authenticated locally). From the cloud: Actions > Release > Run workflow does deploy, smoke test, zip, tag and release (`.github/workflows/release.yml`).
 - Release: `npm run build && npm run release`, then `gh release create vX.Y.Z release/mosspdf-vX.Y.Z.zip`.
