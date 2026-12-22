@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect } from "./fixtures";
+import { test, expect, waitForSeal } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 
 // The draggable Vin's Atelier logo in the credits sign-off morphs between three forms (short </>, middle </in>, long </Atelier>),
@@ -26,6 +26,12 @@ async function open(page: Page) {
   await page.route("https://vwesley.dev/**", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "ok" }));
   await page.goto("/");
   await link(page).scrollIntoViewIfNeeded();
+}
+/** Reload only once the page has settled: a reload that cancels in-flight font/wasm fetches shows up as console errors in Firefox and WebKit. */
+async function reload(page: Page) {
+  await waitForSeal(page);
+  await page.evaluate(() => document.fonts.ready);
+  await page.reload();
 }
 async function pick(page: Page, form: keyof typeof X) {
   await radio(page, form).check({ force: true });
@@ -67,7 +73,7 @@ test.describe("desktop", () => {
     expect(widths.short).toBeLessThan(widths.middle);
     expect(widths.middle).toBeLessThan(widths.long);
     await pick(page, "long");
-    await page.reload();
+    await reload(page);
     await expect(html(page)).toHaveAttribute("data-logo", "long");
     await expect.poll(() => chevronX(page), POLL).toBeCloseTo(X.long, 0);
     await expect(radio(page, "long")).toBeChecked();
@@ -183,10 +189,10 @@ test.describe("drag hint", () => {
     expect(await link(page).evaluate((el) => getComputedStyle(el).cursor)).toBe("ew-resize");
     await expect(logo(page)).toHaveAttribute("data-hint", "");
     expect(await page.locator(`${SIGN} .bl-right`).evaluate((el) => getComputedStyle(el).animationName)).toBe("logo-hint");
-    await page.reload();
-    await page.reload();
+    await reload(page);
+    await reload(page);
     await expect(logo(page)).toHaveAttribute("data-hint", "");
-    await page.reload();
+    await reload(page);
     await expect(logo(page)).not.toHaveAttribute("data-hint");
   });
 
