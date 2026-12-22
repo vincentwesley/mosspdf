@@ -1,5 +1,6 @@
 // Fails when built output exceeds size budgets. Run after the build: `npm run check:budgets`.
 // Budgets live in budgets.json beside the project root (raw bytes in KB, not gzip). Directory key `dir:<name>` sums files under any folder of that name.
+// Key `match:<regex>` sums the files whose path matches and leaves them out of the extension totals: an opt-in engine (IFC) gets its own line.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, extname } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -13,11 +14,16 @@ const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.is
 const sum = (fs) => fs.reduce((n, f) => n + statSync(f).size, 0);
 const files = walk(dist);
 
+const matchers = new Map(Object.keys(budgets).filter((k) => k.startsWith("match:")).map((k) => [k, new RegExp(k.slice(6))]));
+const own = (f) => [...matchers.values()].some((re) => re.test(f));
+
 let bad = false;
 for (const [key, maxKb] of Object.entries(budgets).filter(([k]) => k !== "main-gzip")) {
   const sel = key.startsWith("dir:")
     ? files.filter((f) => f.split(/[\\/]/).includes(key.slice(4)))
-    : files.filter((f) => extname(f) === key);
+    : key.startsWith("match:")
+      ? files.filter((f) => matchers.get(key).test(f))
+      : files.filter((f) => extname(f) === key && !own(f));
   const size = sum(sel);
   const over = size > maxKb * KB;
   bad ||= over;

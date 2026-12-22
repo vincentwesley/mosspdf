@@ -4,6 +4,7 @@ import { opsReady, opsRpc } from "./engines";
 import { openDoc } from "./render";
 import { PdfError, type Inspection, type InFile, type OpResult, type PageSpec, type SplitMode } from "../ops/types";
 import type { CallOptions } from "./rpc";
+import { cadKindByName, cadSkipNote } from "../cad/ext";
 
 export interface LoadedFile {
   /** Bumped whenever the bytes are swapped (replace); anything derived from the bytes keys on it. */
@@ -45,11 +46,14 @@ export const store = {
   files: [] as LoadedFile[],
   busy: false,
   notice: "" as string, // short message about files that were skipped
+  /** A link shown after the notice (CAD and BIM files point to the CAD & BIM page). */
+  noticeLink: null as { href: string; text: string } | null,
   subscribe(f: () => void) { subs.add(f); return () => subs.delete(f); },
   setBusy(b: boolean) { store.busy = b; notify(); },
 
   async add(list: File[], intake: Intake = "pdf"): Promise<LoadedFile[]> {
     const skipped: string[] = [];
+    const cad: string[] = [];
     const notes: string[] = [];
     const added: LoadedFile[] = [];
     for (const f of list) {
@@ -64,13 +68,16 @@ export const store = {
         } catch {
           notes.push(isHeic(f) ? `"${f.name}": this browser can't open HEIC pictures. Safari can, or convert them to JPG first.` : `"${f.name}" could not be read as an image.`);
         }
-      } else skipped.push(f.name);
+      } else if (cadKindByName(f.name)) cad.push(f.name);
+      else skipped.push(f.name);
     }
     if (skipped.length) {
       const what = intake === "pdf" ? "a PDF" : intake === "image" ? "a JPG, PNG or WebP image" : "a PDF or an image";
       notes.unshift(`${skipped.length === 1 ? `"${skipped[0]}" is` : `${skipped.length} files are`} not ${what} and was skipped.${intake === "pdf" ? " To turn images into a PDF, use Images to PDF." : ""}`);
     }
+    if (cad.length) notes.unshift(cadSkipNote(cad));
     store.notice = notes.join(" ");
+    store.noticeLink = cad.length ? { href: "#/cad", text: "What MossPDF can do with CAD and BIM files" } : null;
     notify();
     await Promise.all(added.map((f) => store.check(f)));
     return added;
@@ -125,7 +132,7 @@ export const store = {
     store.files.splice(i, 1);
     notify();
   },
-  clear() { [...store.files].forEach((f) => store.remove(f.id)); store.notice = ""; },
+  clear() { [...store.files].forEach((f) => store.remove(f.id)); store.notice = ""; store.noticeLink = null; },
   move(id: number, to: number) {
     const i = store.files.findIndex((f) => f.id === id);
     if (i < 0 || to < 0 || to >= store.files.length) return;

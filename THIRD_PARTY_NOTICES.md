@@ -38,6 +38,8 @@ Everything third-party that ships in the MossPDF build, with author, licence and
 | html-entities 2.6.0 (dependency of @cantoo/pdf-lib) | Marat Dulin | MIT | https://github.com/mdevils/html-entities |
 | node-html-better-parser 1.5.9 (dependency of @cantoo/pdf-lib) | Xiaoyi Shi and contributors | MIT | https://github.com/Rexxars/node-html-better-parser |
 | tslib 2.8.1 (dependency of @cantoo/pdf-lib) | Microsoft | 0BSD | https://github.com/Microsoft/tslib |
+| web-ifc 0.0.81 (reads IFC models for IFC to PDF; its JS is bundled into the IFC worker and `web-ifc.wasm` loads only on the IFC to PDF page; used unmodified, source at the link; the multithreaded and Node builds are not shipped) | That Open Company and contributors | MPL-2.0 | https://github.com/ThatOpen/engine_web-ifc |
+| Libraries compiled into `web-ifc.wasm`, as named in its symbols: CDT (constrained Delaunay triangulation), glm (OpenGL Mathematics), tinynurbs, spdlog with its bundled {fmt} | Artem Amirkhanov (CDT); G-Truc Creation (glm); Pradeep Kumar Jayaraman (tinynurbs); Gabi Melman and contributors (spdlog); Victor Zverovich and contributors ({fmt}) | MPL-2.0 (CDT); MIT (glm, chosen from its MIT / Happy Bunny dual licence); BSD-3-Clause (tinynurbs); MIT (spdlog, {fmt}) | https://github.com/artem-ogre/CDT, https://github.com/g-truc/glm, https://github.com/pradeep-pyro/tinynurbs, https://github.com/gabime/spdlog, https://github.com/fmtlib/fmt |
 
 Full licence texts: /licences.txt on the site and licences.txt in the release zip.
 
@@ -81,5 +83,8 @@ All under the SIL Open Font License 1.1, full text in `src/fonts/OFL.txt` (it tr
 
 - `tests/corpus/external/irs-fw9.pdf`: IRS Form W-9, Internal Revenue Service, public domain (US federal work, 17 USC 105), https://www.irs.gov/pub/irs-pdf/fw9.pdf. Downloaded on demand by `scripts/corpus.mjs --external`, not committed.
 - `tests/corpus/generated/*`: self-generated, CC0 (see `tests/corpus/README.md`).
+- `tests/fixtures/cad/*.dxf`: self-generated sample drawings, CC0, made by `scripts/cad/make-sample-dxf.py` with ezdxf 1.4.2 (MIT, Manfred Moitzi, https://github.com/mozman/ezdxf). ezdxf is only needed to remake them; it is not installed by npm and not part of the build.
+- `tests/fixtures/cad/sample-house.ifc`: self-generated sample model, CC0, written by `scripts/cad/make-sample-ifc.py` (Python standard library only).
+- `src/cad/pdf/helv.ts`: Helvetica character widths (WinAnsi) for laying out text in CAD PDFs, taken from the standard-font metrics in @cantoo/pdf-lib (MIT), which come from Adobe's Core 14 AFM files (free to use and redistribute under Adobe's AFM licence). Data only; no font file is shipped, PDF readers supply Helvetica.
 - qpdf CLI 12.4.2 (Apache-2.0), used by tests as an independent verifier, not committed.
 - Dev dependencies (Vite, Vitest, Playwright, axe-core, fast-check, ESLint, TypeScript, wrangler, knip) are MIT, Apache-2.0 or ISC and are not part of the build output.
