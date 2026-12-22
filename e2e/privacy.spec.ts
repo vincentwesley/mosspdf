@@ -1,16 +1,24 @@
-import { test, expect, waitForSeal } from "./fixtures";
+import { test, expect, waitForSeal, toggleTheme, openSettings, loadApp } from "./fixtures";
 
 // Keys the app may write: theme, palette, logo form (+ its first-visits hint counter). Opt-in prefs get added here when they exist.
-const ALLOWED_KEYS = ["theme", "palette", "logo-form", "logo-hint", "mosspdf.workflows", "mosspdf.saved-sigs"];
+const ALLOWED_KEYS = ["theme", "palette", "logo-form", "logo-hint", "mosspdf.workflows", "mosspdf.saved-sigs", "mosspdf:recent", "mosspdf:producerCredit", "mosspdf.text-lang"];
+const allowed = (k: string) => ALLOWED_KEYS.includes(k) || /^mosspdf\.opts\.[a-z0-9-]+$/.test(k);
 
 test("A-NET-5: no cookies, localStorage keys only from the allowlist", async ({ page, context }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Light theme" }).click(); // exercise the writers
+  await loadApp(page, "/#/compress"); // recent tools
+  await toggleTheme(page); // exercise the writers
+  await (await openSettings(page)).getByTestId("producer-credit").uncheck();
+  await page.keyboard.press("Escape");
+  await page.getByTestId("file-input").setInputFiles("tests/corpus/generated/plain-3p.pdf");
+  await expect(page.locator('[data-testid="file-row"][data-status="ready"]')).toHaveCount(1);
+  await page.getByTestId("primary-action").click(); // remembered options
+  await expect(page.getByTestId("result-row").first()).toBeVisible({ timeout: 60_000 });
   await page.locator('input[name="logo-form"][value="long"]').check({ force: true }).catch(() => {});
   expect(await context.cookies()).toEqual([]);
   expect(await page.evaluate(() => document.cookie)).toBe("");
   const keys = await page.evaluate(() => Object.keys(localStorage));
-  expect(keys.filter((k) => !ALLOWED_KEYS.includes(k))).toEqual([]);
+  expect(keys.filter((k) => !allowed(k))).toEqual([]);
+  expect(keys.some((k) => k.startsWith("mosspdf.opts."))).toBe(true);
 });
 
 test("A-NET-2: a full load makes no cross-origin request (enforced by the fixture)", async ({ page, baseURL }) => {

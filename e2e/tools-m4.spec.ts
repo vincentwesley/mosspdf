@@ -127,7 +127,7 @@ test.describe("Sign", () => {
     await ready(page);
     await expect(page.getByTestId("sign-disclaimer")).toContainText("not a certified digital signature");
     await expect(primary(page)).toBeDisabled();
-    await expect(page.getByTestId("primary-why")).toHaveText("Place a signature on a page first.");
+    await expect(page.getByTestId("primary-why")).toHaveText("Place a signature, date or text on a page first.");
     await expect(primary(page)).toHaveAttribute("aria-describedby", "primary-why");
     await typeSignature(page);
     // the handwriting font was loaded before the seal (a late load would be a request after the seal and fail this test)
@@ -181,12 +181,13 @@ test.describe("Sign", () => {
     await add(page, "plain-3p");
     await ready(page);
     await expect(page.getByTestId("sg-saved-use")).toHaveCount(1);
-    await expect(page.getByTestId("sg-saved")).toContainText("Never uploaded");
+    await expect(page.getByTestId("sg-saved")).toContainText("Saved on this device");
     await page.getByTestId("sg-saved-use").click();
     await expect(page.getByTestId("sg-row")).toHaveCount(1);
     await primary(page).click();
     const dl = await save(page);
     expect((dl.bytes.toString("latin1").match(/\/Subtype\s*\/Image/g) ?? []).length).toBeGreaterThanOrEqual(1);
+    await page.getByTestId("opts-change").click(); // v3: options fold after a result
     await page.getByTestId("sg-forget-all").click();
     await expect(page.getByTestId("sg-saved")).toBeHidden();
     expect(await page.evaluate(() => localStorage.getItem("mosspdf.saved-sigs"))).toBeNull();
@@ -211,6 +212,12 @@ test.describe("Sign", () => {
     const after = (await item.boundingBox())!;
     expect(after.x).toBeGreaterThan(before.x + 5);
     expect(after.y).toBeGreaterThan(before.y);
+    // Delete removes the item (placements do not survive a save: the saved copy becomes the working file)
+    await item.focus();
+    await page.keyboard.press("Delete");
+    await expect(page.getByTestId("sg-row")).toHaveCount(0);
+    await page.getByTestId("sg-place").click();
+    await expect(items).toHaveCount(1);
     await page.getByTestId("kind-date").check();
     await page.getByTestId("sg-all").uncheck();
     await page.getByTestId("sg-pageno").fill("3");
@@ -221,10 +228,6 @@ test.describe("Sign", () => {
     const pages = await readPdf(dl.bytes);
     expect(pages.map((p) => p.text.includes("Approved BY-ANA"))).toEqual([true, true, true]);
     expect(pages[2].text).toMatch(/\d{1,2} [A-Z][a-z]{2} \d{4}/);
-    // Delete removes the item
-    await item.focus();
-    await page.keyboard.press("Delete");
-    await expect(page.getByTestId("sg-row")).toHaveCount(1);
   });
 
   test("A-E2E-1 helpful messages: nothing made yet, characters that can't be used, a signed PDF", async ({ page }) => {

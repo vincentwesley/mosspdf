@@ -16,7 +16,7 @@ export const CJK_OK: Record<Lang, RegExp> = {
 };
 /** Any character one of the four fonts could draw beyond the Noto Sans subset. */
 export const CJK_ANY = /^[\u3000-\u9fff\uac00-\ud7a3\uff00-\uffef]$/;
-export const ZH_HINT = ' To use these characters, pick the language under "Extra text" at the bottom of the page. It loads a 2 MB font and reloads the tab, so add your files again afterwards.';
+export const ZH_HINT = ' To use these characters, turn on "Chinese, Japanese, Korean text" in Settings. It loads a 2 MB font and reloads the tab, so add your files again afterwards.';
 /** Characters of `text` that no font we ship can draw (newlines are ignored). With `lang` that language's font counts too. */
 export const badChars = (text: string, lang = cjkLang()) => {
   const cs = [...new Set([...text])].filter((c) => c !== "\n" && c !== "\r");
@@ -25,7 +25,7 @@ export const badChars = (text: string, lang = cjkLang()) => {
   const needCjk = ok && cs.some((c) => !UNICODE_OK.test(c) && ok.test(c));
   return cs.filter((c) => (needCjk ? !ok.test(c) : !UNICODE_OK.test(c) && !(ok && ok.test(c))));
 };
-/** True when `bad` has characters a CJK font would draw that the chosen one does not, i.e. changing "Extra text" helps. */
+/** True when `bad` has characters a CJK font would draw that the chosen one does not, i.e. turning on Chinese, Japanese, Korean text helps. */
 export const zhWouldHelp = (bad: string[], lang = cjkLang()) => bad.some((c) => CJK_ANY.test(c) && !(lang && CJK_OK[lang].test(c)));
 
 /** A form field name made by Create form: letters, digits, space, dash, underscore, 1 to 40. */

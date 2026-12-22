@@ -3,7 +3,7 @@ import { store } from "../core/store";
 import type { OpResult } from "../ops/types";
 import { h } from "../ui/dom";
 import { radioGroup } from "../ui/fields";
-import { base, pdfLossWarnings } from "./pages";
+import { base, pdfLossWarnings } from "./pagehelp";
 import { pageChoice } from "./pagesel";
 import type { Ctx, ToolDef } from "./types";
 
@@ -56,12 +56,12 @@ async function preview(ctx: Ctx) {
 }
 
 export const rotate: ToolDef = {
-  id: "rotate", title: "Rotate PDF", group: "Organize",
+  id: "rotate", title: "Rotate PDF", heading: "Rotate a PDF", group: "Pages and files",
   blurb: "Turn pages the right way up.",
   lede: "Turn every page, or only some, so they read the right way up. Your original is never changed.",
   how: "Add a PDF, choose a turn and the pages, then save the rotated copy.",
   accepts: "pdf", batch: true,
-  next: ["organize", "compress", "page-numbers", "watermark", "protect"],
+  next: ["pages", "compress", "page-numbers", "watermark", "password"],
   options(ctx) {
     const u = ui(ctx);
     return h("div", { class: "rot" }, u.turn.el, u.pages.el, u.strip, u.note);

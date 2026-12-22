@@ -3,16 +3,18 @@ import type { LoadedFile } from "../core/store";
 import type { FormInfo } from "../ops/forms";
 import type { Ctx } from "../tools/types";
 
-const cache = new WeakMap<LoadedFile, Promise<FormInfo>>();
+const cache = new WeakMap<LoadedFile, { rev: number; p: Promise<FormInfo> }>();
 
 export function formInfo(ctx: Ctx, f: LoadedFile): Promise<FormInfo> {
-  let p = cache.get(f);
-  if (!p) {
-    p = ctx.call<FormInfo>("readForm", { file: ctx.input(f) });
-    cache.set(f, p);
-    p.catch(() => cache.delete(f));
+  const rev = f.rev ?? 0; // new bytes (a tool result swapped in) mean new fields
+  let e = cache.get(f);
+  if (e?.rev !== rev) {
+    const p = ctx.call<FormInfo>("readForm", { file: ctx.input(f) });
+    e = { rev, p };
+    cache.set(f, e);
+    p.catch(() => { if (cache.get(f) === e) cache.delete(f); });
   }
-  return p;
+  return e.p;
 }
 
 export const SIGNED_WARNING = "This PDF is digitally signed. Changing it will make the existing digital signature invalid.";

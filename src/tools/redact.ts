@@ -39,7 +39,7 @@ const ui = (ctx: Ctx) => ctx.local(() => {
     hits: [] as RHit[],
     on: { ...ALL_DETECT } as Detect,
     kinds: Object.fromEntries(DETECTORS.map((k) => [k, checkField({ id: `rd-kind-${k}`, label: KIND_LABEL[k], checked: true, testid: `rd-kind-${k}`, onChange: () => toggle(k) })])) as Record<keyof Detect, ReturnType<typeof checkField>>,
-    q: textField({ id: "rd-q", label: "Words to find", testid: "rd-q", hint: "Matches any capitalisation." }),
+    q: textField({ id: "rd-q", label: "Words to find", testid: "rd-q", hint: "Capital letters do not matter." }),
     whole: checkField({ id: "rd-whole", label: "Whole words only", testid: "rd-whole" }),
     find: h("button", { class: "hs-btn hs-btn--secondary", type: "button", text: "Find", attrs: { "data-testid": "rd-find" } }),
     pageNo: numberField({ id: "rd-pageno", label: "Page number", value: 1, min: 1, step: 1, testid: "rd-pageno" }),
@@ -59,10 +59,10 @@ const ui = (ctx: Ctx) => ctx.local(() => {
           h("div", { class: "rd-kinds" }, ...DETECTORS.map((k) => s.kinds[k].el)),
           s.q.el, s.whole.el, s.find),
         step(2, "Or draw a box",
-          h("p", { class: "sg-help", text: "Drag on a page to draw a box (mouse or pen). With the keyboard or on a phone, press Add box, then move it: arrow keys or drag; plus and minus resize it; Alt with the arrow keys makes it wider, narrower, taller or shorter; Delete removes it." }),
+          h("p", { class: "sg-help", text: "Drag on a page to draw a box, or press Add box and move it with the arrow keys. Plus and minus resize it; Delete removes it." }),
           h("div", { class: "sg-where" }, s.pageNo.el, s.add)),
         step(3, "Check what will be removed", s.status, s.list),
-        h("p", { class: "hs-banner hs-banner--info", attrs: { role: "note", "data-testid": "rd-after" }, text: "Before you share the result, open it and search for a word you redacted to make sure it is gone. The pages you redact become pictures, so the rest of the page can look a little softer." })),
+        h("p", { class: "hs-banner hs-banner--info", attrs: { role: "note", "data-testid": "rd-after" }, text: "Open the result and search for a redacted word to check it is gone. Redacted pages become pictures, so they may look a little softer." })),
       s.pv.el));
 
   const active = () => s.hits.filter((x) => !DETECTORS.includes(x.kind as keyof Detect) || s.on[x.kind as keyof Detect]);
@@ -204,11 +204,11 @@ function paint(canvas: HTMLCanvasElement, rects: Rect[]) {
 const toJpeg = (c: HTMLCanvasElement) => new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new PdfError("unsupported", "This browser could not save a redacted page. Close other tabs and try again."))), "image/jpeg", 0.85));
 
 export const redact: ToolDef = {
-  id: "redact", title: "Redact", heading: "Redact a PDF", group: "Privacy",
+  id: "redact", title: "Redact", heading: "Redact a PDF", group: "Protect",
   blurb: "Remove text, not just cover it.",
   lede: "Find NRIC and FIN numbers, phone numbers, emails and addresses, or search for words, then remove the boxed text from the file. Automatic search can miss items, so review the boxes and check the result.",
   how: "Find text, review each hit, then it is removed from the file, not just covered.",
-  next: ["compress", "protect", "watermark"],
+  next: ["compress", "password", "watermark"],
   accepts: "pdf",
   options(ctx) { return ui(ctx).root; },
   sync(ctx) {

@@ -1,6 +1,7 @@
 // "My workflows": build a chain of 2 to 5 option-only tools, keep it on this device (localStorage, see wf-store.ts) and run it on PDFs.
-// Each step reuses its tool's own options panel and `run`, driven through a small stand-in Ctx. Settings are saved as the flat list of
-// the panel's control values (never passwords or files), so a tool whose panel changes just falls back to its defaults.
+// Each step reuses its tool's own options panel and `run`, driven through a small stand-in Ctx. Settings are saved by control key
+// (core/optsnap.ts; never passwords or files), so a tool whose panel changes only loses the settings that no longer exist.
+import { restoreKeyed, snapKeyed } from "../core/optsnap";
 import { toIn, type LoadedFile } from "../core/store";
 import { withSuffix } from "../core/workflows";
 import { PdfError, type Inspection, type OpResult } from "../ops/types";
@@ -11,32 +12,14 @@ import { stepList } from "../ui/steplist";
 import { toast } from "../ui/toast";
 import { CATALOG, TOOLS } from "./index";
 import type { Ctx, ToolDef } from "./types";
-import { CHAIN, MAX_FILE, MAX_FLOWS, MAX_NAME, MAX_STEPS, MAX_VAL, MIN_STEPS, loadFlows, newId, parseExport, parseFlow, runFlow, saveFlows, toExport, type Flow, type Val } from "./wf-store";
+import { CHAIN, MAX_FILE, MAX_FLOWS, MAX_NAME, MAX_STEPS, MIN_STEPS, loadFlows, newId, parseExport, parseFlow, runFlow, saveFlows, toExport, type Flow, type Val } from "./wf-store";
 
 /** Every tool by id (filled by all.ts, then by saved workflows). The router reads this. */
 export const registry = new Map<string, ToolDef>();
 let flows: Flow[] = [];
 
-// ---- control values ----
-type Ctl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
-const ctls = (root: HTMLElement) => [...root.querySelectorAll<Ctl>("input,select,textarea")].filter((c) => !(c instanceof HTMLInputElement && /^(password|file|button|submit|reset|image)$/.test(c.type)));
-const isTick = (c: Ctl): c is HTMLInputElement => c instanceof HTMLInputElement && (c.type === "checkbox" || c.type === "radio");
-const snap = (root: HTMLElement): Val[] => ctls(root).map((c) => (isTick(c) ? c.checked : c.value.slice(0, MAX_VAL)));
-function restore(root: HTMLElement, vals: Val[]): void {
-  const cs = ctls(root);
-  if (cs.length !== vals.length) return; // the tool's panel changed since: keep its defaults
-  cs.forEach((c, i) => {
-    const v = vals[i];
-    if (isTick(c)) {
-      if (typeof v !== "boolean" || c.checked === v || (c.type === "radio" && !v)) return;
-      c.checked = v;
-      c.dispatchEvent(new Event("change", { bubbles: true }));
-    } else if (typeof v === "string" && c.value !== v) {
-      c.value = v;
-      c.dispatchEvent(new Event("input", { bubbles: true }));
-    }
-  });
-}
+/** Tells the user when saved settings no longer fit a tool's panel (those fall back to the tool's defaults). */
+const warnReset = (name: string, n: number) => { if (n) toast(`${n} ${n === 1 ? "setting" : "settings"} in "${name}" ${n === 1 ? "was" : "were"} reset.`); };
 
 /** A stand-in Ctx for one step: `cur` says which file the step sees (none while editing). */
 function makeCtx(tool: ToolDef, host: Ctx, cur: () => LoadedFile | undefined, refresh: () => void): Ctx {
@@ -44,7 +27,7 @@ function makeCtx(tool: ToolDef, host: Ctx, cur: () => LoadedFile | undefined, re
   return {
     tool, get files() { const f = cur(); return f ? [f] : []; }, get file() { return cur(); },
     items: [], dirty: false, pagesOpen: false, setPagesOpen() {}, syncGrid() {},
-    get producerCredit() { return host.producerCredit; }, refresh,
+    params: new URLSearchParams(), get producerCredit() { return host.producerCredit; }, refresh,
     local: <T,>(init: () => T) => (loc ??= init()) as T,
     get o() { return host.o; }, note: (t) => host.note(t), call: (op, p) => host.call(op, p), input: toIn,
   };
@@ -65,6 +48,7 @@ function flowDef(flow: Flow): ToolDef {
     how: "Add your PDFs, then run the workflow. Each file gets its own result.",
     accepts: "pdf", batch: true, zipSuffix: "workflow",
     options: (ctx) => h("div", { class: "wf" }, ui(ctx).steps.el),
+    whyDisabled: () => "Add a PDF first.",
     primaryLabel: () => "Run workflow",
     async run(ctx) {
       const f0 = ctx.file!;
@@ -74,7 +58,7 @@ function flowDef(flow: Flow): ToolDef {
         const tool = registry.get(s.tool);
         if (!tool?.options || !tool.run) throw new PdfError("unsupported", "A step of this workflow is not available. Open My workflows and rebuild it.", f0.name);
         const sc = makeCtx(tool, ctx, () => cur, () => undefined);
-        restore(tool.options(sc), s.vals);
+        warnReset(flow.name, restoreKeyed(tool.options(sc), s.vals).length);
         return { tool, sc };
       });
       const u = ui(ctx);
@@ -110,6 +94,17 @@ function unregister(id: string): void {
   CATALOG.forEach((g) => drop(g.tools));
 }
 
+/** Saves a flow built elsewhere (the bench bar). False when the list is full (20) or the browser will not store it. */
+export function addSaved(flow: Flow): boolean {
+  if (!flows.length) flows = loadFlows(); // the list may not be loaded when the builder was never opened
+  if (flows.length >= MAX_FLOWS) return false; // the caller says why: the limit is full
+  const next = [...flows, flow];
+  if (!saveFlows(next)) return false;
+  flows = next;
+  register(flow);
+  return true;
+}
+
 /** Loads the saved workflows into the tool list and the router. Returns their route ids. Called once, from all.ts. */
 export function registerSaved(): string[] {
   flows = loadFlows();
@@ -133,10 +128,10 @@ function build(ctx: Ctx) {
   const panel = h("div", { class: "wfc__panel", attrs: { "data-testid": "wfc-panel" } });
   const saved = h("ul", { class: "outs", attrs: { role: "list", "data-testid": "wfc-saved" } });
 
-  const mk = (tool: ToolDef, vals?: Val[]): Slot => {
+  const mk = (tool: ToolDef, vals?: Record<string, Val>, flowName = ""): Slot => {
     const sc: Ctx = makeCtx(tool, ctx, () => (probing ? FAKE : undefined), () => { tool.sync?.(sc); if (live) ctx.refresh(); });
     const root = tool.options!(sc);
-    if (vals) restore(root, vals);
+    if (vals) warnReset(flowName, restoreKeyed(root, vals).length);
     tool.sync?.(sc);
     return { tool, sc, root };
   };
@@ -156,7 +151,7 @@ function build(ctx: Ctx) {
   function load(f: Flow, id: string): void {
     editId = id;
     name.input.value = f.name;
-    slots = f.steps.flatMap((s) => { const t = registry.get(s.tool); return t ? [mk(t, s.vals)] : []; });
+    slots = f.steps.flatMap((s) => { const t = registry.get(s.tool); return t ? [mk(t, s.vals, f.name)] : []; });
     sel = slots.length ? 0 : -1;
     msg.textContent = "";
     paint();
@@ -211,7 +206,7 @@ function build(ctx: Ctx) {
   };
 
   function save(): OpResult[] {
-    const f = parseFlow({ id: editId || newId(), name: name.input.value.trim(), steps: slots.map((s) => ({ tool: s.tool.id, vals: snap(s.root) })) });
+    const f = parseFlow({ id: editId || newId(), name: name.input.value.trim(), steps: slots.map((s) => ({ tool: s.tool.id, vals: snapKeyed(s.root) })) });
     if (!f) throw new PdfError("unsupported", "This workflow could not be saved. Check the name and the settings, then try again.");
     const next = editId ? flows.map((x) => (x.id === editId ? f : x)) : [...flows, f];
     const ok = saveFlows(next);

@@ -1,7 +1,7 @@
 // One page grid across files (merge "Edit pages", organize): cross-file drag, keyboard move, undo/redo, multi-select. Output read back with pdf.js.
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
-import { test, expect, downloadAndCheck, loadApp, qpdfCheck } from "./fixtures";
+import { test, expect, downloadAndCheck, loadApp, qpdfCheck, pageAction } from "./fixtures";
 import { marker, readPdf } from "../tests/helpers/qpdf";
 
 const corpus = (n: string) => resolve("tests/corpus/generated", `${n}.pdf`);
@@ -38,7 +38,7 @@ test.describe("page grid across files", () => {
       await page.mouse.move(target.x + 20, target.y + 20, { steps: 25 });
       await page.mouse.move(target.x + 30, target.y + 30, { steps: 10 });
       await page.mouse.up();
-    } else for (let i = 0; i < 4; i++) await cards(page).nth(4 - i).getByTestId("page-move-earlier").click(); // WebKit's scaled viewport puts the sticky action bar over the grip
+    } else for (let i = 0; i < 4; i++) await pageAction(cards(page).nth(4 - i), "page-move-earlier"); // WebKit's scaled viewport puts the sticky action bar over the grip
     expect(await order(page)).toEqual(["m2", "p1", "p2", "p3", "m1", "m3"]);
 
     await cards(page).first().getByTestId("page-select").focus();
@@ -54,11 +54,16 @@ test.describe("page grid across files", () => {
     for (let i = 0; i < 5 && (await page.getByTestId("pg-redo").isEnabled()); i++) await page.keyboard.press(i % 2 ? "Control+y" : "Control+Shift+z");
     expect(await order(page)).toEqual(["p1", "m2", "p2", "p3", "m1", "m3"]);
     await page.getByTestId("pg-undo").click();
-    expect(await save(page)).toEqual(["m2", "p1", "p2", "p3", "m1", "m3"]);
   });
 
-  test("organize: two PDFs in one grid, select several (ctrl and shift), rotate and delete, undo restores", async ({ page }) => {
-    await open(page, "/#/organize");
+  test("v3-bug: merge saves the arranged pages as a download", async ({ page }) => {
+    await open(page, "/#/merge");
+    await pageAction(cards(page).nth(1), "page-move-earlier");
+    expect(await save(page)).toEqual(["p2", "p1", "p3", "m1", "m2", "m3"]);
+  });
+
+  test("pages: two PDFs in one grid, select several (ctrl and shift), rotate and delete, undo restores", async ({ page }) => {
+    await open(page, "/#/pages");
     await cards(page).nth(1).getByTestId("page-select").click({ modifiers: ["Control"] });
     await cards(page).nth(4).getByTestId("page-select").click({ modifiers: ["Control"] });
     await cards(page).nth(5).getByTestId("page-select").click({ modifiers: ["Control", "Shift"] });
@@ -68,13 +73,28 @@ test.describe("page grid across files", () => {
     expect(await order(page)).toEqual(["p1", "p3", "m1"]);
     await page.getByTestId("pg-undo").click();
     expect(await order(page)).toEqual(["p1", "p2", "p3", "m1", "m2", "m3"]);
-    await page.getByTestId("pg-redo").click();
-    expect(await order(page)).toEqual(["p1", "p3", "m1"]);
-    expect(await save(page)).toEqual(["p1", "p3", "m1"]);
   });
 
-  test("organize: a selected block moves together", async ({ page }) => {
-    await open(page, "/#/organize");
+  test("v3-bug: pages: Redo is available after undoing a delete", async ({ page }) => {
+    await open(page, "/#/pages");
+    await cards(page).nth(1).getByTestId("page-select").click({ modifiers: ["Control"] });
+    await page.getByTestId("pg-sel-rotate-right").click();
+    await page.getByTestId("pg-sel-delete").click();
+    await page.getByTestId("pg-undo").click();
+    await expect(page.getByTestId("pg-redo")).toBeEnabled();
+    await expect(page.getByTestId("pg-undo")).toBeEnabled();
+    await page.getByTestId("pg-redo").click();
+    expect(await order(page)).toEqual(["p1", "p3", "m1", "m2", "m3"]);
+  });
+
+  test("v3-bug: pages with two PDFs saves one download (result card dropped, see merge)", async ({ page }) => {
+    await open(page, "/#/pages");
+    await cards(page).nth(1).getByTestId("page-delete").click();
+    expect(await save(page)).toEqual(["p1", "p3", "m1", "m2", "m3"]);
+  });
+
+  test("pages: a selected block moves together", async ({ page }) => {
+    await open(page, "/#/pages");
     await page.getByTestId("pg-select-mode").click();
     await cards(page).nth(4).getByTestId("page-select").click();
     await cards(page).nth(5).getByTestId("page-select").click();

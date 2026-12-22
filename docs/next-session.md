@@ -9,6 +9,13 @@
 
 Continue work on **MossPDF** (repo `vincentwesley/mosspdf`, public). Live: https://mosspdf.pages.dev. Owner handed the project over fully: decide and do, never stop to ask; owner-only items go in `docs/NEEDS-VIN.md`.
 
+## Status
+- Status: In review
+- Updated: 2026-12-14
+- This session: v3.1 + two design passes on draft PR #30 (into `v3`). Pass 1: fixed v3.1's CI failures, page cards with four buttons and a More menu, two cards a row on phones, grouped page toolbar with a selection bar, quieter tray, clearer error rows, one type scale, saved-data key test. Pass 2: home with a bigger drop zone, six popular tool cards and grouped tool panels; suggestions as cards; clear working / error / done states on tool pages; motion only without reduced motion. Saved-data keys unchanged.
+- Next step: Vin merges PR #30 into `v3`, then ships PR #27 (v3 + v3.1) with the ship flow below.
+- Waiting on Vin: review and merge PR #30, then PR #27; deploy and release.
+
 ## Before anything
 1. Work in `C:\Coding Projects\mosspdf`. Read this file, `docs/HANDOVER.md` (section 3 = next ideas), `docs/DECISIONS.md` (D12 tools, D14 seal, D20-D28 latest).
 2. Node 24. If `node_modules` is missing: `npm ci --ignore-scripts`, then `npm run pw -- install chromium firefox webkit` (npm ci wipes the project-local browsers).
@@ -30,7 +37,13 @@ Continue work on **MossPDF** (repo `vincentwesley/mosspdf`, public). Live: https
 - Text: `ops/ufont.ts` `pickFont` (Helvetica → Noto Sans → Chinese font when on), client gate `core/winansi.ts` `badChars`.
 
 ## Current state
-- **v2.0.0 released (2026-11-26):** PR #25 squash-merged (d063011), deployed (live sw version 2.0.0-7bee752c51), `npm run smoke:prod` 9/9 green, tag v2.0.0 pushed, GitHub release with zip: https://github.com/vincentwesley/mosspdf/releases/tag/v2.0.0. All stale branches deleted (only main left); dependabot PR #1 merged. MossPDF has its own icon/favicon (studio mark only in the credits sign-off, owner rule 2026-11-26), deployed, smoke 9/9. After `npm ci`, run `PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium` if e2e can't find the browser.
+- **2026-12-14 (cloud):** branch `claude/project-thread-moucj1` = `v3.1` merged with `v3` + fixes + design pass, draft PR #30 into `v3`. All 5 CI projects green on it. Saved data rule (Vin): storage keys from earlier versions must keep working; `tests/storage-keys.test.ts` lists them. CI uploads desktop Chromium screenshots as the `screens-chromium` artifact.
+- **RESUME HERE (local copy deleted 2026-12-04; re-clone):**
+  - **v3.0.0:** PR #27 (branch `v3`), all known CI failures fixed and pushed (474fe3c). Check `gh pr checks 27`. If green, follow the ship flow: squash-merge, deploy, `smoke:prod`, release, tag v3.0.0, GitHub release, IndexNow.
+  - **v3.1:** branch `v3.1` pushed. It has C (thumbnails), A (viewer) and B (sorting) merged at 768cef0, compile-checked only; e2e not run yet (`viewer.spec`, `sorting.spec`). Plan `docs/V3.1-PLAN.md`, roadmap order `docs/BIG-ROADMAP.md`. After v3 merges, rebase v3.1 onto main, run its test round, ship as 3.1.0.
+- **v3.0.0 (2026-12-04, D40):** file-first workbench, 26 tools in 6 groups (convert/password/pages merged, old ids aliased), calm style, settings dialog, QoL. Plan `docs/V3-PLAN.md`, contracts `docs/V3-CONTRACTS.md`. Local test round done: unit 414 green, e2e chromium green per spec, webkit green on shell/home + tools specs, visual-check 0 axe violations, security review (password-memory fix 387284b). Shipped via PR from branch `v3`; CI runs the 5-project matrix.
+- qpdf for local tests: portable build at `~/tools/qpdf/qpdf-12.4.2-msvc64/bin` (put it on PATH; `gh release download v12.4.2 -R qpdf/qpdf -p qpdf-12.4.2-msvc64.zip`); the winget installer needs admin.
+- **v2.0.0 released (2026-11-26):** https://github.com/vincentwesley/mosspdf/releases/tag/v2.0.0 (live until v3 ships).
 - v2.0 contents (D39): static `/tools/<id>/`, `/help/`, sitemap.xml, robots.txt and JSON-LD (`seo.ts`); design pass (tray in a tool lists only unused files, no "Saved %" on conversions, workflow step layout, phone file rows); engines load after the tool view paints (`first` engine flag; OCR reads its boot route at module start); CLS fix. Lighthouse in PERF.md (96-100 perf, 100 a11y/BP; app SEO 92 only because the sealed page can't fetch robots.txt).
 - Fresh-clone acceptance (Linux cloud, 5 projects): all automated IDs pass; the only failures were the OCR scene (fixed) and wrangler dev transfer glitches (`ERR_INCOMPLETE_CHUNKED_ENCODING`) under 3 workers, which pass on rerun.
 - 36 tools + 4 workflows (the "44 tools" in older notes was a miscount). Earlier: v1.12 fill and sign (D38), v1.11 conversions (D36-D37), v1.10 workspace (D34-D35), v1.9 quality (D33).

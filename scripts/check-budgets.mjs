@@ -25,10 +25,12 @@ for (const [key, maxKb] of Object.entries(budgets).filter(([k]) => k !== "main-g
 }
 // Main-thread bundle: small, and pdf-lib (ops worker only) must not leak into it (A-BLD-5).
 const main = files.filter((f) => /[\\/]assets[\\/](index|pdf|sw-update|all)-[\w-]+\.js$/.test(f));
-const gz = main.filter((f) => /index-/.test(f)).reduce((n, f) => n + gzipSync(readFileSync(f)).length, 0);
+// Boot JS = the entry plus the chunks index.html preloads (shared code rollup splits out): what the first paint downloads.
+const boot = [...readFileSync(join(dist, "index.html"), "utf8").matchAll(/rel="modulepreload"[^>]*href="\/(assets\/[^"]+)"/g)].map((m) => join(dist, m[1])).concat(main.filter((f) => /index-/.test(f)));
+const gz = boot.reduce((n, f) => n + gzipSync(readFileSync(f)).length, 0);
 const leak = main.filter((f) => /setProducer|embedFont|updateMetadata/.test(readFileSync(f, "utf8")));
 const gzMax = budgets["main-gzip"] ?? 40;
-console.log(`${gz > gzMax * KB ? "FAIL" : "ok  "} main JS (index-*.js) gzip: ${(gz / KB).toFixed(1)} KB / ${gzMax} KB`);
+console.log(`${gz > gzMax * KB ? "FAIL" : "ok  "} boot JS (index + preloaded chunks) gzip: ${(gz / KB).toFixed(1)} KB / ${gzMax} KB`);
 console.log(`${leak.length ? "FAIL" : "ok  "} pdf-lib not in the main-thread bundle${leak.length ? ": " + leak.join(", ") : ""}`);
 bad ||= gz > gzMax * KB || leak.length > 0;
 process.exit(bad ? 1 : 0);

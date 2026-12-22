@@ -29,6 +29,15 @@ async function save(blob: Blob, name: string): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+/** The Share button shows only where the browser can share a file of this type (phones, some desktops). Asked with an empty stand-in, so no bytes are copied. */
+export const canShareResult = (r: OpResult): boolean =>
+  typeof navigator.canShare === "function" && typeof navigator.share === "function" && navigator.canShare({ files: [new File([], r.name, { type: MIME[extOf(r.name)] ?? "application/octet-stream" })] });
+/** Opens the system share sheet with the file. Closing the sheet is not an error. */
+export async function shareResult(r: OpResult): Promise<void> {
+  try { await navigator.share({ files: [new File([r.bytes as BlobPart], r.name, { type: MIME[extOf(r.name)] ?? "application/octet-stream" })], title: r.name }); }
+  catch (e) { if (!(e instanceof DOMException && e.name === "AbortError")) throw e; }
+}
+
 export const saveResult = (r: OpResult) => save(new Blob([r.bytes as BlobPart], { type: MIME[extOf(r.name)] ?? "application/octet-stream" }), r.name);
 
 /** Every result in one .zip (stored, not compressed: PDFs and images are already compressed). Repeated names get -2, -3. */

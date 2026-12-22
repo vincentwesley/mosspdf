@@ -15,12 +15,13 @@ const ui = (ctx: Ctx) => ctx.local(() => ({
 }));
 
 export const wfEmail: ToolDef = {
-  id: "wf-email", title: "Small enough to email", group: "Workflows",
+  id: "wf-email", title: "Small enough to email", heading: "Make a PDF small enough to email", group: "Workflows",
   blurb: "Shrink a PDF to fit an email.",
   lede: "Shrinks the pictures as far as it takes, then tells you plainly whether the file fits your limit.",
   how: "Add your PDF and set a size limit. Pictures shrink until it fits, and you are told if it does not.",
-  next: ["protect", "sign"],
+  next: ["password", "sign"],
   accepts: "pdf",
+  whyDisabled: () => "Add a PDF first.",
   options(ctx) {
     const u = ui(ctx);
     return h("div", { class: "wf" }, u.limit.el, u.steps.el);

@@ -2,7 +2,7 @@ import type { LoadedFile } from "../core/store";
 import type { ImageInput, ImagesToPdfOptions } from "../ops/images";
 import { PdfError, type OpResult } from "../ops/types";
 import { h } from "../ui/dom";
-import { radioGroup, selectField } from "../ui/fields";
+import { radioGroup } from "../ui/fields";
 import type { Ctx, ToolDef } from "./types";
 
 /** EXIF orientation (1-8) of a JPEG, or 1 when absent. Only reads the first APP1 segment. */
@@ -63,8 +63,8 @@ const MARGINS: [string, string][] = [["0", "None"], ["18", "Small"], ["36", "Med
 
 const ui = (ctx: Ctx) => ctx.local(() => ({
   size: radioGroup({ name: "pagesize", legend: "Page size", value: "fit", testid: (v) => `size-${v}`, onChange: () => ctx.refresh(), options: [["fit", "Same as the picture"], ["a4", "A4"], ["letter", "US Letter"]] }),
-  orient: selectField({ id: "orient", label: "Page direction", testid: "orient-select", options: [["auto", "Follow each picture"], ["portrait", "Always upright (portrait)"], ["landscape", "Always sideways (landscape)"]], value: "auto" }),
-  margin: selectField({ id: "margin", label: "Space around the picture", testid: "margin-select", options: MARGINS, value: "36" }),
+  orient: radioGroup({ name: "orient", legend: "Page direction", value: "auto", testid: (v) => `orient-${v}`, options: [["auto", "Follow each picture"], ["portrait", "Always upright (portrait)"], ["landscape", "Always sideways (landscape)"]] }),
+  margin: radioGroup({ name: "margin", legend: "Space around the picture", value: "36", testid: (v) => `margin-${v}`, options: MARGINS }),
   box: h("div", { class: "stampopts" }),
 }));
 
@@ -73,7 +73,7 @@ export const imagesToPdf: ToolDef = {
   blurb: "Turn JPG, PNG or WebP pictures into one PDF.",
   lede: "Put your pictures in order, then save them as one PDF. Each picture gets its own page.",
   how: "Add pictures, put them in order, then save one PDF with a page for each.",
-  next: ["sign", "compress", "protect", "page-numbers", "watermark"],
+  next: ["compress", "pages", "merge", "page-numbers", "password"],
   accepts: "images",
   options(ctx) {
     const u = ui(ctx);
@@ -87,12 +87,14 @@ export const imagesToPdf: ToolDef = {
     u.orient.el.hidden = fit;
     u.margin.el.hidden = fit;
   },
+  ready: (ctx) => ctx.files.length > 0,
+  whyDisabled: () => "Add at least one picture.",
   primaryLabel(ctx) { const n = ctx.files.length; return n > 1 ? `Create PDF from ${n} pictures` : "Create PDF"; },
   async run(ctx) {
     const u = ui(ctx);
     const images: ImageInput[] = [];
     for (const f of ctx.files) images.push(await prepared(f));
-    const options: ImagesToPdfOptions = { size: u.size.value() as ImagesToPdfOptions["size"], orientation: u.orient.input.value as ImagesToPdfOptions["orientation"], margin: Number(u.margin.input.value) };
+    const options: ImagesToPdfOptions = { size: u.size.value() as ImagesToPdfOptions["size"], orientation: u.orient.value() as ImagesToPdfOptions["orientation"], margin: Number(u.margin.value()) };
     return [await ctx.call<OpResult>("imagesToPdf", { images, options, o: { producerCredit: ctx.producerCredit } })];
   },
 };

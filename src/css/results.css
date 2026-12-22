@@ -1,0 +1,52 @@
+/* Job bar, result card, downloads. The result card (.results) is the one pixel-framed block on a tool page besides the drop zone. */
+.actionbar { position: sticky; bottom: 0; z-index: var(--z-nav); margin: 0 calc(var(--s4) * -1); padding: var(--s3) var(--s4); background: var(--bg); border-top: 2px solid var(--border-soft); }
+.actionbar__in { display: grid; gap: var(--s2); max-width: var(--content-w); margin: 0 auto; }
+.actionbar__btns { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
+.actionbar .hs-btn { min-height: 52px; }
+.job__status { margin: 0; min-height: 1.5em; color: var(--fg-muted); }
+.job__status[role="alert"] { color: var(--danger); font-weight: 600; }
+.job__status.job__status--err { display: flex; gap: var(--s3); align-items: flex-start; min-height: 0; padding: var(--s3); color: var(--fg); font-weight: 600; background: var(--danger-soft); border-left: 4px solid var(--danger); }
+.job__status--err::before { content: "!" / ""; flex: none; display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; font: 700 var(--step-0) var(--font-head); color: var(--danger-fg); background: var(--danger); }
+.job__status--err:empty { display: none; }
+@media (min-width: 40.01rem) {
+  .actionbar__btns { justify-content: flex-end; }
+  .actionbar .hs-btn:not(.hs-btn--ghost):first-child { min-width: 14rem; justify-content: center; }
+}
+@media (max-width: 40rem) { .actionbar__btns .hs-btn:first-child { flex: 1; justify-content: center; } }
+
+.results { display: grid; gap: var(--s3); border: 0; border-top: 4px solid var(--ok); box-shadow: var(--pix); }
+.results h2 { margin: 0; }
+.res__head { display: flex; align-items: center; gap: var(--s3); }
+.res__ok { flex: none; display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; color: var(--ok-fg); background: var(--ok); }
+.res__ok .ico { stroke-width: 3; }
+.res__sum { justify-self: start; padding: var(--s1) var(--s3); background: var(--accent-soft); }
+.results p, .res__sum { margin: 0; }
+.res__sum { font-weight: 600; }
+.res__next { display: grid; gap: var(--s3); margin-top: var(--s3); }
+.res__next h3 { margin: 0; font-size: var(--step-0); }
+.res__tools { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: var(--s3); }
+.res__tools .hs-btn { width: 100%; gap: var(--s2); padding-left: var(--s2); }
+.outs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
+.outs__all { margin-top: var(--s3); }
+.out { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+.out__name { flex: 1; min-width: 8rem; overflow-wrap: anywhere; font-weight: 600; }
+.out__size { color: var(--fg-muted); }
+.out__dl { min-height: 56px; padding: 0 var(--s6); font-size: var(--step-1); }
+.out__share { min-height: 56px; padding: 0 var(--s5); }
+
+/* after a result: options fold into one line */
+.opts--done > :not(.opts__sum) { display: none; }
+.opts__sum { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin: 0; color: var(--fg-muted); }
+.opts__sum[hidden] { display: none; }
+
+/* While a job runs the bar gets an accent edge and an indeterminate stripe; results slide in once. All motion is off under reduced motion. */
+.actionbar.is-busy { border-top-color: var(--accent); }
+.hs-progress:indeterminate { background: repeating-linear-gradient(90deg, var(--accent) 0 8px, transparent 8px 16px) var(--bg-elev); background-size: 32px 100%; }
+.hs-progress:indeterminate::-webkit-progress-bar { background: transparent; }
+@media (prefers-reduced-motion: no-preference) {
+  .hs-progress:indeterminate { animation: prog-slide 0.8s steps(4, end) infinite; }
+  .results:not([hidden]) { animation: res-in var(--dur-open) var(--ease-out); }
+  .job__status--err:not(:empty) { animation: res-in var(--dur-open) var(--ease-out); }
+}
+@keyframes prog-slide { to { background-position: 32px 0; } }
+@keyframes res-in { from { opacity: 0; transform: translateY(8px); } }

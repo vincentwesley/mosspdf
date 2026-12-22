@@ -49,6 +49,7 @@ export function numberField(o: Base & { value: number; min?: number; max?: numbe
   return wrap(o, input);
 }
 
+/** House rule for choices: up to 5 options use `radioGroup` (choice cards when an option has `about` text, compact radios otherwise); a dropdown only for more than 5. */
 export function selectField(o: Base & { options: [value: string, label: string][]; value?: string }): Field<HTMLSelectElement> {
   const input = h("select", { class: "hs-select", id: o.id }, ...o.options.map(([v, l]) => h("option", { text: l, attrs: { value: v } })));
   if (o.value !== undefined) input.value = o.value;
@@ -90,8 +91,10 @@ export interface RadioGroup {
   el: HTMLFieldSetElement;
   value(): string;
   set(v: string): void;
+  /** Change one option's label text (plain radios). */
+  setLabel(v: string, text: string): void;
 }
-/** Native radios (arrow keys work), styled with `hs-check hs-check--radio`. `testid(value)` names each radio's data-testid. An option with `about` (and optional `badge`) turns the group into choice cards. */
+/** Native radios (arrow keys work), styled with `hs-check hs-check--radio`. `testid(value)` names each radio's data-testid. An option with `about` (and optional `badge`) turns the group into choice cards; without it they stay compact radios. Radio ids are `<name>-<value>`; keep `name` stable (saved settings key on it). */
 export function radioGroup(o: { name: string; legend: string; options: ([value: string, label: string] | [value: string, label: string, about: string, badge?: string])[]; value: string; testid?: (v: string) => string; onChange?: (v: string) => void }): RadioGroup {
   const cards = o.options.some((x) => x.length > 2);
   const el = h("fieldset", { class: cards ? "radios radios--cards" : "radios" }, h("legend", { text: o.legend }));
@@ -104,5 +107,13 @@ export function radioGroup(o: { name: string; legend: string; options: ([value: 
       : h("label", { attrs: { for: r.id }, text: label })));
     return r;
   });
-  return { el, value: () => radios.find((r) => r.checked)?.value ?? o.value, set: (v) => radios.forEach((r) => { r.checked = r.value === v; }) };
+  return { el, value: () => radios.find((r) => r.checked)?.value ?? o.value, set: (v) => radios.forEach((r) => { r.checked = r.value === v; }), setLabel: (v, text) => { const l = radios.find((r) => r.value === v)?.labels?.[0]; if (l) l.textContent = text; } };
+}
+
+/** Under a text field: a button that opens Settings when the typed characters need the Chinese, Japanese, Korean font. `show` false removes it. Settings listens for `mosspdf:open-settings`. */
+export function cjkNote(f: Field, show: boolean) {
+  const b = f.el.querySelector(".field__cjk");
+  if (!show) return b?.remove();
+  if (b) return;
+  f.el.append(h("button", { class: "hs-btn hs-btn--secondary field__cjk", type: "button", text: "Turn on Chinese, Japanese, Korean text", on: { click: () => dispatchEvent(new CustomEvent("mosspdf:open-settings")) } }));
 }

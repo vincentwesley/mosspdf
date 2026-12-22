@@ -2,19 +2,19 @@
 // Chromium only; `npm run pw -- test e2e/screens.spec.ts --project=chromium`.
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
-import { test, expect, loadApp, setTheme, shot, type Theme } from "./fixtures";
+import { test, expect, loadApp, setTheme, shot, openSettings, type Theme } from "./fixtures";
 
 const corpus = (n: string) => resolve("tests/corpus/generated", `${n}.pdf`);
 const add = (page: Page, ...names: string[]) => page.getByTestId("file-input").setInputFiles(names.map(corpus));
 const image = (n: string) => resolve("tests/fixtures/images", n);
 const drawn = async (page: Page) => {
-  await page.locator(".pg.is-drawn").first().waitFor({ timeout: 20_000 }); // not expect().toBeVisible(): that pairing crashes Firefox in the following axe run
-  await page.waitForTimeout(600);
+  await page.getByTestId("page-card").first().waitFor({ timeout: 20_000 }); // not expect().toBeVisible(): that pairing crashes Firefox in the following axe run
+  await page.waitForTimeout(1500); // thumbnails draw lazily
 };
 
 const SCENES: { name: string; widths: number[]; open: (p: Page) => Promise<void> }[] = [
   { name: "home", widths: [375, 768, 1280], open: (p) => loadApp(p) },
-  { name: "chooser", widths: [375, 768, 1280], open: async (p) => { await loadApp(p); await add(p, "plain-3p", "mixed-sizes"); await expect(p.getByTestId("chooser")).toBeVisible(); await p.waitForTimeout(500); } },
+  { name: "workbench", widths: [375, 768, 1280], open: async (p) => { await loadApp(p); await add(p, "plain-3p"); await expect(p.getByTestId("bench-name")).toBeVisible(); await p.waitForTimeout(500); } },
   { name: "merge", widths: [375, 768, 1280], open: async (p) => { await loadApp(p, "/#/merge"); await add(p, "plain-3p", "mixed-sizes"); await expect(p.getByTestId("file-meta").nth(1)).toContainText("pages"); } },
   { name: "merge-pages", widths: [375, 768, 1280], open: async (p) => { await loadApp(p, "/#/merge"); await add(p, "plain-3p", "mixed-sizes"); await expect(p.getByTestId("file-meta").nth(1)).toContainText("pages"); await p.getByTestId("edit-pages").click(); await drawn(p); } },
   { name: "split", widths: [375, 1280], open: async (p) => { await loadApp(p, "/#/split"); await add(p, "plain-3p"); await p.getByTestId("range-input").fill("1-2, 3"); await expect(p.getByTestId("split-part")).toHaveCount(2); } },
@@ -45,8 +45,8 @@ const SCENES: { name: string; widths: number[]; open: (p: Page) => Promise<void>
   { name: "wf-share", widths: [375, 1280], open: async (p) => { await loadApp(p, "/#/wf-share"); await add(p, "risk-everything"); await expect(p.locator('[data-testid="file-row"][data-status="ready"]')).toHaveCount(1); await p.getByTestId("primary-action").click(); await p.getByTestId("results").waitFor({ timeout: 60_000 }); await p.waitForTimeout(400); } },
   { name: "a11y-check", widths: [375, 1280], open: async (p) => { await loadApp(p, "/#/a11y-check"); await add(p, "plain-3p"); await p.getByTestId("a11y-summary").waitFor({ timeout: 30_000 }); await p.waitForTimeout(400); } },
   ...["flatten", "remove-blank", "nup", "add-pages", "pdf-to-word", "bookmarks"].map((id) => ({ name: id, widths: [375, 1280], open: async (p: Page) => { await loadApp(p, `/#/${id}`); await add(p, id === "bookmarks" ? "outline" : "plain-3p"); await expect(p.getByTestId(id === "bookmarks" ? "bm-row" : "file-meta").first()).toBeVisible({ timeout: 20_000 }); await p.waitForTimeout(800); } })),
-  { name: "home-tray", widths: [375, 768, 1280], open: async (p) => { await loadApp(p, "/#/merge"); await p.evaluate(() => localStorage.setItem("mosspdf:recent", JSON.stringify(["merge", "compress", "split"]))); await add(p, "plain-3p", "mixed-sizes"); await expect(p.getByTestId("file-meta").nth(1)).toContainText("pages"); await p.evaluate(() => { location.hash = "#/"; }); await expect(p.getByTestId("tray")).toBeVisible(); await p.waitForTimeout(500); } },
-  { name: "home-first", widths: [375, 768], open: async (p) => { await loadApp(p); await p.evaluate(() => localStorage.removeItem("mosspdf.hint-home")); await p.reload(); await p.waitForTimeout(800); } },
+  { name: "home-tray", widths: [375, 768, 1280], open: async (p) => { await loadApp(p, "/#/merge"); await p.evaluate(() => localStorage.setItem("mosspdf:recent", JSON.stringify(["merge", "compress", "split"]))); await add(p, "plain-3p", "mixed-sizes"); await expect(p.getByTestId("file-meta").nth(1)).toContainText("pages"); await p.evaluate(() => { location.hash = "#/"; }); await expect(p.getByTestId("bench")).toBeVisible(); await p.waitForTimeout(500); } },
+  { name: "settings-dialog", widths: [375, 1280], open: async (p) => { await loadApp(p); await openSettings(p); await p.waitForTimeout(400); } },
   { name: "tray-tool", widths: [375, 768, 1280], open: async (p) => { await loadApp(p, "/#/merge"); await add(p, "plain-3p", "mixed-sizes"); await expect(p.getByTestId("file-meta").nth(1)).toContainText("pages"); await p.evaluate(() => { location.hash = "#/split"; }); await expect(p.getByTestId("tray-why")).toContainText("newest"); await p.waitForTimeout(500); } },
   { name: "wf-custom", widths: [375, 768, 1280], open: async (p) => { await loadApp(p, "/#/wf-custom"); await p.getByTestId("wfc-name").fill("Tidy scans"); for (const t of ["rotate", "page-numbers", "compress"]) { await p.getByTestId("wfc-add").selectOption(t); await p.getByTestId("wfc-add-btn").click(); } await add(p, "plain-3p", "mixed-sizes"); await p.waitForTimeout(600); } },
   { name: "create-form", widths: [375, 768, 1280], open: async (p) => { await loadApp(p, "/#/create-form"); await add(p, "plain-3p"); const o = p.getByTestId("pv-overlay").first(); await o.click({ position: { x: 150, y: 150 } }); await p.getByTestId("cf-kind-checkbox").check(); await o.click({ position: { x: 150, y: 250 } }); await expect(p.getByTestId("cf-row")).toHaveCount(2); await p.waitForTimeout(600); } },

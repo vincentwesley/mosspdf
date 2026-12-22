@@ -1,7 +1,7 @@
 ﻿// Every spec imports { test, expect } from here. The extended context fails a test on: console.error, page error, unhandled rejection,
 // CSP violation, any cross-origin request (A-NET-2), and any request after `mosspdf:sealed` (A-NET-1, measured per docs/spikes/csp.md:
 // context.route + serviceWorkers "block"; page.on('request') is unreliable in Chromium).
-import { test as base, expect, type BrowserContext, type Page } from "@playwright/test";
+import { test as base, expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
@@ -90,10 +90,21 @@ export async function expectNoOverflow(page: Page): Promise<void> {
   expect(sw, `scrollWidth ${sw} > layout width ${w}`).toBeLessThanOrEqual(Math.ceil(w) + 1);
 }
 
-/** axe (wcag2a/2aa/21aa/22aa); fails on any violation with a readable summary. */
-export async function checkA11y(page: Page, name: string): Promise<void> {
+/** axe (wcag2a/2aa/21aa/22aa); fails on any violation with a readable summary. `exclude`: selectors to skip (only for a reported bug). */
+/** Runs one of a page card's More-menu actions (page-move-earlier, page-move-later, page-move-to, page-rotate-left, page-preview-btn). */
+export async function pageAction(card: Locator, testid: string): Promise<void> {
+  await card.getByTestId("page-more").click();
+  const menu = card.page().getByTestId("page-menu");
+  await expect(menu).toBeVisible();
+  await menu.getByTestId(testid).click();
+  await expect(menu).toBeHidden();
+}
+
+export async function checkA11y(page: Page, name: string, exclude: string[] = []): Promise<void> {
   await page.waitForTimeout(800); // entrance animations
-  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+  const axe = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]);
+  for (const sel of exclude) axe.exclude(sel); // optional 3rd param: CSS selectors to skip (use only for a reported bug)
+  const { violations } = await axe.analyze();
   const summary = violations.map((v) => `[${v.impact}] ${v.id}: ${v.help}\n    ${v.nodes.map((n) => n.target.join(" ")).join("\n    ")}`);
   expect(summary, `axe violations on "${name}"`).toEqual([]);
 }
@@ -133,4 +144,36 @@ export function qpdfCheck(path: string): { ok: boolean; output: string } {
   const r = spawnSync(qpdfBin(), ["--check", path], { encoding: "utf8" });
   if (r.error) throw new Error(`qpdf not runnable (${r.error.message}); set QPDF_BIN`);
   return { ok: r.status === 0, output: r.stdout + r.stderr };
+}
+
+// ---- v3 shell helpers (stable signatures; other specs import these) ----
+/** Opens the header ⋯ menu (popover) and returns it. Safe to call when already open. */
+export async function openMenu(page: Page) {
+  const menu = page.getByTestId("menu");
+  if (!(await menu.isVisible())) await page.getByTestId("menu-open").click();
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+/** Clicks the theme toggle in the ⋯ menu (menu closes itself) and returns the new theme from <html data-theme>. */
+export async function toggleTheme(page: Page): Promise<Theme> {
+  const before = await page.locator("html").getAttribute("data-theme");
+  await (await openMenu(page)).getByTestId("theme-toggle").click();
+  const next: Theme = before === "light" ? "dark" : "light";
+  await expect(page.locator("html")).toHaveAttribute("data-theme", next);
+  return next;
+}
+
+/** Opens the Settings dialog through the ⋯ menu and returns the dialog locator. */
+export async function openSettings(page: Page) {
+  await (await openMenu(page)).getByTestId("settings-open").click();
+  const d = page.getByTestId("settings-dialog");
+  await expect(d).toBeVisible();
+  return d;
+}
+
+/** Loads the built-in sample PDF from home ("Try a sample PDF") and waits until the bench bar shows it. Call on the home route after loadApp. */
+export async function loadSample(page: Page): Promise<void> {
+  await page.getByTestId("sample-pdf").click();
+  await expect(page.getByTestId("bench-name")).toBeVisible();
 }

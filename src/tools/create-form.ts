@@ -237,7 +237,7 @@ export const createFormTool: ToolDef = {
   lede: "Click a page to add text boxes, checkboxes, dates, dropdowns and signature areas. Anyone can then fill them in a PDF reader, or here with Fill forms.",
   how: "Add a PDF, click a page to place fields, name them, then save the form.",
   accepts: "pdf",
-  next: ["fill", "protect", "compress"],
+  next: ["fill", "password", "compress"],
   options(ctx) {
     const u = ui(ctx);
     u.place.addEventListener("click", () => {
@@ -282,7 +282,7 @@ export const createFormTool: ToolDef = {
   ready(ctx) { const u = ui(ctx); return !!ctx.file && !u.xfa && u.items.length > 0 && u.items.every((it) => !u.problem(it)); },
   whyDisabled(ctx) {
     const u = ui(ctx);
-    if (!ctx.file) return "";
+    if (!ctx.file) return "Add a PDF first.";
     if (u.xfa) return "Fields can't be added to an XFA form.";
     return u.items.length ? (u.items.some((it) => u.problem(it)) ? "Fix the field names first." : "") : "Place a field on a page first.";
   },

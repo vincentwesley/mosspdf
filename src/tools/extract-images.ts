@@ -17,7 +17,7 @@ export const extractImagesTool: ToolDef = {
   next: [],
   options: (ctx) => ui(ctx).size.el,
   whyDisabled: () => "Add a PDF first.",
-  primaryLabel: () => "Save pictures",
+  primaryLabel: () => "Extract images",
   async run(ctx): Promise<OpResult[]> {
     const f = ctx.file!;
     const r = await ctx.call<OpResult[]>("extractImages", { file: ctx.input(f), options: { skipTiny: ui(ctx).size.value() === "big" }, o: { producerCredit: ctx.producerCredit } });

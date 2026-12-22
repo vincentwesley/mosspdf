@@ -3,14 +3,15 @@ import { PdfError, type OpResult } from "../ops/types";
 import { h, plural } from "../ui/dom";
 import { numberField, radioGroup } from "../ui/fields";
 import { pageChoice } from "./pagesel";
-import type { Ctx, ToolDef } from "./types";
+import { part, type Part } from "./parts";
+import type { Ctx } from "./types";
 
 const stem = (name: string) => name.replace(/\.pdf$/i, "");
 /** Canvas limit that still works on phones (iOS caps a canvas near 16.7 million pixels). */
 const MAX_PIXELS = 16_000_000;
 const WARN_PAGES = 50;
 
-const ui = (ctx: Ctx) => ctx.local(() => ({
+const ui = (ctx: Ctx) => part(ctx, "images", () => ({
   format: radioGroup({ name: "format", legend: "Picture type", value: "png", testid: (v) => `format-${v}`, onChange: () => ctx.refresh(), options: [["png", "PNG", "Sharp text and lines. Larger files."], ["jpeg", "JPG", "Smaller files. Best for photos."]] }),
   quality: numberField({ id: "quality", label: "JPG quality (1 to 100)", value: 85, min: 1, max: 100, testid: "quality-input", onInput: () => ctx.refresh() }),
   dpi: radioGroup({ name: "dpi", legend: "Sharpness", value: "150", testid: (v) => `dpi-${v}`, onChange: () => ctx.refresh(), options: [["72", "72 dpi", "For screens."], ["150", "150 dpi", "Good for most uses."], ["300", "300 dpi", "For printing. Slower."]] }),
@@ -29,12 +30,9 @@ function toBlob(canvas: HTMLCanvasElement, type: string, quality?: number): Prom
   return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new PdfError("unsupported", "This browser could not save a picture of a page. Choose a lower sharpness and try again."))), type, quality));
 }
 
-export const pdfToImages: ToolDef = {
-  id: "pdf-to-images", title: "PDF to images", heading: "Turn a PDF into pictures", group: "Convert",
-  blurb: "Save each page as a picture.",
-  lede: "Save the pages of a PDF as PNG or JPG pictures. Several pages come as one .zip.",
-  how: "Add a PDF, pick the pages and the picture type, then save the pictures.",
-  accepts: "pdf", batch: true,
+/** The "Images" part of Convert. */
+export const pdfToImages: Part = {
+  key: "images", label: "Images", about: "Each page as a PNG or JPG picture.",
   options(ctx) {
     const u = ui(ctx);
     return h("div", { class: "p2i" }, u.format.el, u.quality.el, u.dpi.el, u.pages.el);
@@ -51,7 +49,8 @@ export const pdfToImages: ToolDef = {
     return p.dpi >= 300 && n > WARN_PAGES ? [`${plural(n, "page")} at 300 dpi takes a long time and a lot of memory. Pick fewer pages or a lower sharpness if this device slows down.`] : [];
   },
   ready(ctx) { const p = plan(ctx); return !!ctx.file && !!p.sel && p.qualityOk; },
-  primaryLabel(ctx) { const n = plan(ctx).sel?.pages.length; return n ? `Save ${plural(n, "page")} as pictures` : "Save pages as pictures"; },
+  whyDisabled: (ctx) => (!ctx.file ? "Add a PDF first." : !plan(ctx).sel ? "Choose which pages to convert." : "Use a JPG quality from 1 to 100."),
+  primaryLabel(ctx) { const n = plan(ctx).sel?.pages.length; return n ? `Convert ${plural(n, "page")} to images` : "Convert to images"; },
   async run(ctx) {
     const p = plan(ctx);
     const f = ctx.file!;

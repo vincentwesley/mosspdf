@@ -24,10 +24,10 @@ interface State { key: string; status: "idle" | "scanning" | "done" | "error"; r
 
 const ui = (ctx: Ctx) => ctx.local(() => {
   const keep = checkField({ id: "keep-links", label: "Keep web links", testid: "keep-links", onChange: () => ctx.refresh() });
-  const owner = passwordField({ id: "pw-owner", label: "Owner password", hint: "This file has restrictions, so a cleaned copy needs its owner password. MossPDF can only use a password you know.", autocomplete: "current-password", testid: "pw-input", msgTestId: "pw-msg", onInput: () => { owner.setError(null); ctx.refresh(); } });
+  const owner = passwordField({ id: "pw-owner", label: "Permissions password", hint: "This file has limits (such as no editing), so a cleaned copy needs the password that controls them. MossPDF only uses a password you know.", autocomplete: "current-password", testid: "pw-input", msgTestId: "pw-msg", onInput: () => { owner.setError(null); ctx.refresh(); } });
   owner.el.hidden = true;
   const out = h("div", { class: "scan", attrs: { "data-testid": "scan-result" } });
-  const box = h("div", { class: "scanbox" }, out, keep.el, owner.el);
+  const box = h("div", { class: "scanbox", attrs: { "data-output": "" } }, out, keep.el, owner.el);
   const s: State = { key: "", status: "idle", keepLinks: false, drawn: "" };
   return { s, keep, owner, out, box };
 });
@@ -85,7 +85,7 @@ export const safetyScan: ToolDef = {
   blurb: "Check a PDF for risky parts.",
   lede: "Look for scripts, links and hidden parts, then save a cleaned copy.",
   how: "Add a PDF to see what risky parts it holds, then save a cleaned copy.",
-  next: ["compress", "protect", "sign"],
+  next: ["compress", "password", "sign"],
   accepts: "pdf",
   options(ctx) { return ui(ctx).box; },
   sync(ctx) {
@@ -109,7 +109,7 @@ export const safetyScan: ToolDef = {
     draw(ctx);
   },
   ready: (ctx) => !!ui(ctx).s.report?.risky,
-  whyDisabled: (ctx) => (ctx.file ? "Nothing risky to remove." : "Add a PDF first."),
+  whyDisabled: (ctx) => (!ctx.file ? "Add a PDF first." : ui(ctx).s.status === "scanning" ? "Wait for the scan to finish." : ui(ctx).s.status === "error" ? "The scan could not run on this file." : "Nothing risky was found, so there is nothing to remove."),
   primaryLabel: () => "Save cleaned copy",
   async run(ctx) {
     const u = ui(ctx);

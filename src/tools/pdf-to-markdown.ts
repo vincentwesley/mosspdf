@@ -4,24 +4,20 @@ import { pageMarkdown } from "../core/markdown";
 import { store } from "../core/store";
 import { PdfError, type OpResult } from "../ops/types";
 import { h, plural } from "../ui/dom";
-import { base } from "./pages";
-import type { Ctx, ToolDef } from "./types";
+import { base } from "./pagehelp";
+import { part, type Part } from "./parts";
+import type { Ctx } from "./types";
 
-const ui = (ctx: Ctx) => ctx.local(() => {
+const ui = (ctx: Ctx) => part(ctx, "md", () => {
   const scan = h("p", { class: "hs-banner hs-banner--warn", hidden: true, attrs: { role: "note", "data-testid": "ptm-scan" } });
   return { scan, root: h("div", { class: "ptm" }, h("p", { class: "field__hint", text: "Keeps text, headings and lists. Layout, tables and pictures are not kept." }), scan) };
 });
 
-export const pdfToMarkdown: ToolDef = {
-  id: "pdf-to-markdown", title: "PDF to Markdown", heading: "Turn a PDF into Markdown", group: "Convert",
-  blurb: "Text, headings and lists as Markdown.",
-  lede: "Get the text of a PDF as a Markdown .md file, with headings, paragraphs and lists.",
-  how: "Add a PDF, then save its text as a Markdown file.",
-  accepts: "pdf", batch: true,
-  next: [],
+/** The "Markdown" part of Convert. */
+export const pdfToMarkdown: Part = {
+  key: "md", label: "Markdown", about: "Text, headings and lists as a .md file.",
   options: (ctx) => ui(ctx).root,
-  whyDisabled: () => "Add a PDF first.",
-  primaryLabel: () => "Make Markdown file",
+  primaryLabel: () => "Convert to Markdown",
   async run(ctx): Promise<OpResult[]> {
     const u = ui(ctx);
     const f = ctx.file!;

@@ -1,5 +1,5 @@
-﻿// UI shell: the home map (live and coming-soon tiles), image and pdf-pair intake, zip download of multi-file results.
-import { readdirSync, readFileSync } from "node:fs";
+﻿// UI shell: the home catalogue, image and pdf-pair intake, zip download of multi-file results.
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { unzipSync } from "fflate";
 import type { Page } from "@playwright/test";
@@ -8,26 +8,20 @@ import { test, expect, checkA11y, downloadAndCheck, expectNoOverflow, loadApp, s
 const corpus = (n: string) => resolve("tests/corpus/generated", `${n}.pdf`);
 const image = (n: string) => resolve("tests/fixtures/images", n);
 const input = (page: Page) => page.getByTestId("file-input");
-const GROUPS = ["Workflows", "Organize", "Convert", "Edit", "Protect", "Fill and sign", "OCR", "Privacy", "Compare"];
-// Live = the tool file defines `run` (same rule as src/tools/index.ts isLive); the rest are planned.
-const TOOL_IDS = readdirSync("src/tools").map((f) => f.replace(/\.ts$/, "")).filter((id) => !["index", "all", "types", "pages", "pagesel", "wf-store"].includes(id));
-const isLive = (id: string) => /^\s*(async\s+)?run\s*[(:]/m.test(readFileSync(`src/tools/${id}.ts`, "utf8"));
-const LIVE = TOOL_IDS.filter(isLive);
-const PLANNED = TOOL_IDS.filter((id) => !isLive(id));
+const GROUPS = ["Pages and files", "Convert", "Edit", "Fill and sign", "Protect", "Fix and check", "Workflows"];
+// Visible tools = the rows of src/tools/index.ts without `hidden`.
+const rows = readFileSync("src/tools/index.ts", "utf8").split(String.fromCharCode(10)).filter((l) => l.trimStart().startsWith("{ id: "));
+const VISIBLE = rows.filter((l) => !/hidden: true/.test(l)).map((l) => /id: "([^"]+)"/.exec(l)![1]);
+const HIDDEN = rows.filter((l) => /hidden: true/.test(l)).map((l) => /id: "([^"]+)"/.exec(l)![1]);
 
 for (const theme of ["dark", "light"] as Theme[]) {
-  test(`A-E2E-10 home shows every group, live tiles as links and planned tiles as dashed Coming soon (${theme})`, async ({ page }) => {
+  test(`A-E2E-10 home shows the six groups plus Workflows, every visible tool as a link, hidden steps not listed (${theme})`, async ({ page }) => {
     await loadApp(page);
     await setTheme(page, theme);
-    await expect(page.locator(".group h2")).toHaveText(GROUPS);
-    for (const id of LIVE) await expect(page.getByTestId(`tile-${id}`)).toHaveAttribute("href", `#/${id}`);
-    for (const id of PLANNED) {
-      const tile = page.getByTestId(`tile-${id}`);
-      await expect(tile).toHaveAttribute("data-pending", "");
-      await expect(tile).toContainText("Coming soon");
-      await expect(tile.locator("a")).toHaveCount(0);
-      expect(await tile.evaluate((e) => e.tagName)).not.toBe("A");
-    }
+    await expect(page.locator(".cat__group h2")).toHaveText(GROUPS);
+    expect(VISIBLE.length).toBeGreaterThanOrEqual(25);
+    for (const id of VISIBLE) await expect(page.getByTestId(`tile-${id}`)).toHaveAttribute("href", `#/${id}`);
+    for (const id of HIDDEN) await expect(page.getByTestId(`tile-${id}`)).toHaveCount(0);
     await checkA11y(page, `home map ${theme}`);
   });
 }
@@ -55,9 +49,12 @@ test("A-E2E-10 images are ignored by PDF tools and PDFs by image tools", async (
   await expect(page.getByTestId("notice")).toContainText("not a PDF");
 });
 
-test("A-E2E-10 images dropped on the home page open the image tool with the pictures loaded", async ({ page }) => {
+test("A-E2E-10 images dropped on the home page become the working file and suggest Images to PDF", async ({ page }) => {
   await loadApp(page);
   await input(page).setInputFiles([image("exif6-40x20.jpg")]);
+  await expect(page.getByTestId("bench-meta")).toContainText("20 × 40 px");
+  await expect(page.getByTestId("suggest-images-to-pdf")).toBeVisible();
+  await page.getByTestId("suggest-images-to-pdf").click();
   await expect(page).toHaveURL(/#\/images-to-pdf$/);
   await expect(page.getByTestId("file-meta")).toContainText("20 × 40 px");
 });
@@ -93,9 +90,9 @@ test("A-E2E-10 split results download as one zip with the right file names", asy
 });
 
 test("A-E2E-10 a single result has no zip button", async ({ page }) => {
-  await loadApp(page, "/#/organize");
+  await loadApp(page, "/#/compress");
   await input(page).setInputFiles([corpus("plain-3p")]);
-  await expect(page.getByTestId("page-card")).toHaveCount(3);
+  await expect(page.locator('[data-testid="file-row"][data-status="ready"]')).toHaveCount(1);
   await page.getByTestId("primary-action").click();
   await expect(page.getByTestId("result-row")).toHaveCount(1);
   await expect(page.getByTestId("download-zip")).toHaveCount(0);

@@ -25,7 +25,7 @@ async function deploy(page: Page, tag: string): Promise<void> {
 test("A-E2E-6: a new version shows a closable reload prompt that waits for a running job", async ({ page }) => {
   test.skip(test.info().project.name !== "chromium", "dist/sw.js swap is verified in Chromium only");
   test.setTimeout(90_000);
-  await loadApp(page, "/#/merge");
+  await loadApp(page, "/#/compress");
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload(); // now controlled, so a waiting worker is offered rather than silently installed
   await waitForSeal(page);
@@ -33,8 +33,8 @@ test("A-E2E-6: a new version shows a closable reload prompt that waits for a run
   await expect(page.getByTestId("update-banner")).toHaveCount(0);
 
   // a job is running: hold the ops RPC call so the page stays busy until we release it
-  await page.getByTestId("file-input").setInputFiles(["plain-3p", "mixed-sizes"].map(corpus));
-  await expect(page.locator('[data-testid="file-row"][data-status="ready"]')).toHaveCount(2);
+  await page.getByTestId("file-input").setInputFiles([corpus("plain-3p")]);
+  await expect(page.locator('[data-testid="file-row"][data-status="ready"]')).toHaveCount(1);
   await page.evaluate(() => {
     const w = window as unknown as { __release: () => void };
     const proto = Worker.prototype as unknown as { postMessage: (...a: unknown[]) => void };
@@ -60,7 +60,7 @@ test("A-E2E-6: a new version shows a closable reload prompt that waits for a run
   await expect(page.getByTestId("update-note")).toContainText("Finish or cancel your current job first.");
   await page.getByTestId("update-reload").click({ force: true });
   await expect(page.getByTestId("primary-action")).toBeVisible();
-  await expect(page.getByTestId("file-row")).toHaveCount(2); // same document, files still there
+  await expect(page.getByTestId("file-row")).toHaveCount(1); // same document, files still there
 
   // closable with a 44px target
   const x = page.getByTestId("update-dismiss");

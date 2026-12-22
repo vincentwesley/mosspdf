@@ -1,8 +1,8 @@
 // v1.9 a11y pass: axe (wcag2a/2aa/21aa/22aa) on every tool empty and with a file loaded, plus a keyboard walk (Tab reaches every control,
-// visible focus, no trap). Chromium only to keep CI time down; dark for tools, one light pass on home.
+// visible focus, no trap). Chromium only to keep CI time down; axe in dark and light, keyboard walk in dark.
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
-import { test, expect, checkA11y, loadApp, setTheme } from "./fixtures";
+import { test, expect, checkA11y, loadApp, setTheme, loadSample, openSettings } from "./fixtures";
 import { TOOLS } from "../src/tools/index";
 
 test.skip(({ browserName }) => browserName !== "chromium", "a11y sweep runs on chromium only");
@@ -27,19 +27,44 @@ async function addFiles(page: Page, id: string) {
   await page.waitForTimeout(500);
 }
 
-test("home light axe", async ({ page }) => {
-  await loadApp(page);
-  await setTheme(page, "light");
-  await checkA11y(page, "home light");
-});
+const THEMES = ["dark", "light"] as const;
+const VISIBLE = TOOLS.filter((t) => !t.hidden);
 
-for (const { id } of TOOLS) {
-  test(`axe: ${id}`, async ({ page }) => {
-    await load(page, id);
-    await checkA11y(page, `${id} empty`);
-    await addFiles(page, id);
-    await checkA11y(page, `${id} loaded`);
+for (const theme of THEMES) {
+  test(`axe: home (${theme})`, async ({ page }) => {
+    await loadApp(page);
+    await setTheme(page, theme);
+    await checkA11y(page, `home ${theme}`);
   });
+  test(`axe: home with a file (${theme})`, async ({ page }) => {
+    await loadApp(page);
+    await setTheme(page, theme);
+    await loadSample(page);
+    await checkA11y(page, `home with file ${theme}`);
+  });
+  test(`axe: Settings and privacy dialogs (${theme})`, async ({ page }) => {
+    await loadApp(page);
+    await setTheme(page, theme);
+    await openSettings(page);
+    await checkA11y(page, `settings ${theme}`);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("settings-dialog")).toBeHidden();
+    await page.getByTestId("seal-badge").click();
+    await expect(page.getByTestId("privacy-dialog")).toBeVisible();
+    await checkA11y(page, `privacy dialog ${theme}`);
+  });
+}
+
+for (const { id } of VISIBLE) {
+  for (const theme of THEMES) {
+    test(`axe: ${id} (${theme})`, async ({ page }) => {
+      await load(page, id);
+      await setTheme(page, theme);
+      await checkA11y(page, `${id} empty ${theme}`);
+      await addFiles(page, id);
+      await checkA11y(page, `${id} loaded ${theme}`);
+    });
+  }
 
   test(`keyboard: ${id}`, async ({ page }) => {
     await load(page, id);

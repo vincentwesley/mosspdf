@@ -1,5 +1,6 @@
 // Saved custom workflows: the schema, storage and chain runner. Pure (no DOM), so Node tests can drive it.
-// A workflow is 2 to 5 steps; each step names a tool and keeps that tool's option controls as a flat list of values.
+// A workflow is 2 to 5 steps; each step names a tool and keeps that tool's option controls by key (v2: `{ "wm-text": "DRAFT", "wm-angle": "45" }`, see core/optsnap.ts).
+// v1 kept them as a positional array; it is still read (stored flows and v1 export files) through LEGACY_KEYS and rewritten as v2 on the next save.
 import type { InFile, OpResult } from "../ops/types";
 import { runChain, type Step, type StepEvent } from "../core/workflows";
 
@@ -9,8 +10,38 @@ export const KEY = "mosspdf.workflows";
 export const MAX_FLOWS = 20, MAX_NAME = 60, MIN_STEPS = 2, MAX_STEPS = 5, MAX_VALS = 60, MAX_VAL = 200, MAX_FILE = 64 * 1024;
 
 export type Val = string | boolean;
-export interface FlowStep { tool: string; vals: Val[] }
+export interface FlowStep { tool: string; vals: Record<string, Val> }
 export interface Flow { id: string; name: string; steps: FlowStep[] }
+
+/** v1 stored each step's controls as a list in DOM order. This is that order per tool as it was in v1, frozen (never edit it when a panel changes).
+ *  A plain entry is the control's id (text, number, select, checkbox); "name:value" is one radio of group `name`, stored as true when it was checked. */
+export const LEGACY_KEYS: Record<string, string[]> = {
+  repair: [],
+  rotate: ["turn:right", "turn:left", "turn:flip", "rot-pages:all", "rot-pages:range", "rot-range"],
+  crop: ["crop-top", "crop-right", "crop-bottom", "crop-left", "crop-pages:all", "crop-pages:range", "crop-range"],
+  flatten: ["flat:forms", "flat:all"],
+  watermark: ["wm-text", "wm-opacity", "wm-angle:0", "wm-angle:45", "wm-angle:90", "wm-angle:custom", "wm-angle-custom", "wm-size", "wm-colour", "wm-layer:over", "wm-layer:under", "wm-pages:all", "wm-pages:range", "wm-range"],
+  "page-numbers": ["position:top-left", "position:top-center", "position:top-right", "position:bottom-left", "position:bottom-center", "position:bottom-right", "pn-format", "pn-text", "pn-start", "pn-size", "pn-margin", "pn-mirror", "pn-pages:all", "pn-pages:skip", "pn-pages:range", "pn-range"],
+  "add-pages": ["ap-where:start", "ap-where:end", "ap-where:every", "ap-where:after", "ap-page", "ap-count"],
+  nup: ["nup-layout:2", "nup-layout:4", "nup-layout:booklet", "nup-sheet", "nup-border"],
+  compress: ["level:light", "level:balanced", "level:strong"],
+};
+
+/** A v1 positional list as v2 keys. A list of another length than the tool had is dropped (v1 then fell back to the tool's defaults too). */
+function fromLegacy(tool: string, vals: Val[]): Record<string, Val> {
+  const keys = LEGACY_KEYS[tool];
+  const out: Record<string, Val> = {};
+  if (!keys || keys.length !== vals.length) return out;
+  keys.forEach((k, i) => {
+    const v = vals[i], at = k.indexOf(":");
+    if (at < 0) out[k] = v;
+    else if (v === true) out[k.slice(0, at)] = k.slice(at + 1);
+  });
+  return out;
+}
+
+const KEY_OK = /^[A-Za-z0-9_-]{1,40}$/;
+const valOk = (v: unknown): v is Val => typeof v === "boolean" || (typeof v === "string" && v.length <= MAX_VAL);
 
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 const exactly = (o: Record<string, unknown>, keys: string[]) => Object.keys(o).length === keys.length && keys.every((k) => k in o);
@@ -19,9 +50,14 @@ function parseStep(x: unknown): FlowStep | null {
   if (!isObj(x) || !exactly(x, ["tool", "vals"])) return null;
   const { tool, vals } = x;
   if (typeof tool !== "string" || !(CHAIN as readonly string[]).includes(tool)) return null;
-  if (!Array.isArray(vals) || vals.length > MAX_VALS) return null;
-  if (!vals.every((v) => typeof v === "boolean" || (typeof v === "string" && v.length <= MAX_VAL))) return null;
-  return { tool, vals: vals as Val[] };
+  if (Array.isArray(vals)) { // v1
+    if (vals.length > MAX_VALS || !vals.every(valOk)) return null;
+    return { tool, vals: fromLegacy(tool, vals) };
+  }
+  if (!isObj(vals)) return null;
+  const entries = Object.entries(vals);
+  if (entries.length > MAX_VALS || !entries.every(([k, v]) => KEY_OK.test(k) && valOk(v))) return null;
+  return { tool, vals: Object.fromEntries(entries) as Record<string, Val> };
 }
 
 const cleanName = (n: unknown) => (typeof n === "string" && n.trim().length > 0 && n.trim().length <= MAX_NAME && ![...n].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127) ? n.trim() : null);
@@ -38,15 +74,15 @@ export function parseFlow(x: unknown): Flow | null {
 
 export const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 8);
 
-/** The shareable file: `{format, version, name, steps}`. */
-export const toExport = (f: Flow) => JSON.stringify({ format: "mosspdf-workflow", version: 1, name: f.name, steps: f.steps });
+/** The shareable file: `{format, version, name, steps}` (version 2). */
+export const toExport = (f: Flow) => JSON.stringify({ format: "mosspdf-workflow", version: 2, name: f.name, steps: f.steps });
 
 /** Reads a shared file as text. Strict: size cap, exact keys, known tools only. Never evaluates anything. */
 export function parseExport(text: string): Flow | null {
   if (text.length > MAX_FILE) return null;
   let x: unknown;
   try { x = JSON.parse(text); } catch { return null; }
-  if (!isObj(x) || !exactly(x, ["format", "version", "name", "steps"]) || x.format !== "mosspdf-workflow" || x.version !== 1) return null;
+  if (!isObj(x) || !exactly(x, ["format", "version", "name", "steps"]) || x.format !== "mosspdf-workflow" || (x.version !== 1 && x.version !== 2)) return null;
   return parseFlow({ id: newId(), name: x.name, steps: x.steps });
 }
 

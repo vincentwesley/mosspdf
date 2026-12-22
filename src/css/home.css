@@ -1,0 +1,86 @@
+/* Drop zone (home and tool pages): the one pixel-framed block outside the result card and dialogs. It lights up while files are dragged over the page. */
+.dz { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s4); padding: var(--s6) var(--s4); text-align: center; border: 0; box-shadow: var(--pix); outline: 2px dashed var(--border-strong); outline-offset: -8px; }
+.dz__ico { position: relative; display: inline-grid; place-items: center; width: 3.5rem; height: 3.5rem; color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
+/* An upward arrow over a tray, drawn in CSS (a square-cut shape, like the pixel icons). */
+.dz__ico::before { content: ""; width: 1.25rem; height: 1.5rem; margin-bottom: 0.5rem; background: currentColor; clip-path: polygon(50% 0, 100% 50%, 70% 50%, 70% 100%, 30% 100%, 30% 50%, 0 50%); }
+.dz__ico::after { content: ""; position: absolute; left: 0.875rem; right: 0.875rem; bottom: 0.75rem; height: 0.25rem; background: currentColor; }
+.dz__title { font: 700 var(--step-2) var(--font-head); margin: 0; }
+.dz__hint { margin: var(--s1) 0 0; color: var(--fg-muted); }
+.dz__acts { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--s3); }
+.dz .hs-btn { min-height: 56px; max-width: 100%; padding: 0 var(--s5); font-size: var(--step-0); }
+.dz .hs-btn:first-child { padding: 0 var(--s6); font-size: var(--step-1); }
+body.is-dropping .dz { outline-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg-elev)); }
+.dz--compact { flex-direction: row; flex-wrap: wrap; justify-content: space-between; padding: var(--s4) var(--s5); text-align: left; }
+.dz--compact .dz__title { font-size: var(--step-1); }
+.dz--compact .dz__hint { display: none; }
+.dz--compact .hs-btn { min-height: 52px; font-size: var(--step-0); padding: 0 var(--s5); }
+@media (max-width: 40rem) { .dz__acts { flex-direction: column; align-items: stretch; width: 100%; } .dz .hs-btn { width: 100%; justify-content: center; } }
+@media (max-width: 25rem) { .dz .hs-btn { padding-inline: var(--s3); } }
+
+/* Home: headline, the drop zone, popular tools as cards, then every tool grouped in panels. */
+.home { gap: var(--s6); }
+.home__hero { padding-top: var(--s4); }
+.home__hero h1 { max-width: 20ch; margin: 0; }
+.home__hero--bench h1 { font-size: var(--step-3); }
+.home .dz:not(.dz--compact) { padding: var(--s6) var(--s4); gap: var(--s4); }
+.home__h, .cat__h { margin: 0 0 var(--s3); font: 700 var(--step-2) var(--font-head); color: var(--fg); }
+.cat__h { margin: 0; font-size: var(--step-1); }
+.home__recent-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s2); }
+.home__recent-list .hs-btn { padding-left: var(--s2); }
+.home__recent-list .ibox { width: 2rem; height: 2rem; }
+
+/* Tool cards (popular tools, suggestions for the loaded file): icon, title, one line. Square corners and an offset shadow in the tool's tint on hover. */
+.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
+.card {
+  position: relative; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: var(--s4); row-gap: var(--s1); height: 100%; min-height: 96px; padding: var(--s4);
+  color: var(--fg); text-decoration: none; background: var(--bg-elev); border: 2px solid var(--border-soft);
+}
+.card > .ibox { grid-row: 1 / span 2; }
+.card__title { align-self: end; font: 700 var(--step-1) var(--font-head); }
+.card__line { align-self: start; color: var(--fg-muted); }
+.card:is(:hover, :focus-visible) { border-color: var(--accent); transform: translate(-2px, -2px); box-shadow: 4px 4px 0 0 var(--fx-2); }
+.card:focus-visible { box-shadow: 4px 4px 0 0 var(--focus); }
+.card--top { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--bg-elev)); }
+.card.is-drop { outline: 3px solid var(--accent); outline-offset: 2px; }
+.card.is-drop::after { content: attr(data-drop); position: absolute; inset: 0; display: grid; place-items: center; padding: var(--s2); text-align: center; font-weight: 700; color: var(--accent-fg); background: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { .card { transition: transform 0.24s var(--fx-ease), box-shadow 0.24s var(--fx-ease), border-color var(--dur-fast); } }
+@media (max-width: 40rem) {
+  /* phones: popular tools are two columns of icon + title (the blurb is in the list below too); suggestions keep their reason, one a row */
+  .cards { grid-template-columns: 1fr 1fr; gap: var(--s2); }
+  .card { min-height: 64px; padding: var(--s2) var(--s3); column-gap: var(--s2); }
+  .card > .ibox { grid-row: auto; width: 2.5rem; height: 2.5rem; }
+  .card .ibox--lg .tico { width: 24px; height: 24px; }
+  .card__title { align-self: center; font-size: var(--step-0); }
+  #pop-h + .cards .card__line { display: none; }
+  #sug-h + .cards { grid-template-columns: 1fr; }
+  #sug-h + .cards .card > .ibox { grid-row: 1 / span 2; }
+  #sug-h + .cards .card__title { align-self: end; }
+}
+
+.cat__cols { display: grid; gap: var(--s3); grid-template-columns: 1fr; align-items: start; }
+.cat__group { display: grid; gap: var(--s2); padding: var(--s3) var(--s4) var(--s4); background: var(--bg-elev); border: 2px solid var(--border-soft); }
+.cat__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s1) var(--s3); }
+.cat__link {
+  position: relative; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: var(--s3); min-height: 48px; padding: var(--s1);
+  color: var(--fg); text-decoration: none; border-left: 2px solid transparent;
+}
+.cat__link > .ibox { width: 2.25rem; height: 2.25rem; }
+.cat__link:is(:hover, :focus-visible) { background: var(--accent-soft); border-left-color: var(--accent); }
+.cat__title { font-weight: 600; overflow-wrap: anywhere; }
+.cat__blurb { display: none; } /* the accessible description; cards above carry the visible blurbs */
+.cat__why { grid-column: 2; font-size: var(--step--1); color: var(--fg-muted); }
+.cat__link.is-dim .cat__title { color: var(--fg-muted); } /* dimmed by colour, not opacity: opacity would drop the small text under 4.5:1 */
+.cat__link.is-dim .ibox { color: var(--fg-muted); background: none; box-shadow: inset 0 0 0 2px var(--border-soft); }
+.cat__link.is-drop { outline: 3px solid var(--accent); outline-offset: 2px; }
+.cat__link.is-drop::after { content: attr(data-drop); position: absolute; inset: 0; display: grid; place-items: center; padding: var(--s2); text-align: center; font-weight: 700; color: var(--accent-fg); background: var(--accent); }
+.cat__wf { margin-top: var(--s3); }
+@media (min-width: 40rem) { .cat__cols { grid-template-columns: 1fr 1fr; } .cat__list { grid-template-columns: 1fr; } .cat__wf .cat__list { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); } }
+@media (min-width: 64rem) {
+  .cat__cols { grid-template-columns: repeat(3, 1fr); }
+  .cat__wf .cat__list { grid-template-columns: repeat(4, 1fr); }
+}
+.home--static { padding: var(--s4) 0; }
+.home--static .cat__list { grid-template-columns: 1fr; }
+.home--static .cat__link { display: block; }
+.home--static .cat__blurb { display: inline; }
+@media (max-width: 40rem) { .home { gap: var(--s4); } .cat__group { padding: var(--s2) var(--s3) var(--s3); } .cat__link { column-gap: var(--s2); } .cat__link > .ibox { width: 2rem; height: 2rem; } }

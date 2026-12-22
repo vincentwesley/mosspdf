@@ -199,7 +199,7 @@ test.describe("drag hint", () => {
   test("no tug once a form is picked, and the hover tug points the way the logo can still grow", async ({ page }) => {
     await open(page);
     await pick(page, "long");
-    await page.reload();
+    await reload(page);
     await link(page).scrollIntoViewIfNeeded();
     await expect(logo(page)).not.toHaveAttribute("data-hint");
     await link(page).hover();

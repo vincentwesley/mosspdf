@@ -1,5 +1,7 @@
 // Tiny DOM builder. No innerHTML anywhere (Trusted Types / CSP friendly); styles only via CSSOM.
 type Child = Node | string | null | undefined | false;
+/** The shortcut modifier key as shown to the user. */
+export const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 export interface Props {
   class?: string; text?: string; id?: string; type?: string; href?: string; hidden?: boolean; disabled?: boolean;
   on?: { [K in keyof HTMLElementEventMap]?: (e: HTMLElementEventMap[K]) => void };

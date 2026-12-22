@@ -1,7 +1,7 @@
 import { ops } from "../core/store";
 import { h } from "../ui/dom";
 import { checkField } from "../ui/fields";
-import { assemble, pdfLossWarnings } from "./pages";
+import { assemble, pdfLossWarnings } from "./pagehelp";
 import type { Ctx, ToolDef } from "./types";
 
 const ui = (ctx: Ctx) => ctx.local(() => ({
@@ -11,12 +11,12 @@ const ui = (ctx: Ctx) => ctx.local(() => ({
 }));
 
 export const merge: ToolDef = {
-  id: "merge", title: "Merge", heading: "Merge PDFs", group: "Organize",
+  id: "merge", title: "Merge", heading: "Merge PDFs", group: "Pages and files",
   blurb: "Combine PDFs into one.",
   lede: "Put your PDFs in the order you want, then combine them into one file.",
   how: "Add two or more PDFs, put them in order, then merge them into one file.",
   accepts: "pdfs", grid: { showFile: true, open: false },
-  next: ["sign", "compress", "protect", "page-numbers", "watermark"],
+  next: ["sign", "compress", "password", "page-numbers", "watermark"],
   options(ctx) {
     const { bar, toggle, marks } = ui(ctx);
     bar.append(toggle);
@@ -31,6 +31,7 @@ export const merge: ToolDef = {
   },
   warnings: pdfLossWarnings,
   ready: (ctx) => ctx.files.length >= 2,
+  whyDisabled: (ctx) => (ctx.files.length ? "Add at least one more PDF." : "Add at least two PDFs."),
   primaryLabel: (ctx) => (ctx.files.length >= 2 ? `Merge ${ctx.files.length} PDFs` : "Merge PDFs"),
   run: (ctx) => (ctx.pagesOpen && ctx.dirty ? assemble(ctx, ctx.items, "merged.pdf") : ops.merge(ctx.files, ctx.o, ui(ctx).marks.input.checked).then((r) => [r])),
 };

@@ -26,7 +26,7 @@ const ui = (ctx: Ctx) => ctx.local(() => {
     pv: pageView({ onSlot: (slot) => buildSlot(slot) }),
     list: h("div", { class: "fill__list", attrs: { "data-testid": "fields-list" } }),
     listBox: h("details", { class: "more fill__listbox", attrs: { open: true } }, h("summary", { text: "Fields list" })),
-    flatten: checkField({ id: "fill-flatten", label: "Flatten: make the answers part of the page, so they can't be edited later", testid: "fill-flatten" }),
+    flatten: checkField({ id: "fill-flatten", label: "Make the answers part of the page (flatten), so they can't be edited later", testid: "fill-flatten" }),
     phone: h("p", { class: "hs-banner hs-banner--info fill__phone", text: "On a small screen, fill in the form in the fields list below the pages." }),
     root: h("div", { class: "fill" }),
   };
@@ -160,7 +160,7 @@ export const fill: ToolDef = {
   blurb: "Fill in a PDF form.",
   lede: "Type into the fields of a PDF form, on the page or in the list below, then save a filled copy.",
   how: "Add a PDF form, type into its fields, then save the filled copy.",
-  next: ["sign", "flatten", "compress", "protect"],
+  next: ["sign", "flatten", "compress", "password"],
   accepts: "pdf",
   options(ctx) { return ui(ctx).root; },
   sync(ctx) {
@@ -195,6 +195,13 @@ export const fill: ToolDef = {
     return w;
   },
   ready(ctx) { return !!ctx.file && editable(ui(ctx)).some((f) => !f.readOnly); },
+  whyDisabled(ctx) {
+    const u = ui(ctx);
+    if (!ctx.file) return "Add a PDF form first.";
+    if (u.error) return "This form could not be read.";
+    if (u.loading || !u.info) return "Reading the form...";
+    return editable(u).length ? "Every field in this form is read only." : "This PDF has no form fields to fill in.";
+  },
   primaryLabel: () => "Save filled form",
   destroy(ctx) { ui(ctx).pv.destroy(); },
   async run(ctx) {

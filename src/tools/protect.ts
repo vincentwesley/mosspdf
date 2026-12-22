@@ -1,9 +1,10 @@
 import type { OpResult } from "../ops/types";
 import { h } from "../ui/dom";
 import { checkField, passwordField } from "../ui/fields";
-import type { Ctx, ToolDef } from "./types";
+import { part, type Part } from "./parts";
+import type { Ctx } from "./types";
 
-const ui = (ctx: Ctx) => ctx.local(() => {
+const ui = (ctx: Ctx) => part(ctx, "add", () => {
   const again = () => ctx.refresh();
   const perm = (id: string, label: string) => checkField({ id: `perm-${id}`, label, checked: true, testid: `perm-${id}`, onChange: again });
   const perms = { print: perm("print", "Allow printing"), copy: perm("copy", "Allow copying text and images"), edit: perm("edit", "Allow editing pages"), comment: perm("comment", "Allow adding comments"), fill: perm("fill", "Allow filling in forms") };
@@ -11,13 +12,13 @@ const ui = (ctx: Ctx) => ctx.local(() => {
   const f = {
     pw: passwordField({ id: "pw-new", label: "Password to open the file", autocomplete: "new-password", testid: "pw-input", msgTestId: "pw-msg", onInput: again }),
     confirm: passwordField({ id: "pw-confirm", label: "Type it again", autocomplete: "new-password", testid: "pw-confirm", msgTestId: "pw-confirm-msg", reserve: true, onInput: again }),
-    owner: passwordField({ id: "pw-owner", label: "Owner password (optional)", hint: "A second password, needed to change these settings later. Leave it empty to use the same password for both.", autocomplete: "new-password", testid: "owner-input", msgTestId: "owner-msg", onInput: again }),
+    owner: passwordField({ id: "pw-owner", label: "Permissions password (optional)", hint: "Needed to change these limits later. Only needed if you turn a limit off below.", autocomplete: "new-password", testid: "owner-input", msgTestId: "owner-msg", onInput: again }),
   };
   const strength = h("p", { class: "field__hint", attrs: { "data-testid": "pw-strength" } });
   more.append(
     f.owner.el,
-    h("fieldset", { class: "perms" }, h("legend", { text: "What people with the password may do" }), ...Object.values(perms).map((p) => p.el)),
-    h("p", { class: "field__hint", text: "Most PDF readers honour these limits, but not all do. They stop casual use, they are not a lock. Only the password keeps people out." }));
+    h("fieldset", { class: "perms" }, h("legend", { text: "What people who open the file may do" }), ...Object.values(perms).map((p) => p.el)),
+    h("p", { class: "field__hint", text: "Most PDF readers respect these limits, but not all. Only the opening password keeps people out." }));
   const box = h("div", { class: "protect" }, f.pw.el, strength, f.confirm.el, more);
   return { f, perms, strength, more, box };
 });
@@ -37,13 +38,9 @@ function problems(ctx: Ctx) {
   };
 }
 
-export const protect: ToolDef = {
-  id: "protect", title: "Add password", heading: "Add a password", group: "Protect",
-  blurb: "Lock a PDF with a password.",
-  lede: "Lock a PDF so it needs a password to open.",
-  how: "Add a PDF, choose a password, then save the locked copy.",
-  next: [],
-  accepts: "pdf", batch: true,
+/** The "Add a password" part of Password. */
+export const protect: Part = {
+  key: "add", label: "Add a password", about: "Lock the PDF so it needs a password to open.",
   options(ctx) { return ui(ctx).box; },
   sync(ctx) {
     const u = ui(ctx);
@@ -51,7 +48,7 @@ export const protect: ToolDef = {
     const p = problems(ctx);
     u.strength.textContent = u.f.pw.input.value ? `Strength: ${strengthOf(u.f.pw.input.value)}` : "Choose a password you will remember. MossPDF cannot recover it for you.";
     u.f.confirm.setError(p.mismatch ? "The two passwords do not match." : null);
-    u.f.owner.setError(p.needOwner ? "Limits only hold with a separate owner password. Set one, or allow everything." : p.sameOwner ? "The owner password must differ from the opening password, or the limits do not apply." : null);
+    u.f.owner.setError(p.needOwner ? "Limits only hold with a separate permissions password. Set one, or allow everything." : p.sameOwner ? "The permissions password must differ from the opening password, or the limits do not apply." : null);
     if ((p.needOwner || p.sameOwner) && !u.more.open) u.more.open = true;
   },
   warnings: (ctx) => (ctx.file?.info?.encrypted ? ["This file already has a password. The new one replaces it."] : []),

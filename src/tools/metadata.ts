@@ -55,10 +55,10 @@ const changed = (ctx: Ctx) => { const u = ui(ctx); return KEYS.filter((k) => u.f
 
 export const metadata: ToolDef = {
   id: "metadata", title: "Metadata", heading: "Edit a PDF's details", group: "Edit",
-  blurb: "Edit title, author and details.",
+  blurb: "Edit title, author and other details.",
   lede: "See and change the title, author and other details stored inside a PDF, or remove them all.",
   how: "Add a PDF, change the title, author or other details, then save.",
-  next: ["compress", "protect"],
+  next: ["compress", "password", "page-numbers"],
   accepts: "pdf", batch: true,
   options(ctx) {
     const u = ui(ctx);

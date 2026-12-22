@@ -24,17 +24,20 @@ export function initGlobalIntake(): void {
   });
 }
 
-export function dropzone(o: { compact?: boolean; title?: string; accept?: string; label?: string; hint?: string }): HTMLElement {
-  const input = h("input", { type: "file", class: "sr-only", attrs: { multiple: true, accept: o.accept ?? ".pdf,application/pdf,image/*", "data-testid": "file-input", "aria-label": "Choose files", tabindex: -1 } });
+/** `actions`: more buttons beside "Choose files" (home: the sample PDF). */
+export function dropzone(o: { compact?: boolean; title?: string; accept?: string; label?: string; hint?: string; extra?: Node; actions?: Node }): HTMLElement {
+  const input = h("input", { type: "file", class: "sr-only", attrs: { multiple: true, accept: o.accept ?? ".pdf,application/pdf,image/*", "data-testid": "file-input", "aria-hidden": "true", tabindex: -1 } }); // aria-hidden: the visible "Choose files" button is the only control assistive tech announces
   input.addEventListener("change", () => {
     const files = [...(input.files ?? [])];
     input.value = "";
     if (files.length) handler(files);
   });
   return h("div", { class: `dz hs-card${o.compact ? " dz--compact" : ""}`, attrs: { "data-testid": "dropzone" } },
+    o.compact ? null : h("span", { class: "dz__ico", attrs: { "aria-hidden": "true" } }),
     h("div", { class: "dz__text" },
       h("p", { class: "dz__title", text: o.title ?? "Drop PDFs or images here" }),
-      h("p", { class: "dz__hint", text: o.hint ?? "They stay on this device." })),
+      h("p", { class: "dz__hint", text: o.hint ?? "They stay on this device." }),
+      o.extra),
     input,
-    btn(o.label ?? "Choose files", () => input.click(), { class: "hs-btn", attrs: { "data-testid": "choose-files" } }));
+    h("div", { class: "dz__acts" }, btn(o.label ?? "Choose files", () => input.click(), { class: "hs-btn", attrs: { "data-testid": "choose-files" } }), o.actions));
 }

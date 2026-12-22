@@ -57,7 +57,7 @@ test.describe("M2 tools", () => {
     await page.getByTestId("file-down").first().click();
     await expect(page.getByTestId("file-row").first()).toContainText("wide-40x20.png");
     await page.getByTestId("size-a4").check();
-    await page.getByTestId("orient-select").selectOption("portrait");
+    await page.getByTestId("orient-portrait").check();
     await expect(page.getByTestId("primary-action")).toHaveText("Create PDF from 3 pictures");
     await run(page);
     const pages = await readPdf((await savePdf(page)).bytes);
@@ -66,15 +66,15 @@ test.describe("M2 tools", () => {
   });
 
   test("A-COR-4 A-E2E-1 PDF to images: three pages make a zip of PNGs at the right size", async ({ page }) => {
-    await loadApp(page, "/#/pdf-to-images");
+    await loadApp(page, "/#/convert?to=images");
     await add(page, corpus("plain-3p"));
     await readyRows(page, 1);
     await page.getByTestId("dpi-72").check();
-    await expect(page.getByTestId("primary-action")).toHaveText("Save 3 pages as pictures");
+    await expect(page.getByTestId("primary-action")).toHaveText("Convert 3 pages to images");
     await run(page);
     await expect(page.getByTestId("result-row")).toHaveCount(3);
     const dl = await downloadAndCheck(page, () => page.getByTestId("download-zip").click());
-    expect(dl.name).toBe("plain-3p-pdf-to-images.zip");
+    expect(dl.name).toBe("plain-3p-convert.zip");
     const files = unzipSync(new Uint8Array(dl.bytes));
     expect(Object.keys(files).sort()).toEqual(["plain-3p-page-1.png", "plain-3p-page-2.png", "plain-3p-page-3.png"]);
     for (const b of Object.values(files)) {
@@ -86,14 +86,14 @@ test.describe("M2 tools", () => {
   });
 
   test("A-COR-4 A-E2E-1 PDF to images: JPG at 150 dpi for pages 2-3", async ({ page }) => {
-    await loadApp(page, "/#/pdf-to-images");
+    await loadApp(page, "/#/convert?to=images");
     await add(page, corpus("plain-3p"));
     await readyRows(page, 1);
     await page.getByTestId("format-jpeg").check();
     await expect(page.getByTestId("quality-input")).toBeVisible();
     await page.getByTestId("pages-range").check();
     await page.getByTestId("pages-input").fill("2-3");
-    await expect(page.getByTestId("primary-action")).toHaveText("Save 2 pages as pictures");
+    await expect(page.getByTestId("primary-action")).toHaveText("Convert 2 pages to images");
     await run(page);
     await expect(page.getByTestId("result-row")).toHaveCount(2);
     const dl = await downloadAndCheck(page, () => page.getByTestId("result-row").first().getByTestId("result-download").click());
@@ -105,7 +105,7 @@ test.describe("M2 tools", () => {
   });
 
   test("A-E2E-1 PDF to images warns before many pages at 300 dpi", async ({ page }) => {
-    await loadApp(page, "/#/pdf-to-images");
+    await loadApp(page, "/#/convert?to=images");
     await add(page, corpus("text-500p"));
     await readyRows(page, 1);
     await expect(page.getByTestId("warnings")).toHaveText("");
@@ -148,7 +148,7 @@ test.describe("M2 tools", () => {
     await add(page, corpus("plain-3p"));
     await readyRows(page, 1);
     await page.getByTestId("pos-top-right").check();
-    await page.getByTestId("format-select").selectOption("Page {n} of {total}");
+    await page.getByTestId("format-Page {n} of {total}").check();
     await expect(page.getByTestId("primary-action")).toHaveText("Add page numbers");
     await run(page);
     const dl = await savePdf(page);
@@ -179,7 +179,7 @@ test.describe("M2 tools", () => {
     await readyRows(page, 1);
     await page.getByTestId("pages-range").check();
     await page.getByTestId("pages-input").fill("2-3");
-    await page.getByTestId("format-select").selectOption("{n} / {total}");
+    await page.getByTestId("format-{n} / {total}").check();
     await run(page);
     const pages = await readPdf((await savePdf(page)).bytes);
     expect(pages[0].text).not.toMatch(/\d \/ \d/);
@@ -308,7 +308,7 @@ const loaded = (route: string, ...files: string[]) => async (page: Page) => {
 };
 const VIEWS: { name: string; open: (page: Page) => Promise<void> }[] = [
   { name: "images-to-pdf", open: loaded("/#/images-to-pdf", image("exif6-40x20.jpg"), image("wide-40x20.png")) },
-  { name: "pdf-to-images", open: loaded("/#/pdf-to-images", corpus("plain-3p")) },
+  { name: "pdf-to-images", open: loaded("/#/convert?to=images", corpus("plain-3p")) },
   { name: "compress", open: loaded("/#/compress", corpus("plain-3p")) },
   { name: "page-numbers", open: loaded("/#/page-numbers", corpus("plain-3p")) },
   { name: "watermark", open: loaded("/#/watermark", corpus("plain-3p")) },
