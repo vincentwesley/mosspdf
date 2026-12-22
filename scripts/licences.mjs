@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const ALLOWED = new Set(["MIT", "ISC", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "0BSD", "CC0-1.0", "OFL-1.1"]);
+// Weak copyleft allowed per package only: shipped unmodified, with the licence text and a source link (MPL-2.0 s3.2).
+const ALLOWED_FOR = { "web-ifc": "MPL-2.0" };
 const lock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8"));
 const notices = readFileSync(join(root, "THIRD_PARTY_NOTICES.md"), "utf8");
 
@@ -23,7 +25,7 @@ for (const [p, v] of prod) {
   const raw = v.license ?? meta.license ?? meta.licenses;
   const lic = typeof raw === "string" ? raw : raw?.type ?? (Array.isArray(raw) ? raw.map((l) => l.type).join(" OR ") : "");
   const problems = [];
-  if (!lic || !ok(lic)) problems.push(`licence "${lic || "none"}" not allowed`);
+  if (!lic || !(ok(lic) || ALLOWED_FOR[name] === lic)) problems.push(`licence "${lic || "none"}" not allowed`);
   if (!notices.includes(name)) problems.push("missing from THIRD_PARTY_NOTICES.md");
   console.log(`${problems.length ? "FAIL" : "ok  "} ${name} (${lic})${problems.length ? ": " + problems.join("; ") : ""}`);
   bad += problems.length ? 1 : 0;

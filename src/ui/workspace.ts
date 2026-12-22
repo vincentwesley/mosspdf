@@ -18,6 +18,7 @@ import { fileList } from "./filelist";
 import { newItem, pageGrid } from "./pagegrid";
 import { canShareResult, saveResult, saveZip, shareResult } from "./download";
 import { toolBox } from "./toolicons";
+import { icon } from "./icons";
 import { benchBar, benchId } from "./benchbar";
 import { previewFor, type Preview } from "./preview";
 import { tray } from "./tray";
@@ -106,7 +107,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     }
     void store.add(list, kind).then(() => {
       if (tool.accepts !== "pdf-pair" || ofKind().length <= 2) return;
-      store.notice = "MossPDF compares two PDFs at a time. Kept the two newest.";
+      store.notice = "MossPDF compares two PDFs at a time. Kept the two newest."; store.noticeLink = null;
       ofKind().slice(0, -2).forEach((f) => store.remove(f.id));
     });
   };
@@ -154,12 +155,11 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
   const kbd = h("details", { class: "kbd", attrs: { "data-testid": "kbd-help" } },
     h("summary", { text: "Keyboard shortcuts" }),
     h("ul", {}, ...[
-      "Tab moves between pages.",
-      "Space previews the focused page. Arrow keys then show the next or previous page, and Esc closes it.",
-      "Alt plus an arrow key moves the focused page.",
+      "Tab moves between pages. Click or Enter opens the page large; arrows, + and − move and zoom there.",
+      "Space selects or unselects the focused page. Shift plus an arrow key extends the selection.",
+      "Alt plus an arrow key moves the focused page, or every selected page.",
       "Delete removes the focused page.",
       "Ctrl+A selects every page. R turns the selected or focused page right, Shift+R left.",
-      "Enter selects or unselects the focused page.",
       "Ctrl+S saves the result, Ctrl+Z undoes the last step, / searches tools, Esc goes back home.",
     ].map((t) => h("li", { text: t }))));
   const grid = gridOpts ? pageGrid({
@@ -191,7 +191,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     memBox.hidden = true;
     tip.hidden = multi || !!tool.noFiles || ofKind().length < 2; // only when more than one PDF was added to a one-file tool
     notice.hidden = !store.notice;
-    notice.textContent = store.notice;
+    notice.replaceChildren(store.notice, ...(store.notice && store.noticeLink ? [" ", h("a", { href: store.noticeLink.href, text: `${store.noticeLink.text}.`, attrs: { "data-testid": "notice-link" } })] : []));
     const has = !!tool.noFiles || ofKind().length > 0;
     syncItems();
     warnBox.replaceChildren(...(tool.warnings?.(ctx) ?? []).map((t) => h("p", { class: "hs-banner hs-banner--warn", text: t, attrs: { role: "note" } })));
@@ -223,6 +223,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     dz.hidden = !!tool.noFiles || ofKind().length > 0;
     fl.el.hidden = !!tool.noFiles || (single && ofKind().length > 0 && ofKind().every((f) => f.status === "ready")); // the bench bar shows a ready single file
     bar.hidden = !has;
+    bar.classList.toggle("is-busy", busy);
     resultBox.hidden = results.length === 0;
   }
 
@@ -339,7 +340,8 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     const zipName = `${stem(ctx.file?.name ?? "mosspdf")}-${tool.zipSuffix ?? tool.id}.zip`;
     prev = previewFor(results);
     resultBox.append(
-      h("h2", { id: "res-h", text: results.length > 1 ? `Done. ${results.length} files are ready.` : "Done. Your file is ready.", attrs: { tabindex: -1 } }),
+      h("div", { class: "res__head" }, h("span", { class: "res__ok" }, icon("check")),
+        h("h2", { id: "res-h", text: results.length > 1 ? `Done. ${results.length} files are ready.` : "Done. Your file is ready.", attrs: { tabindex: -1 } })),
       ...(tool.summary ? [h("p", { class: "res__sum", text: tool.summary(ctx), attrs: { "data-testid": "result-summary" } })] : inBytes && allPdf ? [h("p", { class: "res__sum", text: `${fmtSize(inBytes)} → ${fmtSize(outBytes)}. ${change}`.trim(), attrs: { "data-testid": "result-summary" } })] : []),
       prev,
       h("ul", { class: "outs", attrs: { role: "list" } }, ...results.map((r) =>
