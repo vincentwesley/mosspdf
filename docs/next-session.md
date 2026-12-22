@@ -7,6 +7,13 @@
 
 > Update at the end of any session that changed state. Keep it lean.
 
+## Status
+- Status: In review
+- Updated: 2026-12-21
+- This session: large-model check of IFC to PDF (draft PR into the IFC branch, #38). A 61 MB model (24 storeys, 59,424 elements, 5,400 rooms, made by `scripts/cad/make-large-ifc.py`) took about 3 minutes to lay out because every storey re-meshed the whole model; storey plans now cut only the elements crossing the plane, from the meshes already read: read 10 s, layout 2.5 s, PDF 1.3 s (95 pages), same drawings. Earlier (17 Dec): IFC to PDF itself, notes in `docs/cad-bim-plan.md` section 6.
+- Next step: Vin merges the v3 stack, then the CAD stack from the top down (IFC PR, #37, #36, #35, #34).
+- Waiting on Vin: merges, and the CAD decisions in the Duet Mailbox (home page link, no GPL DWG library).
+
 Continue work on **MossPDF** (repo `vincentwesley/mosspdf`, public). Live: https://mosspdf.pages.dev. Owner handed the project over fully: decide and do, never stop to ask; owner-only items go in `docs/NEEDS-VIN.md`.
 
 ## Status

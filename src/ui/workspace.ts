@@ -107,7 +107,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     }
     void store.add(list, kind).then(() => {
       if (tool.accepts !== "pdf-pair" || ofKind().length <= 2) return;
-      store.notice = "MossPDF compares two PDFs at a time. Kept the two newest.";
+      store.notice = "MossPDF compares two PDFs at a time. Kept the two newest."; store.noticeLink = null;
       ofKind().slice(0, -2).forEach((f) => store.remove(f.id));
     });
   };
@@ -191,7 +191,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     memBox.hidden = true;
     tip.hidden = multi || !!tool.noFiles || ofKind().length < 2; // only when more than one PDF was added to a one-file tool
     notice.hidden = !store.notice;
-    notice.textContent = store.notice;
+    notice.replaceChildren(store.notice, ...(store.notice && store.noticeLink ? [" ", h("a", { href: store.noticeLink.href, text: `${store.noticeLink.text}.`, attrs: { "data-testid": "notice-link" } })] : []));
     const has = !!tool.noFiles || ofKind().length > 0;
     syncItems();
     warnBox.replaceChildren(...(tool.warnings?.(ctx) ?? []).map((t) => h("p", { class: "hs-banner hs-banner--warn", text: t, attrs: { role: "note" } })));

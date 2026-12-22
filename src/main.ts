@@ -1,7 +1,7 @@
 import "./core/netlog"; // start observing requests as early as possible
 import "./style.css";
 import "./credits/credits.js";
-import "./core/engines";
+import { cadRpc, dxfPage, ifcPage, ifcRpc } from "./core/engines";
 import { applyTheme, nextTheme, type Theme } from "./theme";
 import { bootAndSeal, registerEngine, seal } from "./core/seal";
 import { netlog } from "./core/netlog";
@@ -62,17 +62,20 @@ const paintBadge = () => {
 seal.subscribe(paintBadge);
 netlog.subscribe(paintBadge);
 
+/** Plain pages (no tool): privacy, terms, the CAD & BIM page and the DXF and IFC to PDF loaders. They ship in the extras chunk below. */
+const PAGES = ["privacy", "terms", "cad", "dxf-to-pdf", "ifc-to-pdf"];
+
 // ---- dialogs, pages and the command palette: one lazy chunk, imported before the seal (an engine entry below) ----
 type Overlay = { dialog: HTMLDialogElement; open: (opener: HTMLElement) => void };
 let privacy: Overlay, settings: Overlay, palette: { open(opener?: HTMLElement): void };
-let pages: { privacyPage: typeof import("./ui/privacy-ui").privacyPage; termsPage: typeof import("./ui/privacy-ui").termsPage } | undefined;
+let pages: { privacyPage: typeof import("./ui/privacy-ui").privacyPage; termsPage: typeof import("./ui/privacy-ui").termsPage; cadPage: typeof import("./ui/cad-hub").cadPage; converterLoader: typeof import("./ui/cad-hub").converterLoader } | undefined;
 const searchBtn = document.querySelector<HTMLButtonElement>("#palette-btn")!;
 searchBtn.querySelector("kbd")!.textContent = `${MOD} K`;
-const extrasReady = Promise.all([import("./ui/privacy-ui"), import("./ui/settings"), import("./ui/palette"), import("./brand/logo-resize")]).then(([p, s, k]) => {
+const extrasReady = Promise.all([import("./ui/privacy-ui"), import("./ui/settings"), import("./ui/palette"), import("./ui/cad-hub"), import("./brand/logo-resize")]).then(([p, s, k, c]) => {
   privacy = p.privacyDialog(); settings = s.settingsDialog();
   document.body.append(privacy.dialog, settings.dialog);
-  pages = p;
-  if (["privacy", "terms"].includes(routeOf(location.hash))) render(); // opened by link before the chunk landed
+  pages = { privacyPage: p.privacyPage, termsPage: p.termsPage, cadPage: c.cadPage, converterLoader: c.converterLoader };
+  if (PAGES.includes(routeOf(location.hash))) render(); // opened by link before the chunk landed
   palette = k.initPalette({ switchTheme: () => btn.click(), openPrivacy: (o) => privacy.open(o), openSettings: (o) => settings.open(o) });
 });
 const whenReady = (f: () => void) => void extrasReady.then(f); // a click before the chunk lands waits for it
@@ -105,6 +108,11 @@ function resolve(): { el: HTMLElement; destroy: () => void } {
   const view = (v: string, r: { el: HTMLElement; destroy: () => void }) => { document.body.dataset.view = v; return r; }; // the credits card shows on home only (shell.css)
   if (pages && route === "privacy") return view("page", pages.privacyPage());
   if (pages && route === "terms") return view("page", pages.termsPage());
+  if (pages && route === "cad") return view("page", pages.cadPage((h) => { location.hash = h; }));
+  if (route === "dxf-to-pdf" && cadRpc && dxfPage) return view("page", dxfPage(cadRpc));
+  if (pages && route === "dxf-to-pdf") return view("page", pages.converterLoader("dxf"));
+  if (route === "ifc-to-pdf" && ifcRpc && ifcPage) return view("page", ifcPage(ifcRpc));
+  if (pages && route === "ifc-to-pdf") return view("page", pages.converterLoader("ifc"));
   const tool = defs?.get(route);
   if (tool) return view("tool", workspace(tool));
   return view("home", homeView((h) => { location.hash = h; }, { get defs() { return defs; }, get benchBar() { return benchBar; } })); // getters: the tool chunk may land after home first draws
@@ -134,6 +142,7 @@ function render(): void {
   } else swap();
 }
 addEventListener("hashchange", render);
+addEventListener("mosspdf:cad-ready", () => { if (["dxf-to-pdf", "ifc-to-pdf"].includes(routeOf(location.hash))) render(); }); // a converter landed after its loader drew
 
 // Files opened from the operating system (manifest file_handlers): load them, then show the home workbench.
 interface LaunchParams { files?: { getFile(): Promise<File> }[] }
