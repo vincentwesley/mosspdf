@@ -1,9 +1,9 @@
 ## Status
 - Status: In review
-- Updated: 2026-12-11
-- This session: fixed the Firefox e2e failure that kept CI red on main since 2026-11-26 (logo drag-hint test reloaded before the Caveat font finished loading; Firefox logs the aborted download as a console error). Test-only change, PR open.
-- Next step: merge the CI fix PR, then decide on PR #27 (v3) and PR #28 (security deps).
-- Waiting on Vin: review and merge the CI fix PR.
+- Updated: 2026-12-22
+- This session: added `.github/workflows/release.yml` (draft PR), so v3.0.0 ships from GitHub's cloud with no local clone: Actions > Release > Run workflow on main checks, deploys to Cloudflare Pages, runs smoke:prod, builds the zip, tags and creates the GitHub release. Earlier today: v3 (#27) and the CAD stack (#41) merged into main.
+- Next step: Vin merges the release workflow PR, adds the two Cloudflare secrets, then runs Release from the Actions tab.
+- Waiting on Vin: merge the workflow PR; repository secrets CLOUDFLARE_API_TOKEN (Cloudflare Pages: Edit only) and CLOUDFLARE_ACCOUNT_ID; then Run workflow.
 
 > Update at the end of any session that changed state. Keep it lean.
 
@@ -28,7 +28,8 @@ Continue work on **MossPDF** (repo `vincentwesley/mosspdf`, public). Live: https
 2. Node 24. If `node_modules` is missing: `npm ci --ignore-scripts`, then `npm run pw -- install chromium firefox webkit` (npm ci wipes the project-local browsers).
 
 ## How to work here
-- **Ship flow** (allowed without asking): branch → builders (worktrees for parallel work) → review → `code-review` low + security review (if user input, network, CSP) → `ALLOW_ACTIONS=1 git push` → `gh pr create --body-file` → wait for CI (`gh pr checks N --watch`; right after push it can report "no checks"/pending, so wait ~60 s first) → `gh pr merge N --squash` → `npm run deploy` → `npm run smoke:prod` → `npm run release` → `git tag -a vX.Y.Z` + push tag → `gh release create vX.Y.Z release/mosspdf-vX.Y.Z.zip --notes-file` → update CHANGELOG/HANDOVER/this file → docs-only push with `[skip ci]`.
+- **Cloud ship (no clone):** merge to main, then Actions > Release > Run workflow (branch main), or push a `v*` tag on main that matches package.json. It runs check, budgets, licences, `npm run deploy`, waits for the live page, `smoke:prod`, `npm run release`, an annotated tag and `gh release create`. Needs repo secrets `CLOUDFLARE_API_TOKEN` (Account > Cloudflare Pages > Edit) and `CLOUDFLARE_ACCOUNT_ID`. It stops before deploying if the tag points elsewhere or the release exists.
+- **Ship flow** (local, allowed without asking): branch → builders (worktrees for parallel work) → review → `code-review` low + security review (if user input, network, CSP) → `ALLOW_ACTIONS=1 git push` → `gh pr create --body-file` → wait for CI (`gh pr checks N --watch`; right after push it can report "no checks"/pending, so wait ~60 s first) → `gh pr merge N --squash` → `npm run deploy` → `npm run smoke:prod` → `npm run release` → `git tag -a vX.Y.Z` + push tag → `gh release create vX.Y.Z release/mosspdf-vX.Y.Z.zip --notes-file` → update CHANGELOG/HANDOVER/this file → docs-only push with `[skip ci]`.
 - Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`; PR bodies end with the Claude Code line. Identity: `vincentwesley` noreply. Never force-push or rewrite main.
 - **Deploy**: classic Cloudflare Pages project `mosspdf` (`wrangler pages deploy dist --project-name mosspdf --branch main`, D23). Never pass `--force` again. Local e2e serves dist with `wrangler dev -c scripts/wrangler.dev.jsonc` (config kept out of the root on purpose). Old workers.dev addresses are redirect Workers (outside the repo).
 - **Checks**: `npm run check` (typecheck, lint, unit, build), `npm run check:budgets`, `npm run licences`; e2e per touched spec, always with a cap and your own port: `PH_PORT=48xx timeout 1300 npm run test:e2e -- <spec> --project=chromium --project=webkit --global-timeout=1200000`. Local config already caps: 2 workers on Windows, 60 s per test, 40 min globalTimeout, and `scripts/pw.mjs` kills the whole tree (wrangler, workerd, browsers) on exit/Ctrl-C and after a 50 min watchdog (`PW_WATCHDOG_MIN`). Full 5-project matrix runs in CI. Screenshots: `e2e/screens.spec.ts` writes `qa-output/screens/`.

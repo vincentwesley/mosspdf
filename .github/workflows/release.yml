@@ -1,0 +1,181 @@
+# Ship a release from the cloud, so nothing has to be cloned to a PC:
+# check -> deploy to Cloudflare Pages -> smoke:prod -> release zip -> tag vX.Y.Z -> GitHub release.
+#
+# Start it from the Actions tab (Release > Run workflow, branch main), or push a v* tag
+# that points at a commit on main. The version comes from package.json; a v* tag must match it.
+# It never overwrites: if the tag points elsewhere or the release already exists, it stops before deploying.
+#
+# Repository secrets it needs (Settings > Secrets and variables > Actions):
+#   CLOUDFLARE_API_TOKEN   a Cloudflare API token limited to "Account > Cloudflare Pages > Edit"
+#   CLOUDFLARE_ACCOUNT_ID  the Cloudflare account that owns the "mosspdf" Pages project
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check before shipping
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag_exists: ${{ steps.version.outputs.tag_exists }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Version, branch and tag checks
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./package.json").version')
+          tag="v$version"
+          echo "Version $version, commit $GITHUB_SHA"
+          if [ "$EVENT_NAME" = workflow_dispatch ] && [ "$REF" != refs/heads/main ]; then
+            echo "::error::Run this workflow from the main branch (picked: $REF_NAME)."; exit 1
+          fi
+          if [ "$EVENT_NAME" = push ] && [ "$REF_NAME" != "$tag" ]; then
+            echo "::error::Tag $REF_NAME does not match package.json version $version (expected $tag)."; exit 1
+          fi
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Commit $GITHUB_SHA is not on main."; exit 1
+          fi
+          tag_exists=false
+          if tag_sha=$(git rev-parse -q --verify "refs/tags/$tag^{commit}"); then
+            if [ "$tag_sha" != "$GITHUB_SHA" ]; then
+              echo "::error::Tag $tag already exists on another commit ($tag_sha). Bump the version in package.json instead."; exit 1
+            fi
+            tag_exists=true
+          fi
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::GitHub release $tag already exists. Nothing to do."; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag_exists=$tag_exists" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Install qpdf
+        run: sudo apt-get update -q && sudo apt-get install -y qpdf
+      - run: npm run check
+      - run: npm run check:budgets
+      - run: npm run licences
+
+  ship:
+    name: Deploy, smoke test and release
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: production
+      url: https://mosspdf.pages.dev
+    permissions:
+      contents: write # only for the tag and the GitHub release in the last two steps
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Install qpdf
+        run: sudo apt-get update -q && sudo apt-get install -y qpdf
+      - name: Check the Cloudflare secrets are set
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          missing=""
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          if [ -n "$missing" ]; then echo "::error::Add these repository secrets first:$missing"; exit 1; fi
+      - name: Deploy to Cloudflare Pages (build + wrangler pages deploy, project mosspdf, branch main)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npm run deploy
+      - name: Wait until mosspdf.pages.dev serves this build
+        # The page names its hashed main script, so a new build has a new name.
+        run: |
+          asset=$(grep -oE '/assets/[^"]+\.js' dist/index.html | head -n 1)
+          [ -n "$asset" ] || { echo "::error::No /assets/*.js script in dist/index.html"; exit 1; }
+          echo "Waiting for $asset"
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 20 https://mosspdf.pages.dev/ | grep -qF "$asset"; then
+              echo "Live site serves this build."; exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::mosspdf.pages.dev still serves an older page after 5 minutes."; exit 1
+      - name: Install Playwright Chromium
+        timeout-minutes: 25
+        # Same retry as CI: an Ubuntu mirror sometimes stalls the apt part.
+        run: |
+          echo 'Acquire::Retries "5";' | sudo tee /etc/apt/apt.conf.d/80-mosspdf-ci
+          echo 'DPkg::Lock::Timeout "300";' | sudo tee -a /etc/apt/apt.conf.d/80-mosspdf-ci
+          for i in 1 2 3; do
+            timeout 600 npm run pw -- install --with-deps chromium && exit 0
+            echo "browser install attempt $i failed or stalled, retrying"
+            for _ in $(seq 1 60); do pgrep -x apt-get >/dev/null || pgrep -x dpkg >/dev/null || break; sleep 5; done
+            sudo dpkg --configure -a || true
+            sudo apt-get update -q || true
+            sleep 20
+          done
+          exit 1
+      - name: Smoke test the live site
+        run: npm run smoke:prod
+      - name: Build the release zip
+        run: |
+          npm run release
+          test -f "release/mosspdf-v$VERSION.zip"
+      - name: Create the annotated tag
+        if: needs.check.outputs.tag_exists != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag_obj=$(gh api "repos/$GITHUB_REPOSITORY/git/tags" \
+            -f tag="v$VERSION" -f message="MossPDF v$VERSION" -f object="$GITHUB_SHA" -f type=commit \
+            -f 'tagger[name]=vincentwesley' -f 'tagger[email]=221810966+vincentwesley@users.noreply.github.com' \
+            --jq .sha)
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/v$VERSION" -f sha="$tag_obj" >/dev/null
+          echo "Tagged v$VERSION at $GITHUB_SHA"
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" "release/mosspdf-v$VERSION.zip" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "MossPDF v$VERSION" --notes "See CHANGELOG.md"
+      - name: Upload the smoke test report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-release
+          path: playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore
