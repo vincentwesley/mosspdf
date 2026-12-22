@@ -28,19 +28,28 @@ export async function openDoc(bytes: Uint8Array, password?: string): Promise<PDF
   return task.promise;
 }
 
-// At most two renders at once keeps the UI responsive on phones.
+// At most two renders at once keeps the UI responsive on phones. A cancelled job leaves the queue at once.
 let running = 0;
 const waiting: (() => void)[] = [];
-async function slot<T>(fn: () => Promise<T>): Promise<T> {
-  if (running >= 2) await new Promise<void>((r) => waiting.push(r));
+interface Ticket { cancelled?: boolean; leave?: () => void }
+async function slot(fn: () => Promise<void>, t: Ticket): Promise<void> {
+  if (running >= 2) {
+    let removed = false;
+    await new Promise<void>((r) => {
+      waiting.push(r);
+      t.leave = () => { const i = waiting.indexOf(r); if (i >= 0) { waiting.splice(i, 1); removed = true; r(); } };
+    });
+    if (t.cancelled) { if (!removed) waiting.shift()?.(); return; } // woken by a finishing job: pass its slot on
+  }
   running++;
-  try { return await fn(); } finally { running--; waiting.shift()?.(); }
+  try { await fn(); } finally { running--; waiting.shift()?.(); }
 }
 
 /** Draws page `pageNo` (1-based) into `canvas`, `extraRotate` degrees on top of the page's own rotation. */
 export function renderThumb(doc: PDFDocumentProxy, pageNo: number, extraRotate: number, canvas: HTMLCanvasElement, cssWidth: number): { done: Promise<void>; cancel: () => void } {
   let task: RenderTask | undefined;
   let cancelled = false;
+  const ticket: Ticket = {};
   const done = slot(async () => {
     if (cancelled) return;
     const page = await doc.getPage(pageNo);
@@ -54,8 +63,8 @@ export function renderThumb(doc: PDFDocumentProxy, pageNo: number, extraRotate: 
     task = page.render({ canvas, viewport });
     await task.promise;
     page.cleanup();
-  }).catch((e: unknown) => {
+  }, ticket).catch((e: unknown) => {
     if (!(e instanceof Error) || e.name !== "RenderingCancelledException") throw e;
   });
-  return { done, cancel: () => { cancelled = true; task?.cancel(); } };
+  return { done, cancel: () => { cancelled = true; ticket.cancelled = true; ticket.leave?.(); task?.cancel(); } };
 }

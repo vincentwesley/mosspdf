@@ -1,4 +1,4 @@
-// Home: no file -> headline, one drop zone, recent tools, the tool list. With files it becomes the workbench: bench bar, tools suggested for the file, the list with unfit tools dimmed.
+// Home: no file -> headline, one drop zone, popular tools as cards, recent tools, the grouped tool list. With files it becomes the workbench: bench bar, tools suggested for the file, the list with unfit tools dimmed.
 import { isPdfFile, store, type LoadedFile } from "../core/store";
 import { cadKindByName } from "../cad/ext";
 import { handCad } from "../cad/handoff";
@@ -7,7 +7,7 @@ import { CATALOG, TOOLS, type ToolMeta } from "../tools";
 import type { ToolDef } from "../tools/types";
 import { announce, h } from "./dom";
 import { dropzone, setFilesHandler } from "./dropzone";
-import { toolIcon } from "./toolicons";
+import { toolBox } from "./toolicons";
 
 export interface HomeDeps {
   /** Tool modules (loaded before the seal): lets the list dim tools that cannot take the loaded files. */
@@ -45,6 +45,8 @@ async function checkScanned(f: LoadedFile): Promise<void> {
 }
 
 interface Sug { href: string; id: string; why: string }
+/** The six tools most people come for: big cards above the full list on the empty home. */
+const POPULAR = ["merge", "compress", "split", "convert", "sign", "edit"];
 /** Tools worth offering for the loaded files, most relevant first (max 5). */
 export function suggestFor(files: LoadedFile[]): Sug[] {
   const out: Sug[] = [];
@@ -85,12 +87,9 @@ export function homeView(navigate: (hash: string) => void, deps: HomeDeps = {}):
   };
   setFilesHandler(intake);
 
-  // Dropping files on a list item loads them and opens that tool.
-  const item = (t: ToolMeta, files: LoadedFile[]) => {
-    const why = whyNot(deps.defs?.get(t.id), files);
-    const a = h("a", { class: `cat__link${why ? " is-dim" : ""}`, attrs: { href: `#/${t.id}`, "data-testid": `tile-${t.id}`, "data-drop": `Drop to open in ${t.title}`, "aria-describedby": `cat-d-${t.id}` } },
-      h("span", { class: "cat__ico" }, toolIcon(t.id)), h("span", { class: "cat__title", text: t.title }),
-      h("span", { class: "cat__blurb", id: `cat-d-${t.id}`, text: why ? `${why}. ${t.blurb}` : t.blurb }), why ? h("span", { class: "cat__why", text: why, attrs: { "aria-hidden": "true" } }) : null);
+  // Dropping files on a tool link (card or list item) loads them and opens that tool.
+  const droppable = (a: HTMLAnchorElement, t: ToolMeta) => {
+    a.dataset.drop = `Drop to open in ${t.title}`;
     const has = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].includes("Files");
     const over = (e: DragEvent) => { if (has(e)) { e.preventDefault(); e.stopPropagation(); a.classList.add("is-drop"); } };
     a.addEventListener("dragenter", over);
@@ -104,15 +103,28 @@ export function homeView(navigate: (hash: string) => void, deps: HomeDeps = {}):
       const dropped = [...(e.dataTransfer?.files ?? [])];
       if (dropped.length) void store.add(dropped, dropped.some(isPdfFile) ? "pdf" : "any").then(() => navigate(`#/${t.id}`));
     });
-    return h("li", { class: "cat__item" }, a);
+    return a;
   };
+  const item = (t: ToolMeta, files: LoadedFile[]) => {
+    const why = whyNot(deps.defs?.get(t.id), files);
+    const a = h("a", { class: `cat__link${why ? " is-dim" : ""}`, attrs: { href: `#/${t.id}`, "data-testid": `tile-${t.id}`, "aria-describedby": `cat-d-${t.id}` } },
+      toolBox(t.id), h("span", { class: "cat__title", text: t.title }),
+      h("span", { class: "cat__blurb", id: `cat-d-${t.id}`, text: why ? `${why}. ${t.blurb}` : t.blurb }), why ? h("span", { class: "cat__why", text: why, attrs: { "aria-hidden": "true" } }) : null);
+    return h("li", { class: "cat__item" }, droppable(a, t));
+  };
+  /** A large tool card: icon, title and one line (the blurb, or why it is suggested). */
+  const card = (t: ToolMeta, line: string, testid: string, href = `#/${t.id}`, top = false) =>
+    h("li", {}, droppable(h("a", { class: `card${top ? " card--top" : ""}`, attrs: { href, "data-testid": testid } },
+      toolBox(t.id, true), h("span", { class: "card__title", text: t.title }), h("span", { class: "card__line", text: line })), t));
+  const cards = (id: string, title: string, items: Node[], testid?: string) => h("section", { class: "home__cards", attrs: { "aria-labelledby": id, ...(testid ? { "data-testid": testid } : {}) } },
+    h("h2", { id, class: "home__h", text: title }), h("ul", { class: "cards", attrs: { role: "list" } }, ...items));
 
   const catalogue = (files: LoadedFile[]) => {
     const group = (g: (typeof CATALOG)[number], i: number) => h("section", { class: "cat__group", attrs: { "aria-labelledby": `g-${i}` } },
       h("h2", { id: `g-${i}`, class: "cat__h", text: g.name }), h("ul", { class: "cat__list", attrs: { role: "list" } }, ...g.tools.map((t) => item(t, files))));
     const main = CATALOG.filter((g) => g.name !== "Workflows");
     const wf = CATALOG.find((g) => g.name === "Workflows");
-    return h("nav", { class: "cat", attrs: { "aria-label": "All tools" } },
+    return h("nav", { class: "cat", attrs: { "aria-labelledby": "all-h" } }, h("h2", { id: "all-h", class: "home__h", text: "All tools" }),
       h("div", { class: "cat__cols" }, ...main.map((g) => group(g, CATALOG.indexOf(g)))),
       wf ? h("div", { class: "cat__wf" }, group(wf, CATALOG.indexOf(wf))) : null,
       h("p", { class: "cat__more" }, "Working with drawings or building models? ", h("a", { href: "#/cad", text: "CAD & BIM", attrs: { "data-testid": "home-cad" } })));
@@ -120,17 +132,18 @@ export function homeView(navigate: (hash: string) => void, deps: HomeDeps = {}):
 
   const recent = getRecent().map((id) => TOOLS.find((t) => t.id === id)).filter((t): t is ToolMeta => !!t && !t.hidden);
   const recentRow = recent.length ? h("section", { class: "home__recent", attrs: { "aria-labelledby": "recent-h", "data-testid": "recent" } },
-    h("h2", { id: "recent-h", class: "cat__h", text: "Recently used" }),
-    h("ul", { class: "home__recent-list", attrs: { role: "list" } }, ...recent.map((t) => h("li", {}, h("a", { class: "hs-btn hs-btn--secondary", text: t.title, attrs: { href: `#/${t.id}`, "data-testid": `recent-${t.id}` } }))))) : null;
+    h("h2", { id: "recent-h", class: "home__h", text: "Recently used" }),
+    h("ul", { class: "home__recent-list", attrs: { role: "list" } }, ...recent.map((t) => h("li", {}, h("a", { class: "hs-btn hs-btn--secondary", attrs: { href: `#/${t.id}`, "data-testid": `recent-${t.id}` } }, toolBox(t.id), t.title))))) : null;
 
   const el = h("div", { class: "view home" });
   const paint = () => {
     const files = store.files;
     if (!files.length) {
-      const sample = h("button", { class: "home__link", type: "button", text: "Try a sample PDF", attrs: { "data-testid": "sample-pdf" }, on: { click: () => { announce("Loaded a sample PDF."); void store.add([samplePdf()], "pdf"); } } });
+      const sample = h("button", { class: "hs-btn hs-btn--secondary", type: "button", text: "Try a sample PDF", attrs: { "data-testid": "sample-pdf" }, on: { click: () => { announce("Loaded a sample PDF."); void store.add([samplePdf()], "pdf"); } } });
       el.replaceChildren(
         h("header", { class: "home__hero" }, h("h1", { text: "PDF tools that stay on your device.", attrs: { tabindex: -1, "data-testid": "view-heading" } })),
-        h("div", { class: "home__drop" }, dropzone({ hint: "Nothing is uploaded.", extra: h("p", { class: "dz__or" }, "or paste · ", sample) })),
+        h("div", { class: "home__drop" }, dropzone({ hint: "PDFs or pictures. You can also paste a file.", actions: sample })),
+        cards("pop-h", "Popular tools", POPULAR.map((id) => TOOLS.find((t) => t.id === id)).filter((t): t is ToolMeta => !!t).map((t) => card(t, t.blurb, `pop-${t.id}`)), "popular"),
         ...(recentRow ? [recentRow] : []), catalogue(files));
       return;
     }
@@ -138,10 +151,8 @@ export function homeView(navigate: (hash: string) => void, deps: HomeDeps = {}):
     el.replaceChildren(
       h("header", { class: "home__hero home__hero--bench" }, h("h1", { text: files.length > 1 ? "Your files" : "Your file", attrs: { tabindex: -1, "data-testid": "view-heading" } })),
       ...(deps.benchBar ? [deps.benchBar()] : []),
-      ...(sug.length ? [h("section", { class: "home__sug", attrs: { "aria-labelledby": "sug-h", "data-testid": "suggested" } },
-        h("h2", { id: "sug-h", class: "cat__h", text: "Suggested for this file" }),
-        h("ul", { class: "home__sug-list", attrs: { role: "list" } }, ...sug.map((s, i) => h("li", {}, h("a", { class: `hs-btn${i ? " hs-btn--secondary" : ""}`, attrs: { href: s.href, "data-testid": `suggest-${s.id}` } },
-          h("span", { text: TOOLS.find((t) => t.id === s.id)?.title ?? s.id }), h("small", { class: "home__why", text: s.why }))))))] : []),
+      ...(sug.length ? [cards("sug-h", files.length > 1 ? "Suggested for these files" : "Suggested for this file",
+        sug.map((s, i) => { const t = TOOLS.find((x) => x.id === s.id); return t ? card(t, s.why, `suggest-${s.id}`, s.href, i === 0) : null; }).filter((n): n is HTMLLIElement => !!n), "suggested")] : []),
       ...(recentRow ? [recentRow] : []), catalogue(files));
     for (const f of files) if (f.kind === "pdf" && f.status === "ready" && !scanned.has(f.id)) void checkScanned(f).then(() => { if (el.isConnected && scanned.get(f.id)) paint(); });
   };

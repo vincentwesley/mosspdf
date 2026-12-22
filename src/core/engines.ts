@@ -11,6 +11,9 @@ import ocrWasmUrl from "tesseract.js-core/tesseract-core-simd-lstm.wasm?url";
 import pdfjsDataUrl from "virtual:pdfjs-data";
 import opsWorkerUrl from "../workers/ops.worker.ts?worker&url";
 import ocrWorkerUrl from "../workers/ocr.worker.ts?worker&url";
+import cadWorkerUrl from "../workers/cad.worker.ts?worker&url";
+import ifcWorkerUrl from "../workers/ifc.worker.ts?worker&url";
+import ifcWasmUrl from "web-ifc/web-ifc.wasm?url";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.mjs?worker&url";
 import type * as PdfJs from "pdfjs-dist/build/pdf.mjs";
 import { chosenLangs, routeOf } from "./ocrlangs";
@@ -85,6 +88,50 @@ registerEngine({
     await rpc.call("init", { wasm, langs }, { transfer: [wasm.buffer as ArrayBuffer, ...langs.map((l) => l.gz.buffer as ArrayBuffer)] });
     ocrRpc = rpc;
     ocrLangs = codes;
+  },
+});
+
+// CAD (DXF to PDF): the drawing reader and PDF writer run in their own worker, and the page in its own chunk. Like OCR, they load only
+// when the page boots on a CAD route, so the PDF tools never carry them. Booting on the CAD & BIM page loads them too, so a drawing
+// dropped there can go straight to DXF to PDF.
+export const CAD_ROUTES = ["cad", "dxf-to-pdf"];
+/** True when this page load fetches the CAD code (it booted on a CAD route); the code is ready once `cadRpc` is set. */
+export const cadBooted = CAD_ROUTES.includes(bootRoute);
+export let cadRpc: RpcClient | undefined;
+export let dxfPage: typeof import("../cad/dxf-page").dxfPage | undefined;
+/** Starts a converter's worker; resolves once its script runs, i.e. before the seal (D14). */
+async function converter(url: string, wasm?: Promise<Uint8Array>): Promise<RpcClient> {
+  const rpc = new RpcClient(new Worker(scriptUrl(url), { type: "module" })); // the script downloads while the wasm does
+  const bytes = await wasm;
+  await rpc.call("init", { wasm: bytes }, { transfer: bytes ? [bytes.buffer as ArrayBuffer] : [] });
+  return rpc;
+}
+/** Tells main.ts a converter is ready, so a loader on screen gets swapped for the real page. */
+const ready = () => dispatchEvent(new Event("mosspdf:cad-ready"));
+registerEngine({
+  name: "cad",
+  async load() {
+    if (!cadBooted) return;
+    dxfPage = (await import("../cad/dxf-page")).dxfPage;
+    cadRpc = await converter(cadWorkerUrl);
+    ready();
+  },
+});
+
+// IFC to PDF: web-ifc (MPL-2.0) is big, so it gets its own worker and loads only when the page boots on #/ifc-to-pdf, not on the
+// CAD & BIM page. Its wasm is fetched here, before the seal, and handed to the worker, whose CSP blocks every fetch.
+/** True when this page load fetches the IFC code; it is ready once `ifcRpc` is set. */
+export const ifcBooted = bootRoute === "ifc-to-pdf";
+export let ifcRpc: RpcClient | undefined;
+export let ifcPage: typeof import("../cad/ifc-page").ifcPage | undefined;
+registerEngine({
+  name: "ifc",
+  async load() {
+    if (!ifcBooted) return;
+    const [page, rpc] = await Promise.all([import("../cad/ifc-page"), converter(ifcWorkerUrl, fetchBytes(ifcWasmUrl))]);
+    ifcPage = page.ifcPage;
+    ifcRpc = rpc;
+    ready();
   },
 });
 
