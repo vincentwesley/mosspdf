@@ -1,3 +1,10 @@
+## Status
+- Status: In review
+- Updated: 2026-12-11
+- This session: fixed the Firefox e2e failure that kept CI red on main since 2026-11-26 (logo drag-hint test reloaded before the Caveat font finished loading; Firefox logs the aborted download as a console error). Test-only change, PR open.
+- Next step: merge the CI fix PR, then decide on PR #27 (v3) and PR #28 (security deps).
+- Waiting on Vin: review and merge the CI fix PR.
+
 > Update at the end of any session that changed state. Keep it lean.
 
 Continue work on **MossPDF** (repo `vincentwesley/mosspdf`, public). Live: https://mosspdf.pages.dev. Owner handed the project over fully: decide and do, never stop to ask; owner-only items go in `docs/NEEDS-VIN.md`.
@@ -39,3 +46,4 @@ Continue work on **MossPDF** (repo `vincentwesley/mosspdf`, public). Live: https
 - Firefox offline test skipped (setOffline broken with service workers); keyboard-only tests skip on touch projects.
 - Repair uses about 3x the file size in memory (no streaming output in this qpdf build).
 - Logo drag-hint test (`e2e/logo.spec.ts`) is occasionally flaky on webkit (passes on retry).
+- Firefox CI: the photo tool's axe check sometimes crashes the Firefox page ("Page crashed"); it passes on retry, so the job stays green.
