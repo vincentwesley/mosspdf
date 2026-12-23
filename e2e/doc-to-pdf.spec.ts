@@ -97,3 +97,45 @@ test("D-E2E-1 Markdown, HTML and EPUB become PDFs with text, links, tables, pict
   await expect(page.getByTestId("dtp-error")).toHaveText("This EPUB couldn't be opened. It may be damaged, or not an EPUB.");
   await expect(page.getByTestId("primary-action")).toBeDisabled();
 });
+
+test("D-E2E-2 a Word file keeps its headings, lists, links, tables, pictures and page breaks", async ({ page }) => {
+  const w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const p = (text: string, ppr = "", rpr = "") => `<w:p>${ppr ? `<w:pPr>${ppr}</w:pPr>` : ""}<w:r>${rpr ? `<w:rPr>${rpr}</w:rPr>` : ""}<w:t xml:space="preserve">${text}</w:t></w:r></w:p>`;
+  const li = (text: string, numId: number, ilvl = 0) => p(text, `<w:numPr><w:ilvl w:val="${ilvl}"/><w:numId w:val="${numId}"/></w:numPr>`);
+  const body = [
+    p("Quarterly plan", '<w:pStyle w:val="Title"/>'),
+    p("Goals", '<w:pStyle w:val="Heading1"/>'),
+    `<w:p><w:r><w:t xml:space="preserve">Ship the </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>reader</w:t></w:r><w:r><w:t xml:space="preserve"> and read the </w:t></w:r><w:hyperlink r:id="rLink"><w:r><w:t>roadmap</w:t></w:r></w:hyperlink><w:r><w:rPr><w:b w:val="0"/></w:rPr><w:t>.</w:t></w:r></w:p>`,
+    li("First step", 1), li("Second step", 1), li("A detail", 1, 1),
+    li("Bullet point", 2),
+    `<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Owner</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Due</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:p><w:r><w:t>Ana</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Friday</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`,
+    `<w:p><w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:blipFill><a:blip r:embed="rPic"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`,
+    `<w:p><w:r><w:br w:type="page"/></w:r></w:p>`,
+    p("Risks", '<w:pStyle w:val="Heading1"/>'),
+    p("Keep it small.", '<w:pStyle w:val="Quote"/>'),
+  ].join("");
+  const docx = zipSync({
+    "[Content_Types].xml": strToU8('<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>'),
+    "word/document.xml": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${w}><w:body>${body}</w:body></w:document>`),
+    "word/_rels/document.xml.rels": strToU8('<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rLink" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.com/roadmap" TargetMode="External"/><Relationship Id="rPic" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/></Relationships>'),
+    "word/styles.xml": strToU8(`<?xml version="1.0"?><w:styles ${w}><w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/></w:style><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style><w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/></w:style></w:styles>`),
+    "word/numbering.xml": strToU8(`<?xml version="1.0"?><w:numbering ${w}><w:abstractNum w:abstractNumId="10"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/></w:lvl><w:lvl w:ilvl="1"><w:numFmt w:val="lowerLetter"/></w:lvl></w:abstractNum><w:abstractNum w:abstractNumId="20"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="10"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="20"/></w:num></w:numbering>`),
+    "word/media/image1.png": Buffer.from(PNG, "base64"),
+  });
+  await loadApp(page, "/#/doc-to-pdf");
+  await page.getByTestId("dtp-input").setInputFiles({ name: "plan.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: Buffer.from(docx) });
+  await expect(page.getByTestId("dtp-summary")).toHaveText(/^Quarterly plan: \d+ words, 1 picture\.$/);
+  await page.getByTestId("primary-action").click();
+  const dl = await downloadAndCheck(page, () => page.getByTestId("result-download").click());
+  expect(dl.name).toBe("plan.pdf");
+  const r = await read(dl.bytes);
+  expect(r.pages).toBe(2);
+  expect(r.outline).toEqual(["Quarterly plan", "Goals", "Risks"]);
+  expect(r.links).toEqual(["https://example.com/roadmap"]);
+  for (const t of ["1.", "First step", "2.", "a.", "A detail", "Bullet point", "Owner", "Friday"]) expect(r.text).toContain(t);
+  expect(r.images).toBe(1);
+  expect(r.text.indexOf("Risks")).toBeGreaterThan(r.text.indexOf("Friday"));
+
+  await page.getByTestId("dtp-input").setInputFiles({ name: "old.doc", mimeType: "application/msword", buffer: Buffer.from([0xd0, 0xcf, 0x11, 0xe0]) });
+  await expect(page.getByTestId("dtp-error")).toHaveText("Old Word files (.doc) aren't supported. Open it in Word or LibreOffice and save it as .docx first.");
+});

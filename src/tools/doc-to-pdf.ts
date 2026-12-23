@@ -1,4 +1,4 @@
-// Document to PDF (roadmap v4.0 stage 1, D43): an HTML page, a Markdown or text file, or an EPUB book -> a PDF with real text.
+// Document to PDF (roadmap v4.0, D43): a Word (.docx) file, an HTML page, a Markdown or text file, or an EPUB book -> a PDF with real text.
 // The file is read here with the browser's own parser (DOMParser runs no scripts and loads nothing); pictures come only from the
 // file itself (inside the EPUB, or data: URLs in an HTML page). The block model (core/flow.ts) is laid out by ops/flow.ts.
 import { unzipSync } from "fflate";
@@ -11,7 +11,7 @@ import { h, plural } from "../ui/dom";
 import { radioGroup } from "../ui/fields";
 import type { Ctx, ToolDef } from "./types";
 
-const ACCEPT = ".html,.htm,.xhtml,.md,.markdown,.txt,.epub,text/html,text/markdown,text/plain,application/epub+zip";
+const ACCEPT = ".docx,.html,.htm,.xhtml,.md,.markdown,.txt,.epub,text/html,text/markdown,text/plain,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const MAX_FILE = 200 * 1024 * 1024;
 const MAX_UNZIPPED = 400 * 1024 * 1024;
 const SKIP = new Set(["script", "style", "noscript", "template", "head", "title", "meta", "link", "iframe", "object", "embed", "button", "select", "input", "textarea", "form", "canvas", "audio", "video", "math"]);
@@ -183,15 +183,17 @@ async function readHtml(text: string, name: string, xml = false): Promise<Doc> {
 
 const firstHeading = (blocks: Block[]) => { const b = blocks.find((x) => x.t === "h"); return b && "runs" in b ? b.runs.map((r) => r.text).join("").trim() : ""; };
 
-async function readEpub(bytes: Uint8Array, name: string): Promise<Doc> {
+function unzipCapped(bytes: Uint8Array, what: string): Record<string, Uint8Array> {
   let total = 0;
-  let files: Record<string, Uint8Array>;
   try {
-    files = unzipSync(bytes, { filter: (f) => { total += f.originalSize; if (total > MAX_UNZIPPED || f.originalSize > MAX_FILE) throw new PdfError("too-large", "This book is too big to open here."); return true; } });
+    return unzipSync(bytes, { filter: (f) => { total += f.originalSize; if (total > MAX_UNZIPPED || f.originalSize > MAX_FILE) throw new PdfError("too-large", `This ${what} is too big to open here.`); return true; } });
   } catch (e) {
     if (e instanceof PdfError) throw e;
-    throw new PdfError("unsupported", "This EPUB couldn't be opened. It may be damaged, or not an EPUB.");
+    throw new PdfError("unsupported", `This ${what === "book" ? "EPUB" : "Word file"} couldn't be opened. It may be damaged, or not ${what === "book" ? "an EPUB" : "a .docx file"}.`);
   }
+}
+
+async function readEpub(files: Record<string, Uint8Array>, name: string): Promise<Doc> {
   const text = (p: string) => (files[p] ? new TextDecoder().decode(files[p]) : "");
   const opf = opfPath(text("META-INF/container.xml"));
   if (!opf || !files[opf]) throw new PdfError("unsupported", "This EPUB has no table of contents file, so its pages can't be put in order.");
@@ -224,15 +226,168 @@ async function readEpub(bytes: Uint8Array, name: string): Promise<Doc> {
   return { title, input: { title, blocks, images }, chapters: pkg.spine.length, words: words(blocks), skippedPictures: skipped, name };
 }
 
+const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+const kids = (el: Element, local?: string) => [...el.children].filter((c) => !local || c.localName === local);
+const kid = (el: Element | undefined, local: string) => (el ? [...el.children].find((c) => c.localName === local) : undefined);
+const wval = (el: Element | undefined) => el?.getAttributeNS(W, "val") ?? el?.getAttribute("w:val") ?? null;
+const on = (el: Element | undefined) => !!el && !/^(0|false|off|none)$/i.test(wval(el) ?? "1");
+
+/** Word (.docx): paragraphs, headings and quotes by style, lists by numbering, bold / italic / code-font runs, links, tables,
+ * pictures and page breaks. Layout (columns, text boxes, colours, exact fonts) is not kept: the PDF uses the same clean layout as other documents. */
+async function readDocx(files: Record<string, Uint8Array>, name: string): Promise<Doc> {
+  const xml = (p: string) => (files[p] ? inertDocument(new TextDecoder().decode(files[p]), "application/xml") : null);
+  const doc = xml("word/document.xml");
+  const body = doc && [...doc.getElementsByTagNameNS(W, "body")][0];
+  if (!body) throw new PdfError("unsupported", "This Word file couldn't be read: it has no document body.");
+  // relationships: links and pictures
+  const rels = new Map<string, { target: string; external: boolean }>();
+  const relDoc = xml("word/_rels/document.xml.rels");
+  for (const r of relDoc ? [...relDoc.getElementsByTagName("Relationship")] : []) rels.set(r.getAttribute("Id") ?? "", { target: r.getAttribute("Target") ?? "", external: r.getAttribute("TargetMode") === "External" });
+  // styles: heading level, quote, code by style id (names are English in the file, whatever the Word language)
+  const kind = new Map<string, { h?: number; quote?: boolean; code?: boolean; title?: boolean }>();
+  const styles = xml("word/styles.xml");
+  for (const st of styles ? [...styles.getElementsByTagNameNS(W, "style")] : []) {
+    const id = st.getAttributeNS(W, "styleId") ?? "";
+    const nm = (wval(kid(st, "name")) ?? "").toLowerCase();
+    const lvl = wval(kid(kid(st, "pPr"), "outlineLvl"));
+    const hm = /^heading (\d)$/.exec(nm);
+    kind.set(id, { h: hm ? +hm[1] : lvl !== null && +lvl < 6 ? +lvl + 1 : undefined, title: nm === "title", quote: /quote/.test(nm), code: /code|source|preformatted|plain text/.test(nm) });
+  }
+  // numbering: bullet or number per list and level
+  const fmt = new Map<string, string>(); // "numId:ilvl" -> numFmt
+  const numbering = xml("word/numbering.xml");
+  if (numbering) {
+    const abs = new Map<string, Element>();
+    for (const a of numbering.getElementsByTagNameNS(W, "abstractNum")) abs.set(a.getAttributeNS(W, "abstractNumId") ?? "", a);
+    for (const n of numbering.getElementsByTagNameNS(W, "num")) {
+      const a = abs.get(wval(kid(n, "abstractNumId")) ?? "");
+      for (const l of a ? kids(a, "lvl") : []) fmt.set(`${n.getAttributeNS(W, "numId")}:${l.getAttributeNS(W, "ilvl")}`, wval(kid(l, "numFmt")) ?? "bullet");
+    }
+  }
+  const counters = new Map<string, number>();
+  const images: FlowImage[] = [];
+  const seen = new Map<string, number | null>();
+  let skipped = 0;
+  const blocks: Block[] = [];
+  let title = "";
+
+  async function pic(rid: string | null): Promise<number | null> {
+    const rel = rid ? rels.get(rid) : undefined;
+    const p = rel && !rel.external ? joinPath("word/document.xml", rel.target) : null;
+    if (!p || !files[p]) { skipped++; return null; }
+    if (seen.has(p)) return seen.get(p)!;
+    const im = images.length < FLOW_LIMITS.images ? await image(files[p], p) : null;
+    const id = im ? images.push(im) - 1 : null;
+    if (id === null) skipped++;
+    seen.set(p, id);
+    return id;
+  }
+
+  /** The runs of one paragraph; pictures and page breaks inside it come out as their own blocks after it. */
+  async function paragraphRuns(p: Element, codeStyle: boolean): Promise<{ runs: Run[]; after: Block[] }> {
+    const runs: Run[] = [], after: Block[] = [];
+    const walk = async (el: Element, href?: string): Promise<void> => {
+      for (const c of [...el.children]) {
+        const t = c.localName;
+        if (t === "hyperlink") {
+          const rel = rels.get(c.getAttribute("r:id") ?? c.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") ?? "");
+          await walk(c, rel?.external ? rel.target : undefined);
+        } else if (t === "r") {
+          const pr = kid(c, "rPr");
+          const font = kid(pr, "rFonts");
+          const style: Omit<Run, "text"> = { b: on(kid(pr, "b")) || undefined, i: on(kid(pr, "i")) || undefined, code: codeStyle || /courier|consolas|mono/i.test(font?.getAttributeNS(W, "ascii") ?? "") || undefined, href };
+          for (const x of [...c.children]) {
+            const xt = x.localName;
+            if (xt === "t") runs.push({ ...style, text: x.textContent ?? "" });
+            else if (xt === "tab") runs.push({ ...style, text: " " });
+            else if (xt === "br" || xt === "cr") { if (x.getAttributeNS(W, "type") === "page") after.push({ t: "break" }); else runs.push({ ...style, text: " " }); }
+            else if (xt === "drawing" || xt === "pict") {
+              for (const blip of [...x.getElementsByTagName("*")].filter((e) => e.localName === "blip" || e.localName === "imagedata")) {
+                const id = await pic(blip.getAttribute("r:embed") ?? blip.getAttribute("r:id") ?? blip.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "embed"));
+                if (id !== null) after.push({ t: "img", id, alt: "" });
+              }
+            }
+          }
+        } else if (t === "smartTag" || t === "ins" || t === "sdt" || t === "sdtContent" || t === "fldSimple") await walk(c, href);
+      }
+    };
+    await walk(p);
+    return { runs: tidyRuns(runs), after };
+  }
+
+  async function blockOf(el: Element): Promise<void> {
+    if (el.localName === "p") {
+      const pr = kid(el, "pPr");
+      const st = kind.get(wval(kid(pr, "pStyle")) ?? "") ?? {};
+      const outline = wval(kid(pr, "outlineLvl"));
+      const level = st.title ? 1 : st.h ?? (outline !== null && +outline < 6 ? +outline + 1 : undefined);
+      const { runs, after } = await paragraphRuns(el, !!st.code);
+      const num = kid(pr, "numPr");
+      if (runs.length) {
+        if (level) {
+          blocks.push({ t: "h", level: Math.min(4, Math.max(1, level)) as 1 | 2 | 3 | 4, runs });
+          if (!title && (st.title || level === 1)) title = runs.map((r) => r.text).join("");
+        } else if (num) {
+          const ilvl = Number(wval(kid(num, "ilvl")) ?? 0) || 0, id = wval(kid(num, "numId")) ?? "";
+          const f = fmt.get(`${id}:${ilvl}`) ?? "bullet";
+          for (const k of [...counters.keys()]) if (k.startsWith(`${id}:`) && +k.split(":")[1] > ilvl) counters.delete(k); // a deeper list starts again
+          const n = (counters.get(`${id}:${ilvl}`) ?? 0) + 1;
+          counters.set(`${id}:${ilvl}`, n);
+          const mark = f === "bullet" || f === "none" ? (ilvl % 2 ? "\u2013" : "\u2022") : f === "lowerLetter" ? `${String.fromCharCode(96 + ((n - 1) % 26) + 1)}.` : f === "upperLetter" ? `${String.fromCharCode(64 + ((n - 1) % 26) + 1)}.` : f === "lowerRoman" ? `${roman(n).toLowerCase()}.` : f === "upperRoman" ? `${roman(n)}.` : `${n}.`;
+          blocks.push({ t: "li", depth: Math.min(6, ilvl), mark, runs });
+        } else if (st.code) blocks.push({ t: "pre", text: runs.map((r) => r.text).join("") });
+        else blocks.push({ t: st.quote ? "quote" : "p", runs });
+      }
+      blocks.push(...after);
+      return;
+    }
+    if (el.localName === "tbl") {
+      const rows: Run[][][] = [];
+      for (const tr of kids(el, "tr").slice(0, FLOW_LIMITS.tableRows)) {
+        const cells: Run[][] = [];
+        for (const tc of kids(tr, "tc").slice(0, FLOW_LIMITS.tableCols)) {
+          const runs: Run[] = [];
+          for (const p of kids(tc, "p")) { const r = await paragraphRuns(p, false); if (runs.length && r.runs.length) runs.push({ text: " " }); runs.push(...r.runs); }
+          cells.push(tidyRuns(runs));
+        }
+        rows.push(cells);
+      }
+      if (rows.length) blocks.push({ t: "table", rows });
+      return;
+    }
+    if (el.localName === "sdt" || el.localName === "sdtContent") for (const c of [...el.children]) await blockOf(c);
+  }
+
+  for (const el of [...body.children]) await blockOf(el);
+  const core = xml("docProps/core.xml");
+  const t = core ? [...core.getElementsByTagName("*")].find((e) => e.localName === "title")?.textContent?.trim() : "";
+  const docTitle = t || title.trim() || name.replace(/\.[^.]+$/, "");
+  return { title: docTitle, input: { title: docTitle, blocks, images }, chapters: 1, words: words(blocks), skippedPictures: skipped, name };
+}
+
+function roman(n: number): string {
+  const r: [number, string][] = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+  let out = "";
+  for (const [v, s] of r) while (n >= v) { out += s; n -= v; }
+  return out || "0";
+}
+
 async function readFile(f: File): Promise<Doc> {
   if (f.size > MAX_FILE) throw new PdfError("too-large", "This file is too big to convert here (200 MB at most).");
   const bytes = new Uint8Array(await f.arrayBuffer());
   const ext = /\.([a-z0-9]+)$/i.exec(f.name)?.[1]?.toLowerCase() ?? "";
-  if (ext === "epub" || f.type === "application/epub+zip" || (bytes[0] === 0x50 && bytes[1] === 0x4b)) return readEpub(bytes, f.name);
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b || ["epub", "docx"].includes(ext)) {
+    const word = ext === "docx" || /wordprocessingml/.test(f.type);
+    const files = unzipCapped(bytes, word ? "document" : "book");
+    if (files["word/document.xml"]) return readDocx(files, f.name);
+    if (word) throw new PdfError("unsupported", "This Word file couldn't be opened. It may be damaged, or not a .docx file (old .doc files aren't supported; save it as .docx first).");
+    return readEpub(files, f.name);
+  }
+  if (ext === "doc") throw new PdfError("unsupported", "Old Word files (.doc) aren't supported. Open it in Word or LibreOffice and save it as .docx first.");
   const text = new TextDecoder().decode(bytes);
   if (["md", "markdown", "txt"].includes(ext) || /markdown|text\/plain/.test(f.type)) return readHtml(`<body>${ext === "txt" ? plainToHtml(text) : mdToHtml(text)}</body>`, f.name);
   if (["html", "htm", "xhtml"].includes(ext) || /html/.test(f.type) || /^\s*</.test(text)) return readHtml(text, f.name, ext === "xhtml");
-  throw new PdfError("unsupported", `"${f.name}" isn't an HTML, Markdown, text or EPUB file.`);
+  throw new PdfError("unsupported", `"${f.name}" isn't a Word (.docx), HTML, Markdown, text or EPUB file.`);
 }
 
 /** Plain text: each blank-line-separated part is a paragraph; single line breaks stay as spaces. */
@@ -267,7 +422,7 @@ const ui = (ctx: Ctx) => ctx.local(() => {
     el: h("div", { class: "stampopts dtp", attrs: { "data-output": "" } }, // the file chooser lives here, so the options stay open after a result
       h("div", { class: "dtp-pick" },
         h("button", { class: "hs-btn", type: "button", text: "Choose a file", attrs: { "data-testid": "dtp-choose" }, on: { click: () => input.click() } }), input,
-        h("p", { class: "dtp-hint", text: "HTML page (.html), Markdown (.md), text (.txt) or ebook (.epub, without DRM). You can also drop it here." })),
+        h("p", { class: "dtp-hint", text: "Word (.docx), HTML page (.html), Markdown (.md), text (.txt) or ebook (.epub, without DRM). You can also drop it here." })),
       summary, err,
       h("details", { class: "dtp-more" }, h("summary", { text: "Or paste Markdown or text" }), h("label", { class: "field" }, h("span", { class: "field__label", text: "Text to turn into a PDF" }), paste))),
   };
@@ -276,9 +431,9 @@ const ui = (ctx: Ctx) => ctx.local(() => {
 });
 
 export const docToPdf: ToolDef = {
-  id: "doc-to-pdf", title: "Document to PDF", heading: "Turn a web page, ebook or Markdown into a PDF", group: "Convert",
-  blurb: "Web pages, ebooks or Markdown to PDF.",
-  lede: "Choose an HTML page, a Markdown or text file, or an EPUB book. MossPDF lays it out as a PDF with real, searchable text, clickable links and a bookmark for each heading. It all happens on this device.",
+  id: "doc-to-pdf", title: "Document to PDF", heading: "Turn a Word file, web page, ebook or Markdown into a PDF", group: "Convert",
+  blurb: "Word, web pages, ebooks or Markdown to PDF.",
+  lede: "Choose a Word document, an HTML page, a Markdown or text file, or an EPUB book. MossPDF lays it out as a PDF with real, searchable text, clickable links and a bookmark for each heading. It all happens on this device.",
   how: "Choose a file, pick a page and text size, then save the PDF.",
   accepts: "pdf", noFiles: true,
   next: ["compress", "page-numbers", "password", "sign"],
