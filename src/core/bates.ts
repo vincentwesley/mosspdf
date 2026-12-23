@@ -9,7 +9,8 @@ export interface BatesOpts {
   /** Number on the first page of the first file (0 or more). */
   start: number;
 }
-export const BATES_MAX_AFFIX = 40, BATES_MAX_DIGITS = 12;
+const BATES_MAX_AFFIX = 40;
+export const BATES_MAX_DIGITS = 12;
 
 export const batesText = (o: BatesOpts, n: number) => `${o.prefix}${String(n).padStart(o.digits, "0")}${o.suffix}`;
 

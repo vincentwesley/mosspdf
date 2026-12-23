@@ -9,7 +9,7 @@ Ranked by user value against effort, keeping MossPDF's rules: everything runs on
 | v3.3 | **Phone scan** (built 2026-12-23 as Scan to PDF, D42; no OpenCV needed) | Camera → find the page edges → straighten → clean up → multi-page PDF → optional OCR | L | OpenCV.js is a few MB: load it only when Scan is used, like the OCR languages |
 | v3.4 | **Save back to the same file** (built 2026-12-23, D44) + small wins | Chromium: Save overwrites the opened file (download fallback elsewhere); Bates numbers across files (built 2026-12-23, D45, docs/bates-plan.md); better table detection in PDF → Excel | S | Chromium only |
 | v4.0 | **Word, HTML, EPUB → PDF** (built 2026-12-23 as Document to PDF, D43: Word .docx, HTML, Markdown, text, EPUB) | The most-wanted missing conversion. Stage 1: HTML/EPUB. Stage 2: DOCX via a DOCX→HTML parser | L | layout fidelity; full LibreOffice WASM (150 MB+) is too heavy, skip it |
-| v4.1 | **Check signatures** | Opens a signed PDF and says whether it changed after signing, and who signed | S–M | needs a security review |
+| v4.1 | **Check signatures** (built 2026-12-23, D46) | Opens a signed PDF and says whether it changed after signing, and who signed | S–M | needs a security review |
 | v4.2 | **On-device translate** | Side-by-side translation using Chrome's built-in Translator (desktop Chrome only, hidden elsewhere) | M | Chrome downloads its own model; seal and privacy wording need care |
 | later | **UI languages** | Interface in other languages, loaded on demand | M | owner decision (ROADMAP) |
 | later | **Edit existing text in place** | Change words in the PDF itself, where the font allows | XL | embedded fonts often lack the needed letters, so only a limited version |

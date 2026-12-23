@@ -30,6 +30,7 @@ export const TOOLS: ToolMeta[] = [
   { id: "fill", title: "Fill forms", blurb: "Fill in a PDF form.", group: "Fill and sign", aka: ["form", "fillable"], next: ["sign", "flatten", "compress", "password"] },
   { id: "create-form", title: "Create form", blurb: "Add fields people can fill in.", group: "Fill and sign", aka: ["fillable form", "make form"], next: ["fill", "password", "compress"] },
   { id: "sign", title: "Sign", blurb: "Add your signature.", group: "Fill and sign", aka: ["e-sign", "signature", "initial"], remember: false, next: ["flatten", "compress", "password"] },
+  { id: "verify", title: "Check signatures", blurb: "See who signed and if it changed.", group: "Fill and sign", aka: ["verify signature", "digital signature", "certificate"], next: [] },
   { id: "flatten", title: "Flatten PDF", blurb: "Make form fields and notes part of the page.", group: "Fill and sign", aka: ["lock fields", "bake in"], next: ["compress", "password", "sign", "page-numbers", "watermark"] },
   { id: "password", title: "Password", blurb: "Add a password to a PDF, or remove one.", group: "Protect", aka: ["Add password", "Remove password", "Protect", "Unlock", "Unprotect", "encrypt", "decrypt", "lock"], remember: false, next: ["compress", "pages", "sign"] },
   { id: "redact", title: "Redact", blurb: "Remove text, not just cover it.", group: "Protect", aka: ["black out", "censor", "hide text"], remember: false, next: ["compress", "password", "watermark"] },
