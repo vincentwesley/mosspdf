@@ -1,9 +1,9 @@
 ## Status
 - Status: In review
-- Updated: 2026-12-22
-- This session: added `.github/workflows/release.yml` (draft PR), so v3.0.0 ships from GitHub's cloud with no local clone: Actions > Release > Run workflow on main checks, deploys to Cloudflare Pages, runs smoke:prod, builds the zip, tags and creates the GitHub release. Earlier today: v3 (#27) and the CAD stack (#41) merged into main.
-- Next step: Vin merges the release workflow PR, adds the two Cloudflare secrets, then runs Release from the Actions tab.
-- Waiting on Vin: merge the workflow PR; repository secrets CLOUDFLARE_API_TOKEN (Cloudflare Pages: Edit only) and CLOUDFLARE_ACCOUNT_ID; then Run workflow.
+- Updated: 2026-12-23
+- This session: three new tools in one draft PR into main (#44). **Read and annotate** (`#/read`, roadmap v3.2, D41), **Scan to PDF** (`#/scan`, v3.3, D42: photos of pages, edges found on the device, straightened and cleaned), **Document to PDF** (`#/doc-to-pdf`, v4.0, D43: Word .docx, HTML, Markdown, text and EPUB to a PDF with real text, links and bookmarks), plus **Save to the same file** on Chromium (v3.4, D44). Budgets: JS 3300 KB, CSS 84 KB, boot 17.0 KB gzip.
+- Next step: Vin looks at the draft PR and merges it; then the Release workflow ships all three. Save back to the same file is built (D44, Chromium only). Next roadmap items: Bates numbers (needs a plan: it changes how Page numbers runs a batch), check signatures, on-device translate.
+- Waiting on Vin: add the two Cloudflare secrets and run Release (from 22 Dec); review and merge draft #44.
 
 > Update at the end of any session that changed state. Keep it lean.
 

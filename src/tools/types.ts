@@ -76,6 +76,8 @@ export interface ToolDef {
   noFiles?: true;
   /** Show the page grid (reorder, rotate, delete, optionally select). */
   grid?: boolean | GridOpts;
+  /** More buttons in the dropzone beside "Choose files" (Scan: "Take a photo"). */
+  dropActions?(): Node;
   /** Dropzone heading when the default for `accepts` does not fit. */
   dropTitle?: string;
   /** Builds the options panel once per view. Call `ctx.refresh()` when a value changes. */

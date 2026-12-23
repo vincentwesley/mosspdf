@@ -1,12 +1,13 @@
 // Ops worker: self-contained bundle (assets/workers/), served with connect-src 'none'. WASM arrives by message.
 import { serve, Transfer, type Ctx } from "../core/rpc";
-import { addPageNumbers, assemble, compress, imagesToPdf, inspect, merge, readMetadata, split, watermark, writeMetadata } from "../ops";
-import type { CompressLevel, ImageInput, ImagesToPdfOptions, MetadataEdit, PageNumberOptions, WatermarkOptions } from "../ops";
+import { addPageNumbers, assemble, compress, flowToPdf, imagesToPdf, inspect, merge, readMetadata, split, watermark, writeMetadata } from "../ops";
+import type { CompressLevel, FlowOptions, ImageInput, ImagesToPdfOptions, MetadataEdit, PageNumberOptions, WatermarkOptions } from "../ops";
+import type { FlowInput } from "../core/flow";
 import { addTextLayer, cleanCopy, protect, repair, safetyScan, unprotect } from "../ops";
 import type { OcrPage } from "../ops";
-import { compareReport, createForm, editPages, fillForm, readForm, stampPage } from "../ops";
+import { annotate, compareReport, createForm, editPages, fillForm, readForm, stampPage } from "../ops";
 import type { ReportData } from "../core/compare";
-import type { CreateFormInput, EditInput, FormValues, StampInput } from "../ops";
+import type { AnnotInput, CreateFormInput, EditInput, FormValues, StampInput } from "../ops";
 import { redact, accessibilityCheck, rotatePages, cropPages, flatten, nupPages, addBlankPages } from "../ops";
 import { readOutline, setOutline, extractImages } from "../ops";
 import type { ExtractImagesOptions } from "../ops";
@@ -45,6 +46,7 @@ const m4 = {
 
 // Edit PDF
 const edit = {
+  annotate: async ({ file, input, o }: { file: InFile; input: AnnotInput; o: { producerCredit: boolean } }, ctx: Ctx) => out(await annotate(file, input, opts(o, ctx), eng())),
   editPages: async ({ file, input, o }: { file: InFile; input: EditInput; o: { producerCredit: boolean } }, ctx: Ctx) => out(await editPages(file, input, opts(o, ctx), eng())),
 };
 
@@ -87,6 +89,7 @@ serve({
   assemble: async ({ files, pages, name, o }: { files: InFile[]; pages: PageSpec[]; name: string; o: O }, ctx) => out(await assemble(files, pages, name, opts(o, ctx), eng())),
   split: async ({ file, mode, o }: { file: InFile; mode: SplitMode; o: O }, ctx) => out(await split(file, mode, opts(o, ctx), eng())),
   imagesToPdf: async ({ images, options, o }: { images: ImageInput[]; options: ImagesToPdfOptions; o: O }, ctx) => out(await imagesToPdf(images, options, opts(o, ctx))),
+  flowToPdf: async ({ input, options, o }: { input: FlowInput; options: FlowOptions; o: O }, ctx) => { eng(); return out(await flowToPdf(input, options, opts(o, ctx))); },
   compress: async ({ file, level, o }: { file: InFile; level: CompressLevel; o: O }, ctx) => {
     const r = await compress(file, { level }, opts(o, ctx), eng());
     return new Transfer(r, [r.bytes.buffer as ArrayBuffer]);
