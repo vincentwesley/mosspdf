@@ -3,6 +3,7 @@
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+- **Bates numbers** (D45, in Page numbers and headers): choose "Bates numbers", type a prefix (and a suffix if you like), pick the digits and the first number. With several PDFs the numbers carry on from one file to the next (ABC000001 to ABC000057 across three files). Optionally name each file by its range and get an index (.csv) of which file got which numbers. A locked or broken file holds the run, so the numbers never skip.
 - **Save to the same file** (D44, Chrome and Edge): after a tool turns one PDF into one PDF, **Save to <name>** replaces the file you opened, after the browser asks. Undo in the message puts the old contents back. Elsewhere, Download works as before.
 - **Document to PDF** (new tool, D43): choose a Word document (.docx), an HTML page, a Markdown or text file, or an EPUB ebook (without DRM), or paste Markdown, and get a PDF with real, searchable text, headings as bookmarks, clickable links, lists, tables, code and pictures. A4 or Letter, three text sizes. Nothing in the file runs, and nothing is uploaded.
 - **Scan to PDF** (new tool, D42): take photos of paper pages with your phone (or add photos), and MossPDF finds each page's edges, straightens it and evens out the light. Drag a corner, or use the arrow keys, if it's off; turn a page; pick grey, black and white or colour; save one PDF (A4, Letter or the page's own shape). OCR is offered next to make it searchable. Nothing is uploaded.

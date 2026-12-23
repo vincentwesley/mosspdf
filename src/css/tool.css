@@ -85,6 +85,11 @@
 .md__info { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s1) var(--s3); color: var(--fg-muted); font-size: var(--step--1); }
 .md__info dd { margin: 0; overflow-wrap: anywhere; }
 .pos { display: block; }
+.bates { display: grid; gap: var(--s3); min-width: 0; }
+.bates__row { display: grid; grid-template-columns: minmax(0, 16rem) 6rem minmax(0, 16rem); gap: var(--s3); align-items: start; }
+@media (max-width: 30rem) { .bates__row { grid-template-columns: minmax(0, 1fr) 5rem; } .bates__row > :last-child { grid-column: 1 / -1; } }
+.bates__sample { margin: 0; font-family: var(--font-mono); overflow-wrap: anywhere; }
+.bates__sample:empty { display: none; }
 .pos__page { display: grid; grid-template-columns: repeat(3, 3.5rem); grid-template-rows: 3.5rem 2rem 3.5rem; width: fit-content; margin-top: var(--s2); border: 2px solid var(--border); background: var(--bg-elev); }
 .pos__cell { position: relative; display: grid; place-items: center; cursor: pointer; }
 .pos__cell--top-left, .pos__cell--top-center, .pos__cell--top-right { grid-row: 1; align-items: start; padding-top: var(--s2); }

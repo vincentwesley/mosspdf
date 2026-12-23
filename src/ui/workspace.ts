@@ -62,6 +62,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
   let o: CallOptions = {};
   let local: unknown;
   let batchFile: LoadedFile | undefined;
+  let batch: Ctx["batch"];
   let batchNote = "";
   let failed: string[] = [];
   /** Bench id of the working file the last result became (undo and "continue with" use it); "" when the result stands alone. */
@@ -95,6 +96,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     note(text) { jobNote = text; status.textContent = text; },
     call: <T,>(op: string, payload: unknown) => opsRpc.call<T>(op, payload, { ...o }),
     input: toIn,
+    get batch() { return batch; },
   };
 
   // ---- skeleton ----
@@ -262,17 +264,21 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
         for (const [i, f] of list.entries()) {
           if (o.signal?.aborted) throw new PdfError("cancelled", "Cancelled.");
           batchFile = f;
+          batch = { index: i, files: list };
           batchNote = `File ${i + 1} of ${list.length}. `;
           jobNote = `${batchNote}Working…`;
           status.textContent = jobNote;
           prog.removeAttribute("value");
           try { results.push(...await tool.run(ctx)); } catch (e) {
             if (e instanceof PdfError && e.code === "cancelled") throw e;
-            const m = errorMessage(e); // one bad file does not stop the others
-            failed.push(m.includes(f.name) ? m : `"${f.name}": ${m}`);
-          } finally { batchFile = undefined; }
+            const m = errorMessage(e); // one bad file does not stop the others, unless the tool needs every one (Bates numbers)
+            const named = m.includes(f.name) ? m : `"${f.name}": ${m}`;
+            if (tool.batchStrict?.(ctx)) throw new PdfError("unsupported", `${named} Nothing was saved, because the numbers have to run on without gaps. Remove or repair that file and try again.`);
+            failed.push(named);
+          } finally { batchFile = undefined; batch = undefined; }
         }
         if (!results.length) throw new PdfError("unsupported", failed.join(" "));
+        if (tool.afterBatch) results.push(...tool.afterBatch(ctx, results));
       } else results = await tool.run(ctx);
       status.textContent = "";
       if (tool.options && remember) saveOpts(tool.id, opts);
@@ -343,6 +349,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     const single = results.length === 1 && /\.pdf$/i.test(results[0].name);
     const next = single ? nextTools(tool) : [];
     const zipName = `${stem(ctx.file?.name ?? "mosspdf")}-${tool.zipSuffix ?? tool.id}.zip`;
+    const sum = tool.summary?.(ctx) ?? "";
     prev = previewFor(results);
     // Chromium, one PDF in and one PDF out, opened with a file handle: offer to write the result over the original (D44).
     const src = ctx.files.length === 1 ? ctx.files[0] : undefined;
@@ -350,7 +357,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     resultBox.append(
       h("div", { class: "res__head" }, h("span", { class: "res__ok" }, icon("check")),
         h("h2", { id: "res-h", text: results.length > 1 ? `Done. ${results.length} files are ready.` : "Done. Your file is ready.", attrs: { tabindex: -1 } })),
-      ...(tool.summary ? [h("p", { class: "res__sum", text: tool.summary(ctx), attrs: { "data-testid": "result-summary" } })] : inBytes && allPdf ? [h("p", { class: "res__sum", text: `${fmtSize(inBytes)} → ${fmtSize(outBytes)}. ${change}`.trim(), attrs: { "data-testid": "result-summary" } })] : []),
+      ...(sum ? [h("p", { class: "res__sum", text: sum, attrs: { "data-testid": "result-summary" } })] : inBytes && allPdf ? [h("p", { class: "res__sum", text: `${fmtSize(inBytes)} → ${fmtSize(outBytes)}. ${change}`.trim(), attrs: { "data-testid": "result-summary" } })] : []),
       prev,
       h("ul", { class: "outs", attrs: { role: "list" } }, ...results.map((r) =>
         h("li", { class: "out", attrs: { "data-testid": "result-row" } },
