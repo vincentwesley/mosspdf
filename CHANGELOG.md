@@ -3,6 +3,7 @@
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+- **Read and annotate** (new tool, D41): open a PDF to read it here. Find words (Enter for the next match), jump through its contents list, go to a page; highlight, underline or strike through text by dragging over it (the mark follows the words), mark one or all search matches, pin notes and draw with a pen, in four colours, with Undo and Redo. Save writes them as real PDF comments with their own look, so Acrobat, Preview, Chrome and other apps list, show and edit them; nothing on the pages changes. Notes already in the file are listed with a Show button. Everything stays on your device.
 - **IFC to PDF** (CAD & BIM): open an IFC model (IFC2x3, IFC4, IFC4.3) and get a floor plan of each storey, cut at the height you choose, with room names and areas, plus a summary page of storeys, elements and rooms. Runs on your device; the reader (web-ifc, MPL-2.0) loads only on this page. Large models lay out quickly: a 61 MB, 24-storey test model goes from file to a 95-page PDF in about 15 seconds.
 
 v3.1: page viewer, drag sorting, thumbnail sizes, and a design pass.

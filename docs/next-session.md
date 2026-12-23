@@ -1,9 +1,9 @@
 ## Status
 - Status: In review
-- Updated: 2026-12-22
-- This session: added `.github/workflows/release.yml` (draft PR), so v3.0.0 ships from GitHub's cloud with no local clone: Actions > Release > Run workflow on main checks, deploys to Cloudflare Pages, runs smoke:prod, builds the zip, tags and creates the GitHub release. Earlier today: v3 (#27) and the CAD stack (#41) merged into main.
-- Next step: Vin merges the release workflow PR, adds the two Cloudflare secrets, then runs Release from the Actions tab.
-- Waiting on Vin: merge the workflow PR; repository secrets CLOUDFLARE_API_TOKEN (Cloudflare Pages: Edit only) and CLOUDFLARE_ACCOUNT_ID; then Run workflow.
+- Updated: 2026-12-23
+- This session: new tool **Read and annotate** (`#/read`, BIG-ROADMAP v3.2, D41) as a draft PR into main: search with next/previous, contents list, go to page, drag to highlight / underline / strike through text, notes, pen drawing, Undo/Redo, existing comments listed; saved as real PDF annotations with appearance streams (`src/ops/annotate.ts`). JS budget 3200 to 3300 KB.
+- Next step: Vin looks at the draft PR and merges it; then the Release workflow ships it with v3.0.0 (or a 3.1.0).
+- Waiting on Vin: add the two Cloudflare secrets and run Release (from 22 Dec); review and merge the Read and annotate draft PR.
 
 > Update at the end of any session that changed state. Keep it lean.
 

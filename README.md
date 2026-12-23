@@ -8,11 +8,11 @@ Free, private PDF tools that run entirely in your browser. Files never leave you
 
 ## Tools
 
-26 tools and 4 workflows in 6 groups. Every tool also has its own page with a short how-to (for example [/tools/merge/](https://mosspdf.pages.dev/tools/merge/)), and there is a [help page](https://mosspdf.pages.dev/help/).
+27 tools and 4 workflows in 6 groups. Every tool also has its own page with a short how-to (for example [/tools/merge/](https://mosspdf.pages.dev/tools/merge/)), and there is a [help page](https://mosspdf.pages.dev/help/).
 
 - **Pages and files:** merge (with a page grid across files), split (by ranges, every N pages, size or bookmarks), Pages (reorder, rotate, delete, keep selected, insert blank pages, find blank pages), pages per sheet and booklets
 - **Convert:** images to PDF (JPG, PNG, WebP, HEIC where the browser opens it), Convert PDF to Word, Excel or CSV, PowerPoint, Markdown, text or images, extract images
-- **Edit:** edit PDF (text, pictures, white-out, highlight, shapes, undo), page numbers and headers, watermark, crop, bookmarks, metadata
+- **Edit:** read and annotate (find words, contents list, highlight, underline or strike through text, notes and pen drawing, saved as real PDF comments other apps can edit), edit PDF (text, pictures, white-out, highlight, shapes, undo), page numbers and headers, watermark, crop, bookmarks, metadata
 - **Fill and sign:** fill forms, create fillable forms, sign (draw, type or upload; initials, date and text; optionally kept on this device; a visual signature, not a certified one), flatten
 - **Protect:** add or remove a password (only with the correct password), redact (remove text, not just cover it: Singapore NRIC/FIN, phones, emails, addresses, search, hand-drawn boxes), photo clean (EXIF and GPS removal, blur boxes), safety scan with a cleaned copy
 - **Fix and check:** compress, repair, OCR (17 languages, each loaded only when chosen, with scan clean-up), compare (word diff, side by side, pixel overlay, report), accessibility check
@@ -23,9 +23,9 @@ Free, private PDF tools that run entirely in your browser. Files never leave you
 |---|---|---|
 | ![Redact with detected items boxed](docs/media/redact-1280.png) | ![Compare showing changed words](docs/media/compare-changes-1280.png) | ![Sign on a phone](docs/media/sign-375.png) |
 
-| Merge with a page grid | Create a fillable form |
-|---|---|
-| ![Merge showing two files and their pages in one grid](docs/media/merge-pages-1280.png) | ![Create form with a text field and a checkbox placed](docs/media/create-form-1280.png) |
+| Merge with a page grid | Create a fillable form | Read and annotate |
+|---|---|---|
+| ![Merge showing two files and their pages in one grid](docs/media/merge-pages-1280.png) | ![Create form with a text field and a checkbox placed](docs/media/create-form-1280.png) | ![Reader with a search match highlighted, a note on the page and the notes list](docs/media/read-1280.png) |
 
 ## How the privacy works
 

@@ -4,9 +4,9 @@ import { addPageNumbers, assemble, compress, imagesToPdf, inspect, merge, readMe
 import type { CompressLevel, ImageInput, ImagesToPdfOptions, MetadataEdit, PageNumberOptions, WatermarkOptions } from "../ops";
 import { addTextLayer, cleanCopy, protect, repair, safetyScan, unprotect } from "../ops";
 import type { OcrPage } from "../ops";
-import { compareReport, createForm, editPages, fillForm, readForm, stampPage } from "../ops";
+import { annotate, compareReport, createForm, editPages, fillForm, readForm, stampPage } from "../ops";
 import type { ReportData } from "../core/compare";
-import type { CreateFormInput, EditInput, FormValues, StampInput } from "../ops";
+import type { AnnotInput, CreateFormInput, EditInput, FormValues, StampInput } from "../ops";
 import { redact, accessibilityCheck, rotatePages, cropPages, flatten, nupPages, addBlankPages } from "../ops";
 import { readOutline, setOutline, extractImages } from "../ops";
 import type { ExtractImagesOptions } from "../ops";
@@ -45,6 +45,7 @@ const m4 = {
 
 // Edit PDF
 const edit = {
+  annotate: async ({ file, input, o }: { file: InFile; input: AnnotInput; o: { producerCredit: boolean } }, ctx: Ctx) => out(await annotate(file, input, opts(o, ctx), eng())),
   editPages: async ({ file, input, o }: { file: InFile; input: EditInput; o: { producerCredit: boolean } }, ctx: Ctx) => out(await editPages(file, input, opts(o, ctx), eng())),
 };
 

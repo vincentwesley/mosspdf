@@ -256,3 +256,11 @@ Symptom: a `worker-src` CSP violation on page load in Firefox, seen twice in a f
 - **Main bundle:** dialogs, palette, privacy pages and logo drag code moved to a lazy chunk that the boot sequence awaits before the seal. `check-budgets.mjs` now sums the entry plus the chunks `index.html` preloads (limit 16 KB gzip).
 - **Not done:** Web Share Target (the service worker would have to store the user's file), Navigation API (hash routing is enough).
 
+
+## D41. Read and annotate (2026-12-23)
+- **What:** the BIG-ROADMAP v3.2 milestone as one tool, `read` (Edit group): search, contents list, go to page, highlight / underline / strike-through by dragging over text, notes, pen drawing, a list of your notes with comments, Undo/Redo, and a list of the comments already in the file.
+- **Real annotations, not drawing on the page:** `ops/annotate.ts` adds Highlight, Underline, StrikeOut, Text and Ink annotations (ISO 32000 12.5) with QuadPoints / InkList, colour, date (`/M`), an id (`/NM`) and the comment in `/Contents` (UTF-16, so any script). Each one carries its own appearance stream (`/AP /N`; highlights multiply), so it looks the same in apps that don't draw annotations themselves. No author name is written. Flatten is offered next for anyone who wants them burnt in.
+- **Text follows the words:** the drag picks characters in reading order from pdf.js text positions (`core/textpos.ts`, as Redact), so a highlight snaps to whole lines like a text selection; `core/annot.ts` holds the pure geometry (line runs, nearest character, stroke simplification) with unit tests.
+- **Touch:** in Highlight and Draw the page takes the finger (touch-action none); Read scrolls. The help line says so. Keyboard path: search, then Mark this match / Mark all; notes by page number.
+- **Budget:** total raw JS 3200 to 3300 KB (the tool and the op add about 29 KB; main was at 3199 KB). Boot JS unchanged at 16.5 KB gzip.
+- **Not done (yet):** editing or deleting annotations already in the file (listed read-only), shapes and free text boxes (Edit PDF covers drawn text), reading position memory.

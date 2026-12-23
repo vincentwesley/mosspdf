@@ -19,6 +19,7 @@ export const TOOLS: ToolMeta[] = [
   { id: "convert", title: "Convert PDF to…", blurb: "Word, Excel, PowerPoint, Markdown, text or images.", group: "Convert", aka: ["PDF to Word", "PDF to Excel", "PDF to PowerPoint", "PDF to Markdown", "PDF to text", "PDF to images", "docx", "xlsx", "pptx", "jpg", "png"], next: [] },
   { id: "extract-images", title: "Extract images", blurb: "Save the pictures inside a PDF.", group: "Convert", next: [] },
   { id: "edit", title: "Edit PDF", blurb: "Add text, highlights and shapes.", group: "Edit", aka: ["annotate", "highlight", "draw", "type on pdf"], next: ["sign", "compress", "password", "page-numbers"] },
+  { id: "read", title: "Read and annotate", blurb: "Find words, highlight, add notes and draw.", group: "Edit", aka: ["reader", "viewer", "comment", "sticky note", "underline", "search pdf"], next: ["flatten", "compress", "password", "sign"] },
   { id: "page-numbers", title: "Page numbers and headers", blurb: "Number pages, add a header or footer.", group: "Edit", aka: ["header", "footer", "bates", "numbering"], next: ["compress", "password", "watermark", "sign"] },
   { id: "watermark", title: "Watermark", blurb: "Stamp text on every page.", group: "Edit", aka: ["stamp", "draft", "confidential"], next: ["compress", "password", "sign", "page-numbers"] },
   { id: "crop", title: "Crop PDF", blurb: "Trim the edges of pages.", group: "Edit", aka: ["trim", "margins"], next: ["compress", "redact", "page-numbers", "watermark", "password"] },
