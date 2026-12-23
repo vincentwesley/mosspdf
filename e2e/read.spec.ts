@@ -118,7 +118,7 @@ test("R-E2E-2 contents list jumps to its page; notes already in the file are lis
   await expect(page.getByTestId("rdr-old")).toContainText("Note, page 1: Sample comment");
   await page.getByTestId("rdr-notepage").fill("2");
   await page.getByTestId("rdr-add-note").click();
-  await expect(page.getByTestId("rdr-row")).toContainText("Note, page 2");
+  await page.getByTestId("rdr-row").filter({ hasText: /Note, page 2/ }).waitFor(); // waitFor, not expect(): that pairing crashes Firefox in the following axe run (#43)
   await page.keyboard.type("Typed by keyboard");
   await checkA11y(page, "read-tool");
   await page.getByTestId("primary-action").click();

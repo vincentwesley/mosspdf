@@ -16,7 +16,7 @@ test.describe("Check signatures", () => {
     await expect(item).toContainText("Signed by Ada Tester (made up) (MossPDF test corpus)");
     await expect(item).toContainText("self-signed");
     await expect(item).toContainText("Reason: I approve this test file");
-    await expect(page.getByTestId("sig-trust")).toContainText("can't tell whether a certificate is trusted");
+    await page.getByTestId("sig-trust").filter({ hasText: /can't tell whether a certificate is trusted/ }).waitFor(); // waitFor before axe (#43)
     await checkA11y(page, "verify intact");
     await expectNoOverflow(page);
     await page.getByTestId("primary-action").click();
@@ -38,7 +38,7 @@ test.describe("Check signatures", () => {
     await loadApp(page, "/#/verify");
     await add(page, sig("signed-tampered.pdf"));
     await expect(page.getByTestId("sig-summary")).toHaveText("1 signature: 1 not valid.");
-    await expect(page.getByTestId("sig-item")).toContainText("changed since it was signed");
+    await page.getByTestId("sig-item").filter({ hasText: /changed since it was signed/ }).waitFor(); // waitFor before axe (#43)
     await checkA11y(page, "verify broken");
   });
 

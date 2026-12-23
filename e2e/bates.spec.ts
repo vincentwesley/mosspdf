@@ -21,7 +21,7 @@ test.describe("Bates numbers", () => {
     await page.getByTestId("bates-prefix").fill("ABC");
     await expect(page.getByTestId("bates-sample")).toHaveText("3 files: ABC000001 to ABC000010");
     await page.getByTestId("bates-rename").check();
-    await expect(page.getByTestId("primary-action")).toHaveText("Add Bates numbers (3 files)");
+    await page.getByTestId("primary-action").filter({ hasText: /^Add Bates numbers \(3 files\)$/ }).waitFor(); // waitFor before axe: expect() then axe crashes Firefox (#43)
     await checkA11y(page, "bates options");
     await page.getByTestId("primary-action").click();
     await expect(page.getByTestId("result-row")).toHaveCount(4);
