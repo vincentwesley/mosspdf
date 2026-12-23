@@ -3,6 +3,7 @@
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+- **PDF to Excel finds tables better** (D47): two tables on one page keep their own columns instead of sharing one set, and a description that wraps onto a second line inside its cell stays in that cell instead of becoming a half-empty row.
 - **Check signatures** (new tool, D46): open a digitally signed PDF to see each signature, who its certificate names, when it was signed, and whether the file changed afterwards. If more was added after signing, save the exact version that was signed. RSA, RSA-PSS and ECDSA, checked on your device; a plain-text report to keep. MossPDF says plainly that it can't vouch for who a certificate belongs to.
 - **Bates numbers** (D45, in Page numbers and headers): choose "Bates numbers", type a prefix (and a suffix if you like), pick the digits and the first number. With several PDFs the numbers carry on from one file to the next (ABC000001 to ABC000057 across three files). Optionally name each file by its range and get an index (.csv) of which file got which numbers. A locked or broken file holds the run, so the numbers never skip.
 - **Save to the same file** (D44, Chrome and Edge): after a tool turns one PDF into one PDF, **Save to <name>** replaces the file you opened, after the browser asks. Undo in the message puts the old contents back. Elsewhere, Download works as before.

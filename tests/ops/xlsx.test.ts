@@ -43,3 +43,36 @@ test("xlsx parts, sheets per page, inline strings, numeric cells", () => {
   expect(s).toContain('<c r="B2" s="1"><v>0.45</v></c>');
   expect(s).not.toContain("C2");
 });
+
+test("two tables on one page keep their own columns", () => {
+  // Table 1: 2 columns at 50 / 300. Two notes, then table 2: 3 columns at 50 / 150 / 250.
+  const t1 = [["Name", "Total"], ["North", "10"], ["South", "20"]].flatMap((r, i) => r.map((s, j) => it(s, [50, 300][j], 700 - i * 20)));
+  const notes = [it("Notes on the next table follow here", 50, 620), it("and a second line of notes", 50, 606)];
+  const t2 = [["A", "B", "C"], ["1", "2", "3"], ["4", "5", "6"]].flatMap((r, i) => r.map((s, j) => it(s, [50, 150, 250][j], 580 - i * 20)));
+  const g = detectGrid([...t1, ...notes, ...t2]);
+  expect(g).toEqual([
+    ["Name", "Total", ""], ["North", "10", ""], ["South", "20", ""],
+    ["Notes on the next table follow here", "", ""], ["and a second line of notes", "", ""],
+    ["A", "B", "C"], ["1", "2", "3"], ["4", "5", "6"],
+  ]);
+});
+
+test("a wrapped cell joins its row; grouped first columns and numbers don't", () => {
+  // Rows 24 apart; the wrapped description line sits 13 below its row.
+  const g = detectGrid([
+    it("Code", 50, 700), it("Description", 120, 700), it("Price", 320, 700),
+    it("A1", 50, 676), it("Steel bolts, zinc", 120, 676), it("4.50", 320, 676),
+    it("plated, pack of 20", 120, 663),
+    it("A2", 50, 652), it("Washers", 120, 652), it("1.20", 320, 652),
+    it("A3", 50, 628), it("Nuts", 120, 628), it("2.00", 320, 628),
+  ]);
+  expect(g).toEqual([["Code", "Description", "Price"], ["A1", "Steel bolts, zinc plated, pack of 20", "4.50"], ["A2", "Washers", "1.20"], ["A3", "Nuts", "2.00"]]);
+  // Evenly spaced rows with a blank first column are separate rows (a grouped category), never joined.
+  const grouped = detectGrid([
+    it("Fruit", 50, 700), it("Apple", 150, 700), it("Red", 250, 700),
+    it("Pear", 150, 680), it("Green", 250, 680),
+    it("Veg", 50, 660), it("Leek", 150, 660), it("Green", 250, 660),
+    it("Kale", 150, 640), it("Dark", 250, 640),
+  ]);
+  expect(grouped).toEqual([["Fruit", "Apple", "Red"], ["", "Pear", "Green"], ["Veg", "Leek", "Green"], ["", "Kale", "Dark"]]);
+});
