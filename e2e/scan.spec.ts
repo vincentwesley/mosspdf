@@ -67,7 +67,7 @@ test("S-E2E-1 finds a tilted page, lets you fix the corners, turn and clean up, 
   const h = await corner(page, 0).boundingBox();
   await page.mouse.move(h!.x + h!.width / 2, h!.y + h!.height / 2);
   await page.mouse.down();
-  await page.mouse.move(stage!.x + stage!.width * 0.95, stage!.y + stage!.height * 0.97, { steps: 6 });
+  await page.mouse.move(stage!.x + stage!.width * 0.9, stage!.y + stage!.height * 0.9, { steps: 6 }); // inside the photo, clear of the buttons under it
   await page.mouse.up();
   await expect(page.getByTestId("scan-msg")).toHaveText("These corners cross over. Move them so they outline the page.");
   await expect(page.getByTestId("primary-action")).toBeDisabled();

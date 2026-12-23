@@ -144,6 +144,7 @@ function makePage(ctx: Ctx, f: LoadedFile): Page {
       b.focus();
       const move = (ev: PointerEvent) => {
         if (ev.pointerId !== e.pointerId) return;
+        if (e.pointerType === "mouse" && ev.buttons === 0) { up(ev); return; } // the button was let go without a pointerup reaching us
         const r = stage.getBoundingClientRect();
         const q = p.quad.slice() as Quad;
         q[i] = { x: clamp01((ev.clientX - r.left) / r.width), y: clamp01((ev.clientY - r.top) / r.height) };
