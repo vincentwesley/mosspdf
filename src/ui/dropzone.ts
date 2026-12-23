@@ -4,6 +4,9 @@ export type FilesHandler = (files: File[]) => void;
 let handler: FilesHandler = () => undefined;
 /** The current view decides what dropped or pasted files do. */
 export const setFilesHandler = (f: FilesHandler) => { handler = f; };
+/** Hands files to the current view as if they were dropped (the camera buttons). */
+export const intakeFiles: FilesHandler = (files) => handler(files);
+
 
 const hasFiles = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].includes("Files");
 

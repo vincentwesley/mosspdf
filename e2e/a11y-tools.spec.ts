@@ -10,7 +10,7 @@ test.setTimeout(120_000);
 
 const corpus = (n: string) => resolve("tests/corpus/generated", n);
 const filesFor = (id: string): string[] => {
-  if (["images-to-pdf", "photo"].includes(id)) return ["photo.jpg"];
+  if (["images-to-pdf", "photo", "scan"].includes(id)) return ["photo.jpg"];
   if (id === "compare") return ["compare-v1.pdf", "compare-v2.pdf"];
   if (["merge", "wf-apply"].includes(id)) return ["plain-3p.pdf", "forms.pdf"];
   if (id === "fill") return ["forms.pdf"];

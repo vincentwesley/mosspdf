@@ -1,9 +1,9 @@
 ## Status
 - Status: In review
 - Updated: 2026-12-23
-- This session: new tool **Read and annotate** (`#/read`, BIG-ROADMAP v3.2, D41) as a draft PR into main: search with next/previous, contents list, go to page, drag to highlight / underline / strike through text, notes, pen drawing, Undo/Redo, existing comments listed; saved as real PDF annotations with appearance streams (`src/ops/annotate.ts`). JS budget 3200 to 3300 KB.
-- Next step: Vin looks at the draft PR and merges it; then the Release workflow ships it with v3.0.0 (or a 3.1.0).
-- Waiting on Vin: add the two Cloudflare secrets and run Release (from 22 Dec); review and merge the Read and annotate draft PR.
+- This session: two new tools in one draft PR into main (#44). **Read and annotate** (`#/read`, BIG-ROADMAP v3.2, D41): search, contents, go to page, highlight / underline / strike, notes, pen, Undo/Redo, saved as real PDF annotations. **Scan to PDF** (`#/scan`, v3.3, D42): take or add photos of paper pages, corners found automatically (no OpenCV; `src/core/scan.ts`), drag or arrow keys to fix them, turn, clean up (grey / black and white / colour), one PDF. Budgets: JS 3300 KB, CSS 84 KB.
+- Next step: Vin looks at the draft PR and merges it; then the Release workflow ships both. Next roadmap item after that: Word / HTML / EPUB to PDF.
+- Waiting on Vin: add the two Cloudflare secrets and run Release (from 22 Dec); review and merge draft #44.
 
 > Update at the end of any session that changed state. Keep it lean.
 

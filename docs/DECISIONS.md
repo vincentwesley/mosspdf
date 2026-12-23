@@ -264,3 +264,11 @@ Symptom: a `worker-src` CSP violation on page load in Firefox, seen twice in a f
 - **Touch:** in Highlight and Draw the page takes the finger (touch-action none); Read scrolls. The help line says so. Keyboard path: search, then Mark this match / Mark all; notes by page number.
 - **Budget:** total raw JS 3200 to 3300 KB (the tool and the op add about 29 KB; main was at 3199 KB). Boot JS unchanged at 16.5 KB gzip.
 - **Not done (yet):** editing or deleting annotations already in the file (listed read-only), shapes and free text boxes (Edit PDF covers drawn text), reading position memory.
+
+## D42. Scan to PDF (2026-12-23)
+- **What:** the BIG-ROADMAP v3.3 milestone as one tool, `scan` (Convert group): take photos (the dropzone's "Take a photo" opens the back camera on phones) or add them, MossPDF finds each page's corners, you fix them by dragging or with the arrow keys, Turn page, pick a clean-up, save one PDF. OCR is the first next step.
+- **No OpenCV:** the roadmap planned OpenCV.js (a few MB). The steps needed here are small enough to write and test directly in `core/scan.ts` (pure, Node-tested): Otsu threshold on a 256 px grey copy, fill text specks, biggest bright patch, corners as the extreme points along diagonals turned in 3-degree steps (biggest area wins), a 4-point homography, bilinear warp. So no new dependency, no download, and about 6 KB of code. When the photo has no clear page (all page, too small, no contrast) the whole photo is used and the message says so.
+- **Clean-up:** Grey (default; divides by the local paper brightness, so a shadow across the page fades), Black and white (each pixel against its neighbourhood, saved as PNG), Colour (1 to 99 percentile stretch per channel).
+- **Size:** the full photo is read at most 4000 px on its long side, a saved page is at most 2480 px (about 210 dpi on A4), JPEG 0.82; pages go through the existing `imagesToPdf` op with A4 (default), Letter or "same shape" (A4 height on the long side), no margin.
+- **Budgets:** CSS 80 to 84 KB (the corner editor adds 1.3 KB; Read had taken it to 79.9). Boot JS stays at 16.5 KB gzip: the camera button lives in `ui/camera.ts`, loaded with the tool, and the tool row's blurb was kept short to fit.
+- **Not done (yet):** live camera view with auto-capture, automatic deskew of text lines, per-page clean-up choice.

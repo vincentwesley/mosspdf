@@ -365,3 +365,39 @@
   .rdr-bar .radios__opt label { font-size: var(--step--1); padding: 0 var(--s2); }
   .rdr-bar__page { font-size: var(--step--1); white-space: nowrap; }
 }
+
+/* ---- scan to PDF ---- */
+.scn { display: grid; gap: var(--s4); }
+.scn-snap { margin: 0; }
+.scn-pages { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s5); counter-reset: scn; }
+.scn-page { display: grid; gap: var(--s2); counter-increment: scn; }
+.scn-name { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.scn-name::before { content: "Page " counter(scn) ": "; color: var(--fg-muted); font-weight: 400; }
+.scn-row { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s3); align-items: start; }
+.scn-stage { position: relative; width: min(100%, calc(70svh * var(--ar, 0.75))); aspect-ratio: 3 / 4; background: var(--bg-elev); border: 2px solid var(--border); touch-action: none; user-select: none; -webkit-user-select: none; }
+.scn-photo { display: block; width: 100%; height: 100%; }
+.scn-outline { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.scn-outline polygon { fill: color-mix(in srgb, var(--accent) 14%, transparent); stroke: var(--accent); stroke-width: 4; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.scn-stage--bad .scn-outline polygon { fill: color-mix(in srgb, var(--warn) 18%, transparent); stroke: var(--warn); stroke-dasharray: 8 6; }
+.scn-handle { position: absolute; width: 44px; height: 44px; min-width: 44px; min-height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; }
+.scn-handle::before { content: ""; position: absolute; inset: 12px; background: var(--accent); border: 3px solid var(--bg); box-shadow: 0 0 0 2px var(--accent); }
+.scn-handle:active { cursor: grabbing; }
+.scn-handle:focus-visible { outline: 3px solid var(--focus); outline-offset: -4px; }
+.scn-stage--bad .scn-handle::before { background: var(--warn); box-shadow: 0 0 0 2px var(--warn); }
+.scn-fig { margin: 0; display: grid; gap: var(--s1); justify-items: center; }
+.scn-result { max-width: 100%; height: auto; background: #fff; border: 2px solid var(--border); box-shadow: 4px 4px 0 var(--border-soft); }
+.scn-result[width="0"] { display: none; }
+.scn-fig figcaption { font-size: 0.85rem; color: var(--fg-muted); }
+.scn-msg { margin: 0; color: var(--fg-muted); }
+.scn-stage--bad ~ .scn-msg, .scn-row:has(.scn-stage--bad) + .scn-msg { color: var(--warn); }
+.scn-acts { margin: 0; display: flex; flex-wrap: wrap; gap: var(--s2); }
+@media (prefers-reduced-motion: no-preference) {
+  .scn-handle::before { transition: transform var(--dur-fast) var(--ease-spring); }
+  .scn-handle:hover::before, .scn-handle:focus-visible::before { transform: scale(1.15); }
+  .scn-result { transition: opacity 160ms ease; }
+}
+@media (max-width: 40rem) {
+  .scn-row { grid-template-columns: minmax(0, 1fr); }
+  .scn-fig { justify-items: start; }
+  .scn-result { max-height: 40vh; width: auto; }
+}

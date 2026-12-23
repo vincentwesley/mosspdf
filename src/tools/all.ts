@@ -25,6 +25,7 @@ import { wfApply } from "./wf-apply";
 import { a11yCheck } from "./a11y-check";
 import { edit } from "./edit";
 import { read } from "./read";
+import { scan } from "./scan";
 import { rotate } from "./rotate";
 import { crop } from "./crop";
 import { nup } from "./nup";
@@ -36,7 +37,7 @@ import { registerSaved, registry, wfCustom } from "./wf-custom";
 import type { ToolDef } from "./types";
 export { workspace } from "../ui/workspace"; // tool-page shell: only needed once a tool opens, so it rides with the tools (D25)
 
-export const DEFS: ToolDef[] = [convert, password, pages, wfEmail, wfShare, wfApply, wfCustom, merge, split, imagesToPdf, compress, pageNumbers, watermark, metadata, safetyScan, repair, fill, createFormTool, sign, ocr, redact, photo, compare, a11yCheck, edit, read, rotate, crop, nup, addPages, flatten, bookmarks, extractImagesTool];
+export const DEFS: ToolDef[] = [convert, password, pages, wfEmail, wfShare, wfApply, wfCustom, merge, split, imagesToPdf, scan, compress, pageNumbers, watermark, metadata, safetyScan, repair, fill, createFormTool, sign, ocr, redact, photo, compare, a11yCheck, edit, read, rotate, crop, nup, addPages, flatten, bookmarks, extractImagesTool];
 
 DEFS.forEach((d) => registry.set(d.id, d));
 /** The router reads this map; saved workflows join it. */
