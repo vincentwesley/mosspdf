@@ -21,6 +21,11 @@ async function load(page: Page, id: string) {
   await expect(page.getByTestId("view-heading")).toBeVisible();
 }
 async function addFiles(page: Page, id: string) {
+  if (id === "doc-to-pdf") { // takes documents through its own chooser, not the PDF dropzone
+    await page.getByTestId("dtp-input").setInputFiles({ name: "notes.md", mimeType: "text/markdown", buffer: Buffer.from("# Notes\n\nSome **text** and a [link](https://example.com).\n\n- one\n- two\n") });
+    await expect(page.getByTestId("dtp-summary")).toContainText("Notes:");
+    return;
+  }
   const names = filesFor(id);
   await page.getByTestId("file-input").setInputFiles(names.map(corpus));
   await expect(page.locator('[data-testid="file-row"][data-status="ready"]')).toHaveCount(names.length, { timeout: 30_000 });

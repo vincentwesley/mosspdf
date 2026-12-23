@@ -401,3 +401,11 @@
   .scn-fig { justify-items: start; }
   .scn-result { max-height: 40vh; width: auto; }
 }
+
+/* ---- document to PDF ---- */
+.dtp { display: grid; gap: var(--s4); }
+.dtp-pick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.dtp-hint { margin: 0; color: var(--fg-muted); flex: 1 1 16rem; }
+.dtp-sum { margin: 0; padding: var(--s2) var(--s3); border-left: 4px solid var(--accent); background: var(--bg-elev); overflow-wrap: anywhere; }
+.dtp-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+.dtp-paste { width: 100%; font-family: var(--font-mono); font-size: 0.9rem; resize: vertical; }
