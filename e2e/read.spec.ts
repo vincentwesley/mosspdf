@@ -11,6 +11,11 @@ const load = async (page: Page, name: string) => {
   await page.getByTestId("file-input").setInputFiles(resolve(`tests/corpus/generated/${name}.pdf`));
   await expect(page.locator('[data-testid="file-row"][data-status="ready"]')).toHaveCount(1);
 };
+/** Picks a tool mode. A DOM click on the radio itself: a forced pointer click at its spot could land on whatever sits over it after the reader scrolls (seen in Firefox). */
+async function mode(page: Page, v: string) {
+  await page.getByTestId(`rdr-mode-${v}`).dispatchEvent("click");
+  await expect(page.getByTestId(`rdr-mode-${v}`)).toBeChecked();
+}
 async function annots(bytes: Buffer) {
   const task = pdfjs.getDocument({ data: new Uint8Array(bytes), verbosity: 0 });
   const doc = await task.promise;
@@ -37,7 +42,7 @@ test("R-E2E-1 find, mark all matches, drag a highlight, add a note, draw, undo a
   await expect(page.getByTestId("rdr-hit").first()).toBeVisible();
 
   // drag across the first match in Highlight mode: the highlight follows the words
-  await page.getByTestId("rdr-mode-highlight").check({ force: true });
+  await mode(page, "highlight");
   await overlay(page).getByTestId("rdr-hit").first().scrollIntoViewIfNeeded();
   const hit = (await overlay(page).getByTestId("rdr-hit").first().boundingBox())!;
   await page.mouse.move(hit.x + 2, hit.y + hit.height / 2);
@@ -54,7 +59,7 @@ test("R-E2E-1 find, mark all matches, drag a highlight, add a note, draw, undo a
   await expect(page.getByTestId("rdr-row")).toHaveCount(4);
 
   // a note: the save button waits until it has text
-  await page.getByTestId("rdr-mode-note").check({ force: true });
+  await mode(page, "note");
   await overlay(page, 1).click({ position: { x: 300, y: 300 } });
   await expect(page.getByTestId("rdr-note")).toHaveCount(1);
   await expect(page.getByTestId("rdr-comment").and(page.locator(":focus"))).toHaveCount(1);
@@ -64,7 +69,7 @@ test("R-E2E-1 find, mark all matches, drag a highlight, add a note, draw, undo a
   await expect(page.getByTestId("primary-action")).toBeEnabled();
 
   // draw on page 3
-  await page.getByTestId("rdr-mode-draw").check({ force: true });
+  await mode(page, "draw");
   await overlay(page, 2).scrollIntoViewIfNeeded();
   const b3 = (await overlay(page, 2).boundingBox())!;
   const cy = b3.y + Math.min(b3.height, 500) / 2 + 120;

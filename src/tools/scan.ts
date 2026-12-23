@@ -140,29 +140,30 @@ function makePage(ctx: Ctx, f: LoadedFile): Page {
     const b = h("button", { class: "scn-handle", type: "button", attrs: { "data-testid": `scan-corner-${i}`, "aria-label": `${name} corner` } });
     b.addEventListener("pointerdown", (e) => {
       e.preventDefault();
-      b.setPointerCapture(e.pointerId);
+      try { b.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
       b.focus();
       const move = (ev: PointerEvent) => {
+        if (ev.pointerId !== e.pointerId) return;
         const r = stage.getBoundingClientRect();
         const q = p.quad.slice() as Quad;
         q[i] = { x: clamp01((ev.clientX - r.left) / r.width), y: clamp01((ev.clientY - r.top) / r.height) };
         const was = valid(p);
         setQuad(ctx, p, q);
-        // The Save button follows the corners as they move: some browsers (Firefox) may end the
-        // drag without a pointerup on the handle, so don't wait for it.
-        if (valid(p) !== was) ctx.refresh();
+        if (valid(p) !== was) ctx.refresh(); // Save follows the corners while they move
       };
-      const up = () => {
-        b.removeEventListener("pointermove", move);
-        b.removeEventListener("pointerup", up);
-        b.removeEventListener("pointercancel", up);
-        b.removeEventListener("lostpointercapture", up);
+      // Listen on the window, not the handle: Firefox can end a drag on a captured <button> without telling the
+      // button, which left the capture (and every later click on the page) stuck on the handle.
+      const up = (ev: PointerEvent) => {
+        if (ev.pointerId !== e.pointerId) return;
+        removeEventListener("pointermove", move);
+        removeEventListener("pointerup", up);
+        removeEventListener("pointercancel", up);
+        try { if (b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId); } catch { /* already released */ }
         ctx.refresh();
       };
-      b.addEventListener("pointermove", move);
-      b.addEventListener("pointerup", up);
-      b.addEventListener("pointercancel", up);
-      b.addEventListener("lostpointercapture", up);
+      addEventListener("pointermove", move);
+      addEventListener("pointerup", up);
+      addEventListener("pointercancel", up);
     });
     b.addEventListener("keydown", (e) => {
       const step = e.shiftKey ? 0.05 : 0.005;
