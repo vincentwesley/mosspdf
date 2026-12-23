@@ -17,7 +17,7 @@ Free, private PDF tools that run entirely in your browser. Files never leave you
 - **Protect:** add or remove a password (only with the correct password), redact (remove text, not just cover it: Singapore NRIC/FIN, phones, emails, addresses, search, hand-drawn boxes), photo clean (EXIF and GPS removal, blur boxes), safety scan with a cleaned copy
 - **Fix and check:** compress, repair, OCR (17 languages, each loaded only when chosen, with scan clean-up), compare (word diff, side by side, pixel overlay, report), accessibility check
 - **Workflows:** Small enough to email, Clean copy to share, Job application pack, and your own chains of 2-5 steps
-- **Workbench:** drop a file and get suggestions; each result becomes your working file with Undo and a step history; "Continue with" keeps the file; save your steps as a workflow; command palette (Ctrl/Cmd+K or /); batch on many tools with a zip of results; last-used settings remembered
+- **Workbench:** drop a file and get suggestions; each result becomes your working file with Undo and a step history; "Continue with" keeps the file; save your steps as a workflow; command palette (Ctrl/Cmd+K or /); batch on many tools with a zip of results; last-used settings remembered; in Chrome and Edge, "Save to <name>" replaces the PDF you opened (the browser asks first; Undo puts it back)
 
 | Redact | Compare | Sign on a phone |
 |---|---|---|

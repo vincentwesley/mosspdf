@@ -1,9 +1,14 @@
 import { btn, h } from "./dom";
+import { rememberHandle, type FileHandle } from "../core/handles";
 
 export type FilesHandler = (files: File[]) => void;
 let handler: FilesHandler = () => undefined;
 /** The current view decides what dropped or pasted files do. */
 export const setFilesHandler = (f: FilesHandler) => { handler = f; };
+type Chooser = (accept: string | undefined, take: FilesHandler, fallback: () => void) => void;
+let chooser: Chooser | undefined;
+/** The tools chunk (loaded before the seal) brings the file-handle picker (ui/pickfiles.ts). */
+export const setChooser = (c: Chooser) => { chooser = c; };
 /** Hands files to the current view as if they were dropped (the camera buttons). */
 export const intakeFiles: FilesHandler = (files) => handler(files);
 
@@ -17,7 +22,11 @@ export function initGlobalIntake(): void {
     e.preventDefault();
     document.body.classList.remove("is-dropping");
     const files = [...(e.dataTransfer?.files ?? [])];
-    if (files.length) handler(files);
+    if (!files.length) return;
+    // Chromium: keep each dropped file's handle for "Save to <name>" (D44). It has to be asked during the event.
+    const items = [...(e.dataTransfer?.items ?? [])] as (DataTransferItem & { getAsFileSystemHandle?(): Promise<FileHandle | null> })[];
+    if (items.length !== files.length || !items[0].getAsFileSystemHandle) { handler(files); return; }
+    void Promise.all(items.map((i) => i.getAsFileSystemHandle!().catch(() => null))).then((hs) => { hs.forEach((hd, i) => hd && rememberHandle(files[i], hd)); handler(files); });
   });
   addEventListener("dragenter", (e) => { if (hasFiles(e)) document.body.classList.add("is-dropping"); });
   addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("is-dropping"); });
@@ -42,5 +51,10 @@ export function dropzone(o: { compact?: boolean; title?: string; accept?: string
       h("p", { class: "dz__hint", text: o.hint ?? "They stay on this device." }),
       o.extra),
     input,
-    h("div", { class: "dz__acts" }, btn(o.label ?? "Choose files", () => input.click(), { class: "hs-btn", attrs: { "data-testid": "choose-files" } }), o.actions));
+    h("div", { class: "dz__acts" }, btn(o.label ?? "Choose files", () => {
+      // Chromium's own picker gives a file handle, for "Save to <name>" later (D44; ui/pickfiles.ts registers it with the tools).
+      if (chooser && "showOpenFilePicker" in window && !navigator.webdriver) chooser(o.accept, handler, () => input.click());
+      else input.click();
+    }, { class: "hs-btn", attrs: { "data-testid": "choose-files" } }), o.actions));
 }
+
