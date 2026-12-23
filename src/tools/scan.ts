@@ -146,17 +146,23 @@ function makePage(ctx: Ctx, f: LoadedFile): Page {
         const r = stage.getBoundingClientRect();
         const q = p.quad.slice() as Quad;
         q[i] = { x: clamp01((ev.clientX - r.left) / r.width), y: clamp01((ev.clientY - r.top) / r.height) };
+        const was = valid(p);
         setQuad(ctx, p, q);
+        // The Save button follows the corners as they move: some browsers (Firefox) may end the
+        // drag without a pointerup on the handle, so don't wait for it.
+        if (valid(p) !== was) ctx.refresh();
       };
       const up = () => {
         b.removeEventListener("pointermove", move);
         b.removeEventListener("pointerup", up);
         b.removeEventListener("pointercancel", up);
+        b.removeEventListener("lostpointercapture", up);
         ctx.refresh();
       };
       b.addEventListener("pointermove", move);
       b.addEventListener("pointerup", up);
       b.addEventListener("pointercancel", up);
+      b.addEventListener("lostpointercapture", up);
     });
     b.addEventListener("keydown", (e) => {
       const step = e.shiftKey ? 0.05 : 0.005;
