@@ -2,13 +2,13 @@
 
 Free, private PDF tools that run entirely in your browser. Files never leave your device, and the page proves it: after loading, it locks itself against the network and shows a log of the requests it made.
 
-**Live:** https://mosspdf.pages.dev (installable, works offline after the first visit)
+**Live:** https://mosspdf.pages.dev (installable, works offline after the first visit) · **Stage:** in use, and still growing
 
-![MossPDF home: 36 tools and 4 workflows grouped by task](docs/media/home-1280.png)
+![MossPDF home: 30 tools and 4 workflows grouped by task](docs/media/home-1280.png)
 
 ## Tools
 
-29 tools and 4 workflows in 6 groups. Every tool also has its own page with a short how-to (for example [/tools/merge/](https://mosspdf.pages.dev/tools/merge/)), and there is a [help page](https://mosspdf.pages.dev/help/).
+30 tools and 4 workflows in 6 groups. Every tool also has its own page with a short how-to (for example [/tools/merge/](https://mosspdf.pages.dev/tools/merge/)), and there is a [help page](https://mosspdf.pages.dev/help/).
 
 - **Pages and files:** merge (with a page grid across files), split (by ranges, every N pages, size or bookmarks), Pages (reorder, rotate, delete, keep selected, insert blank pages, find blank pages), pages per sheet and booklets
 - **Convert:** document to PDF (Word files, HTML pages, Markdown, text and EPUB ebooks become PDFs with real text, links and bookmarks), scan to PDF (photograph paper pages: their edges are found, the pages straightened and cleaned up), images to PDF (JPG, PNG, WebP, HEIC where the browser opens it), Convert PDF to Word, Excel or CSV, PowerPoint, Markdown, text or images, extract images

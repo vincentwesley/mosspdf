@@ -1,7 +1,7 @@
 ## Status
 - Status: In review
-- Updated: 2026-12-24
-- This session (24 Dec, builder): draft #46 holds everything since v3.0.0 that isn't live (it replaced #43, #44, #45 and the Dependabot group). Added today: a security review of Check signatures (two tricks worked, both fixed, D46), help sections and pages for the newer tools, an offline test and a 320 px test for them (D49), and Repair now needs about 1.1x the file size in memory instead of 3x (PERF.md).
+- Updated: 2026-12-25
+- This session (24 Dec, builder): draft #46 holds everything since v3.0.0 that isn't live (it replaced #43, #44, #45 and the Dependabot group). Added today: a security review of Check signatures (two tricks worked, both fixed, D46), help sections and pages for the newer tools, an offline test and a 320 px test for them (D49), and Repair now needs about 1.1x the file size in memory instead of 3x (PERF.md). Also (25 Dec): a fresh home picture in the README (the old one was from v2.0 and showed Vin's old X name), the right tool count (30), the live link and stage at the top; Dependabot follows house's preset.
 - Next step: Vin merges #46 into main, then runs Release. BIG-ROADMAP is built through v4.2; what's left is "later" (UI languages, an owner decision; edit text in place, XL).
 - Waiting on Vin: the two Cloudflare secrets, merging #46, running Release (all in the tracker's Vin Steps tab).
 
