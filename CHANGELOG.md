@@ -5,6 +5,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 - **Help for the newer tools:** the help page explains Read and annotate, Scan to PDF, Document to PDF, Save to the same file, Bates numbers, Check signatures and Translate, and each tool's page links straight to its part. Bates numbers and Translate have their own pages.
 - **Check signatures is stricter:** a file with something hidden in the unsigned part is "not valid" instead of "unchanged", and the reason, place and date shown always come from the version that was signed.
+- **Big files:** Repair needs about a third of the memory it did, and half the time. Password and the other steps that rewrite a whole file gain from the same change.
 - **Small screens and no dragging:** the reader fits a 320 px wide screen, and a scan corner can be moved by tapping it and then tapping its place.
 - **Translate** (D48, in Convert, desktop Chrome and Edge): turn a PDF's text into another of 39 languages with Chrome's own built-in translator, on your device, as a Word file or plain text. MossPDF guesses the PDF's language when Chrome can tell. The first time you use a pair of languages, Chrome may download that language pack itself; MossPDF sends nothing. Other browsers don't show the option.
 - **PDF to Excel finds tables better** (D47): two tables on one page keep their own columns instead of sharing one set, and a description that wraps onto a second line inside its cell stays in that cell instead of becoming a half-empty row.

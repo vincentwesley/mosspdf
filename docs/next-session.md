@@ -1,7 +1,7 @@
 ## Status
 - Status: In review
 - Updated: 2026-12-24
-- This session (24 Dec, builder): draft #46 holds everything since v3.0.0 that isn't live (it replaced #43, #44, #45 and the Dependabot group). Added today: a security review of Check signatures (two tricks worked, both fixed, D46), help sections and pages for the newer tools, an offline test and a 320 px test for them (D49).
+- This session (24 Dec, builder): draft #46 holds everything since v3.0.0 that isn't live (it replaced #43, #44, #45 and the Dependabot group). Added today: a security review of Check signatures (two tricks worked, both fixed, D46), help sections and pages for the newer tools, an offline test and a 320 px test for them (D49), and Repair now needs about 1.1x the file size in memory instead of 3x (PERF.md).
 - Next step: Vin merges #46 into main, then runs Release. BIG-ROADMAP is built through v4.2; what's left is "later" (UI languages, an owner decision; edit text in place, XL).
 - Waiting on Vin: the two Cloudflare secrets, merging #46, running Release (all in the tracker's Vin Steps tab).
 
@@ -53,6 +53,5 @@ Continue work on **MossPDF** (repo `vincentwesley/mosspdf`, public). Live: https
 - wrangler dev sometimes truncates a big asset under parallel load (`ERR_INCOMPLETE_CHUNKED_ENCODING`), so the seal never lands and that test fails; rerun it.
 - Local e2e hang (webkit stall, WebKitWebProcess left behind): root cause not pinned down; made un-silent by the caps above. If a run is killed anyway, check for leftover `WebKitWebProcess`/`workerd` by command line before re-running. Heavy unit suites (compress, pwd) now have a 180 s test timeout for loaded machines.
 - Firefox offline test skipped (setOffline broken with service workers); keyboard-only tests skip on touch projects.
-- Repair uses about 3x the file size in memory (no streaming output in this qpdf build).
 - Logo drag-hint test (`e2e/logo.spec.ts`) is occasionally flaky on webkit (passes on retry).
 - Firefox CI: a web-first `expect()` right before an axe check on a page with files or images crashes the Firefox page ("Page crashed"). Use `locator.waitFor()` (with `filter({ hasText })` for text) before `checkA11y` instead. 2026-12-22: the last four such spots (home workbench, photo, unprotect error, compare) switched; before that, about 1-2 crashes per Firefox run since November.

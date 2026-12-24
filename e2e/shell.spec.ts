@@ -132,3 +132,17 @@ test("A-E2E-5 no horizontal overflow: compare with files", async ({ page }) => {
   await expect(page.getByTestId("file-label")).toHaveCount(2);
   await expectNoOverflow(page);
 });
+
+test("a tool page doesn't jump while it loads: the footer stays below the fold (CLS)", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "layout-shift entries exist in Chromium only");
+  for (const route of ["/#/verify", "/#/merge", "/#/read", "/"]) {
+    await page.goto("about:blank");
+    await loadApp(page, route);
+    const cls = await page.evaluate(() => new Promise<number>((done) => {
+      let sum = 0;
+      new PerformanceObserver((l) => { for (const e of l.getEntries() as (PerformanceEntry & { value: number })[]) sum += e.value; }).observe({ type: "layout-shift", buffered: true });
+      setTimeout(() => done(sum), 400);
+    }));
+    expect(cls, route).toBeLessThan(0.02);
+  }
+});

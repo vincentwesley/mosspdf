@@ -11,8 +11,8 @@ Ranked by user value against effort, keeping MossPDF's rules: everything runs on
 | v4.0 | **Word, HTML, EPUB → PDF** (built 2026-12-23 as Document to PDF, D43: Word .docx, HTML, Markdown, text, EPUB) | The most-wanted missing conversion. Stage 1: HTML/EPUB. Stage 2: DOCX via a DOCX→HTML parser | L | layout fidelity; full LibreOffice WASM (150 MB+) is too heavy, skip it |
 | v4.1 | **Check signatures** (built 2026-12-23, D46) | Opens a signed PDF and says whether it changed after signing, and who signed | S–M | security review done 2026-12-24 (D46) |
 | v4.2 | **On-device translate** (built 2026-12-23 as Convert → Translated, D48) | Side-by-side translation using Chrome's built-in Translator (desktop Chrome only, hidden elsewhere) | M | Chrome downloads its own model; seal and privacy wording need care |
-| later | **UI languages** | Interface in other languages, loaded on demand | M | owner decision (ROADMAP) |
-| later | **Edit existing text in place** | Change words in the PDF itself, where the font allows | XL | embedded fonts often lack the needed letters, so only a limited version |
+| later | **UI languages** (plan: UI-LANGUAGES-PLAN.md) | Interface in other languages, loaded on demand | M | owner decision (ROADMAP) |
+| later | **Edit existing text in place** (plan: EDIT-TEXT-PLAN.md) | Change words in the PDF itself, where the font allows | XL | embedded fonts often lack the needed letters, so only a limited version |
 
 Not doing: PDF/A (no free in-browser engine), chat/summarise (heavy hardware, Chrome only), WebGPU/WebCodecs (no PDF use), certificate signing before verification is shipped.
 
