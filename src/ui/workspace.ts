@@ -13,15 +13,20 @@ import { pushRecent } from "../core/recent";
 import { memoryWarning } from "../core/memguard";
 import { announce, fmtSize, h } from "./dom";
 import { toast } from "./toast";
-import { dropzone, setFilesHandler } from "./dropzone";
+import { dropzone, setChooser, setFilesHandler } from "./dropzone";
+import { pickFiles } from "./pickfiles";
 import { fileList } from "./filelist";
 import { newItem, pageGrid } from "./pagegrid";
 import { canShareResult, saveResult, saveZip, shareResult } from "./download";
+import { canSaveBack, writeBack } from "../core/saveback";
+import type { FileHandle } from "../core/handles";
 import { toolBox } from "./toolicons";
 import { icon } from "./icons";
 import { benchBar, benchId } from "./benchbar";
 import { previewFor, type Preview } from "./preview";
 import { tray } from "./tray";
+
+setChooser(pickFiles); // Choose files on Chromium keeps a file handle (D44)
 
 const DROP_TITLE = { pdf: "Drop a PDF here", pdfs: "Drop PDFs here", images: "Drop images here", "pdf-pair": "Drop the two PDFs here" } as const;
 const CHOOSE = { pdf: "Choose a PDF", pdfs: "Choose PDF files", images: "Choose images", "pdf-pair": "Choose two PDFs" } as const;
@@ -57,6 +62,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
   let o: CallOptions = {};
   let local: unknown;
   let batchFile: LoadedFile | undefined;
+  let batch: Ctx["batch"];
   let batchNote = "";
   let failed: string[] = [];
   /** Bench id of the working file the last result became (undo and "continue with" use it); "" when the result stands alone. */
@@ -90,6 +96,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     note(text) { jobNote = text; status.textContent = text; },
     call: <T,>(op: string, payload: unknown) => opsRpc.call<T>(op, payload, { ...o }),
     input: toIn,
+    get batch() { return batch; },
   };
 
   // ---- skeleton ----
@@ -112,7 +119,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     });
   };
   setFilesHandler(intake);
-  const dz = dropzone({ title: tool.dropTitle ?? DROP_TITLE[tool.accepts], accept: ACCEPT[kind === "image" ? "images" : "pdf"], label: CHOOSE[tool.accepts], hint: TAKES[tool.accepts] });
+  const dz = dropzone({ title: tool.dropTitle ?? DROP_TITLE[tool.accepts], accept: ACCEPT[kind === "image" ? "images" : "pdf"], label: CHOOSE[tool.accepts], hint: TAKES[tool.accepts], actions: tool.dropActions?.() });
   const soon = h("p", { class: "hs-banner hs-banner--info", text: "Coming soon. This tool is not built yet, so nothing here will run.", hidden: !!tool.run, attrs: { "data-testid": "coming-soon" } });
   const notice = h("p", { class: "hs-banner hs-banner--info", attrs: { role: "status", "data-testid": "notice" }, hidden: true });
   const fl = fileList({
@@ -257,17 +264,21 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
         for (const [i, f] of list.entries()) {
           if (o.signal?.aborted) throw new PdfError("cancelled", "Cancelled.");
           batchFile = f;
+          batch = { index: i, files: list };
           batchNote = `File ${i + 1} of ${list.length}. `;
           jobNote = `${batchNote}Working…`;
           status.textContent = jobNote;
           prog.removeAttribute("value");
           try { results.push(...await tool.run(ctx)); } catch (e) {
             if (e instanceof PdfError && e.code === "cancelled") throw e;
-            const m = errorMessage(e); // one bad file does not stop the others
-            failed.push(m.includes(f.name) ? m : `"${f.name}": ${m}`);
-          } finally { batchFile = undefined; }
+            const m = errorMessage(e); // one bad file does not stop the others, unless the tool needs every one (Bates numbers)
+            const named = m.includes(f.name) ? m : `"${f.name}": ${m}`;
+            if (tool.batchStrict?.(ctx)) throw new PdfError("unsupported", `${named} Nothing was saved, because the numbers have to run on without gaps. Remove or repair that file and try again.`);
+            failed.push(named);
+          } finally { batchFile = undefined; batch = undefined; }
         }
         if (!results.length) throw new PdfError("unsupported", failed.join(" "));
+        if (tool.afterBatch) results.push(...tool.afterBatch(ctx, results));
       } else results = await tool.run(ctx);
       status.textContent = "";
       if (tool.options && remember) saveOpts(tool.id, opts);
@@ -338,17 +349,22 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     const single = results.length === 1 && /\.pdf$/i.test(results[0].name);
     const next = single ? nextTools(tool) : [];
     const zipName = `${stem(ctx.file?.name ?? "mosspdf")}-${tool.zipSuffix ?? tool.id}.zip`;
+    const sum = tool.summary?.(ctx) ?? "";
     prev = previewFor(results);
+    // Chromium, one PDF in and one PDF out, opened with a file handle: offer to write the result over the original (D44).
+    const src = ctx.files.length === 1 ? ctx.files[0] : undefined;
+    const backTo = single && src?.kind === "pdf" && canSaveBack(src.handle) ? src.handle : undefined;
     resultBox.append(
       h("div", { class: "res__head" }, h("span", { class: "res__ok" }, icon("check")),
         h("h2", { id: "res-h", text: results.length > 1 ? `Done. ${results.length} files are ready.` : "Done. Your file is ready.", attrs: { tabindex: -1 } })),
-      ...(tool.summary ? [h("p", { class: "res__sum", text: tool.summary(ctx), attrs: { "data-testid": "result-summary" } })] : inBytes && allPdf ? [h("p", { class: "res__sum", text: `${fmtSize(inBytes)} → ${fmtSize(outBytes)}. ${change}`.trim(), attrs: { "data-testid": "result-summary" } })] : []),
+      ...(sum ? [h("p", { class: "res__sum", text: sum, attrs: { "data-testid": "result-summary" } })] : inBytes && allPdf ? [h("p", { class: "res__sum", text: `${fmtSize(inBytes)} → ${fmtSize(outBytes)}. ${change}`.trim(), attrs: { "data-testid": "result-summary" } })] : []),
       prev,
       h("ul", { class: "outs", attrs: { role: "list" } }, ...results.map((r) =>
         h("li", { class: "out", attrs: { "data-testid": "result-row" } },
           h("span", { class: "out__name", text: r.name }),
           h("span", { class: "out__size", text: fmtSize(r.bytes.length) }),
           h("button", { class: "hs-btn out__dl", type: "button", text: "Download", attrs: { "aria-label": `Download ${r.name}`, "data-testid": "result-download" }, on: { click: () => void saveResult(r) } }),
+          backTo && h("button", { class: "hs-btn hs-btn--secondary out__back", type: "button", text: `Save to ${backTo.name}`, attrs: { "data-testid": "result-save-back", title: `Replace ${backTo.name} on this device with this result` }, on: { click: () => void saveBack(backTo, r) } }),
           canShareResult(r) && h("button", { class: "hs-btn hs-btn--secondary out__share", type: "button", text: "Share", attrs: { "aria-label": `Share ${r.name}`, "data-testid": "result-share" }, on: { click: () => void shareResult(r).catch(() => toast("Could not open the share sheet. Download the file instead.")) } })))),
       ...(results.length > 1 ? [h("div", { class: "outs__all" }, h("button", { class: "hs-btn hs-btn--secondary", type: "button", text: "Download all (.zip)", attrs: { "data-testid": "download-zip" }, on: { click: () => void saveZip(results, zipName) } }))] : []),
       ...failed.map((m) => h("p", { class: "hs-banner hs-banner--warn", text: `Skipped. ${m}`, attrs: { role: "note", "data-testid": "batch-failed" } })),
@@ -359,6 +375,16 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
         h("div", { class: "res__acts" },
           adopted && bench.canUndo(adopted) && h("button", { class: "hs-btn hs-btn--secondary", type: "button", text: "Undo", attrs: { "data-testid": "result-undo" }, on: { click: () => { if (bench.undo(adopted)) { results = []; adopted = ""; renderResults(); update(); announce("Last step undone."); } } } }),
           h("button", { class: "hs-btn hs-btn--ghost", type: "button", text: "Start over", attrs: { "data-testid": "start-over" }, on: { click: startOver } }))));
+  }
+
+  async function saveBack(hd: FileHandle, r: OpResult) {
+    try {
+      const before = await writeBack(hd, r.bytes);
+      if (!before) { toast(`${hd.name} wasn't changed. Use Download to save a copy instead.`); return; }
+      toast(`Saved to ${hd.name}.`, { label: "Undo", run: () => void writeBack(hd, before).then((b) => toast(b ? `${hd.name} is back as it was.` : `${hd.name} wasn't changed.`), () => toast(`Couldn't put ${hd.name} back. Your browser may have stopped allowing changes to it.`)) });
+    } catch {
+      toast(`Couldn't save to ${hd.name}. It may have moved or be open in another app. Use Download instead.`);
+    }
   }
 
   /** Opens another tool on the result. When the result is already the working file, only the route changes (the file and its history stay); otherwise the result replaces the loaded files. The store is global, so it survives the route change. */

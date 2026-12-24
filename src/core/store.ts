@@ -5,11 +5,14 @@ import { openDoc } from "./render";
 import { PdfError, type Inspection, type InFile, type OpResult, type PageSpec, type SplitMode } from "../ops/types";
 import type { CallOptions } from "./rpc";
 import { cadKindByName, cadSkipNote } from "../cad/ext";
+import { handleOf, type FileHandle } from "./handles";
 
 export interface LoadedFile {
   /** Bumped whenever the bytes are swapped (replace); anything derived from the bytes keys on it. */
   rev?: number;
   id: number; name: string; size: number; password?: string;
+  /** Chromium only: the file on disk it came from, for "Save to <name>" (core/handles.ts). */
+  handle?: FileHandle;
   /** PDF bytes. Empty for images: they stay as the original `blob`. */
   bytes: Uint8Array;
   kind: "pdf" | "image";
@@ -58,7 +61,7 @@ export const store = {
     const added: LoadedFile[] = [];
     for (const f of list) {
       if (intake !== "image" && isPdfFile(f)) {
-        const lf: LoadedFile = { id: nextId++, kind: "pdf", name: f.name, size: f.size, bytes: new Uint8Array(await f.arrayBuffer()), status: "loading" };
+        const lf: LoadedFile = { id: nextId++, kind: "pdf", name: f.name, size: f.size, bytes: new Uint8Array(await f.arrayBuffer()), status: "loading", handle: handleOf(f) };
         store.files.push(lf);
         added.push(lf);
       } else if (intake !== "pdf" && isImageFile(f)) {

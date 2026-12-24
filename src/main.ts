@@ -15,6 +15,7 @@ import { live, MOD } from "./ui/dom";
 import { initGlobalIntake } from "./ui/dropzone";
 import { initInstall } from "./ui/install";
 import { routeOf } from "./core/ocrlangs";
+import { rememberHandle, type FileHandle } from "./core/handles";
 
 const KEY = "theme";
 const store = {
@@ -145,10 +146,10 @@ addEventListener("hashchange", render);
 addEventListener("mosspdf:cad-ready", () => { if (["dxf-to-pdf", "ifc-to-pdf"].includes(routeOf(location.hash))) render(); }); // a converter landed after its loader drew
 
 // Files opened from the operating system (manifest file_handlers): load them, then show the home workbench.
-interface LaunchParams { files?: { getFile(): Promise<File> }[] }
+interface LaunchParams { files?: FileHandle[] }
 const lq = (window as unknown as { launchQueue?: { setConsumer(f: (p: LaunchParams) => void): void } }).launchQueue;
 lq?.setConsumer((p) => {
-  void Promise.all((p.files ?? []).map((f) => f.getFile())).then((list) => {
+  void Promise.all((p.files ?? []).map(async (hd) => { const f = await hd.getFile(); rememberHandle(f, hd); return f; })).then((list) => {
     if (!list.length) return;
     void files.add(list, "any");
     if (location.hash.length > 2) location.hash = "#/";

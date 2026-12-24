@@ -1,9 +1,11 @@
 ## Status
 - Status: In review
-- Updated: 2026-12-22
-- This session: Firefox CI crashed ("Page crashed") in axe checks 1-2 times a run since November, always where a web-first `expect()` came right before `checkA11y` on a page with files or images. Switched the last four spots to `locator.waitFor()` (tests only, draft PR). Earlier today: cloud Release workflow (#42) merged.
-- Next step: Vin adds the Cloudflare token and the two repo secrets, then runs Actions > Release.
-- Waiting on Vin: Cloudflare token, repo secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, then Run workflow.
+- Updated: 2026-12-24
+- This session (24 Dec, builder): the three open drafts (#43 Firefox test crashes, #44 and #45 new tools) and the Dependabot group are now one draft, so Vin merges once.
+- Earlier: draft PR #45 into #44's branch: **Bates numbers** across several files in Page numbers (plan `docs/bates-plan.md`, D45), **Check signatures** (`#/verify`, D46: RSA, RSA-PSS, ECDSA via WebCrypto; save the signed version), **PDF to Excel** tables per block and wrapped cells joined (D47), **Translate** in Convert with Chrome's built-in translator (D48, desktop Chrome/Edge only). Also the Firefox axe crash in read.spec fixed (#43's waitFor pattern). Earlier today in #44: Read and annotate, Scan to PDF, Document to PDF, Save to the same file. Budgets: boot JS 17.0 KB gzip (17,359 of 17,408 bytes, no room left for another home row), raw JS 3320 KB.
+- Also (24 Dec, builder): the Release run installs from the lockfile alone, without a cache (found by zizmor).
+- Next step: Vin merges #45 into #44's branch, then #44 into main, then runs Release. BIG-ROADMAP is built through v4.2; what's left is "later" (UI languages, an owner decision; edit text in place, XL). Another home row needs boot JS room first (trim index.ts rows or raise main-gzip, D46).
+- Waiting on Vin: add the two Cloudflare secrets and run Release (from 22 Dec); review and merge draft #45, then #44.
 
 > Update at the end of any session that changed state. Keep it lean.
 
@@ -60,6 +62,8 @@ Continue work on **MossPDF** (repo `vincentwesley/mosspdf`, public). Live: https
 - Cloud sessions: Node 24 isn't preinstalled (download the linux-x64 tarball from nodejs.org into the scratchpad and put it first on PATH); `scripts/pw.mjs` uses project-local browsers, so run `npm run pw -- install chromium webkit` after `npm ci`; Firefox also needs `sudo npx playwright install-deps firefox`.
 
 ## Known gaps
+- Translate (D48) is tested with a stand-in Translator only; a real desktop Chrome run with a real language pack hasn't been done.
+- Check signatures (D46) can't say whether a certificate is trusted, doesn't check timestamps or revocation, and refuses password-protected signed PDFs.
 - CI webkit install fixed in v1.11 (retry waits for the orphaned apt-get).
 - Local full e2e (chromium + webkit, ~20 min) can be stopped by Claude Code when the PC runs low on memory; run per-spec locally and let CI do the full matrix if that happens.
 - wrangler dev sometimes truncates a big asset under parallel load (`ERR_INCOMPLETE_CHUNKED_ENCODING`), so the seal never lands and that test fails; rerun it.
