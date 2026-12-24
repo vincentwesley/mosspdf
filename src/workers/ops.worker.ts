@@ -8,6 +8,7 @@ import type { OcrPage } from "../ops";
 import { annotate, compareReport, createForm, editPages, fillForm, readForm, stampPage } from "../ops";
 import type { ReportData } from "../core/compare";
 import type { AnnotInput, CreateFormInput, EditInput, FormValues, StampInput } from "../ops";
+import { checkSignatures } from "../ops/signatures";
 import { redact, accessibilityCheck, rotatePages, cropPages, flatten, nupPages, addBlankPages } from "../ops";
 import { readOutline, setOutline, extractImages } from "../ops";
 import type { ExtractImagesOptions } from "../ops";
@@ -65,6 +66,7 @@ const m6 = {
 };
 
 serve({
+  checkSignatures: ({ file }: { file: InFile }, ctx) => checkSignatures(file, { signal: ctx.signal }),
   accessibilityCheck: ({ file }: { file: InFile }) => accessibilityCheck(file, eng()),
   rotatePages: async ({ file, options, o }: { file: InFile; options: RotateOptions; o: O }, ctx) => out(await rotatePages(file, options, opts(o, ctx), eng())),
   cropPages: async ({ file, options, o }: { file: InFile; options: CropOptions; o: O }, ctx) => out(await cropPages(file, options, opts(o, ctx), eng())),

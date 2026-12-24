@@ -5,6 +5,7 @@ import { pdfToMarkdown } from "./pdf-to-markdown";
 import { pdfToPpt } from "./pdf-to-ppt";
 import { pdfToText } from "./pdf-to-text";
 import { pdfToWord } from "./pdf-to-word";
+import { canTranslate, pdfTranslate } from "./translate";
 import type { ToolDef } from "./types";
 
 export const convert: ToolDef = {
@@ -13,5 +14,5 @@ export const convert: ToolDef = {
   lede: "Turn a PDF into Word, Excel, PowerPoint, Markdown, text or pictures.",
   next: [],
   accepts: "pdf", batch: true,
-  ...delegate({ id: "cv-to", legend: "Convert to", param: "to", idle: "Add a PDF first.", parts: [pdfToWord, pdfToExcel, pdfToPpt, pdfToMarkdown, pdfToText, pdfToImages] }),
+  ...delegate({ id: "cv-to", legend: "Convert to", param: "to", idle: "Add a PDF first.", parts: [pdfToWord, pdfToExcel, pdfToPpt, pdfToMarkdown, pdfToText, pdfToImages, ...(canTranslate() ? [pdfTranslate] : [])] }),
 };

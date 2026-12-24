@@ -53,6 +53,8 @@ export interface Ctx {
   call<T>(op: string, payload: unknown): Promise<T>;
   /** A loaded PDF in the form the ops expect. */
   input(f: LoadedFile): InFile;
+  /** While a batch runs (`ToolDef.batch`, 2+ files): the whole list in order and the place of `file` in it. Undefined otherwise. */
+  readonly batch?: { index: number; files: readonly LoadedFile[] };
 }
 
 export interface ToolDef {
@@ -94,8 +96,12 @@ export interface ToolDef {
   whyDisabled?(ctx: Ctx): string;
   /** Label of the main button. Default: the title. */
   primaryLabel?(ctx: Ctx): string;
-  /** Replaces the "1 MB to 1 MB" line of the result card with this text. */
+  /** Replaces the "1 MB to 1 MB" line of the result card with this text; "" keeps the default line. */
   summary?(ctx: Ctx): string;
+  /** Batch tools: true makes the first file that fails stop the whole batch with nothing saved (numbers that must run without gaps). */
+  batchStrict?(ctx: Ctx): boolean;
+  /** Batch tools: more results once every file is done (an index). Gets the results in file order. */
+  afterBatch?(ctx: Ctx, results: OpResult[]): OpResult[];
   /** The .zip of several results is named <file>-<zipSuffix>.zip. Default: the id. */
   zipSuffix?: string;
   /** Tool ids offered as next steps after a single-PDF result. Default: DEFAULT_NEXT. Planned tools are skipped. */

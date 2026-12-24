@@ -19,6 +19,8 @@ export interface PageNumberOptions {
   allowPlain?: boolean; // header/footer text may have no token at all
   date?: string; // {date}; default today, locale-short
   fileName?: string; // {file}; default the input name without .pdf
+  pad?: number; // zero-pad {n} and {total} to this many digits (Bates numbers); default none
+  lastNumber?: number; // what {total} shows; default the last number on this file. Bates sets the last number of the whole set.
 }
 export interface WatermarkOptions {
   text: string;
@@ -129,8 +131,14 @@ export async function addPageNumbers(file: InFile, opts: PageNumberOptions, o: O
   const format = opts.format ?? "{n}";
   const size = num(opts.fontSize, 10, 4, 72, "The font size");
   const margin = num(opts.margin, 36, 0, 300, "The margin");
-  const start = num(opts.startAt, 1, -9999, 999999, "The first number");
+  const start = num(opts.startAt, 1, -9999, 999_999_999_999, "The first number");
   if (!Number.isInteger(start)) throw new PdfError("unsupported", "The first number must be a whole number. Change it and try again.");
+  const pad = opts.pad === undefined ? 0 : num(opts.pad, 0, 1, 12, "The number of digits");
+  if (!Number.isInteger(pad)) throw new PdfError("unsupported", "The number of digits must be a whole number. Change it and try again.");
+  if (pad && start < 0) throw new PdfError("unsupported", "Padded numbers start at 0 or more. Change the first number and try again.");
+  const last = opts.lastNumber;
+  if (last !== undefined && !Number.isInteger(last)) throw new PdfError("unsupported", "The last number must be a whole number.");
+  const show = (n: number) => (pad ? String(n).padStart(pad, "0") : String(n));
   const date = opts.date ?? new Date().toLocaleDateString(undefined, { dateStyle: "short" });
   const name = opts.fileName ?? file.name.replace(/\.pdf$/i, "");
   if (!opts.allowPlain && !/\{n\}|\{total\}/.test(format)) throw new PdfError("unsupported", "The format needs {n} in it so each page gets its number. For example \"Page {n} of {total}\".");
@@ -141,7 +149,7 @@ export async function addPageNumbers(file: InFile, opts: PageNumberOptions, o: O
     return (k, i) => {
       const h = opts.mirror && i % 2 === 1 ? (horiz === "left" ? "right" : horiz === "right" ? "left" : horiz) : horiz;
       return {
-        text: fill(String(start + k), String(start + count - 1)),
+        text: fill(show(start + k), show(last ?? start + count - 1)),
         size,
         rgb: ["0", "0", "0"],
         at: (w, v) => ({

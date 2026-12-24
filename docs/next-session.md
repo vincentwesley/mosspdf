@@ -1,9 +1,10 @@
 ## Status
 - Status: In review
-- Updated: 2026-12-23
-- This session: three new tools in one draft PR into main (#44). **Read and annotate** (`#/read`, roadmap v3.2, D41), **Scan to PDF** (`#/scan`, v3.3, D42: photos of pages, edges found on the device, straightened and cleaned), **Document to PDF** (`#/doc-to-pdf`, v4.0, D43: Word .docx, HTML, Markdown, text and EPUB to a PDF with real text, links and bookmarks), plus **Save to the same file** on Chromium (v3.4, D44). Budgets: JS 3300 KB, CSS 84 KB, boot 17.0 KB gzip.
-- Next step: Vin looks at the draft PR and merges it; then the Release workflow ships all three. Save back to the same file is built (D44, Chromium only). Next roadmap items: Bates numbers (needs a plan: it changes how Page numbers runs a batch), check signatures, on-device translate.
-- Waiting on Vin: add the two Cloudflare secrets and run Release (from 22 Dec); review and merge draft #44.
+- Updated: 2026-12-24
+- This session: draft PR #45 into #44's branch: **Bates numbers** across several files in Page numbers (plan `docs/bates-plan.md`, D45), **Check signatures** (`#/verify`, D46: RSA, RSA-PSS, ECDSA via WebCrypto; save the signed version), **PDF to Excel** tables per block and wrapped cells joined (D47), **Translate** in Convert with Chrome's built-in translator (D48, desktop Chrome/Edge only). Also the Firefox axe crash in read.spec fixed (#43's waitFor pattern). Earlier today in #44: Read and annotate, Scan to PDF, Document to PDF, Save to the same file. Budgets: boot JS 17.0 KB gzip (17,359 of 17,408 bytes, no room left for another home row), raw JS 3320 KB.
+- Also (24 Dec, builder): the Release run installs from the lockfile alone, without a cache (found by zizmor).
+- Next step: Vin merges #45 into #44's branch, then #44 into main, then runs Release. BIG-ROADMAP is built through v4.2; what's left is "later" (UI languages, an owner decision; edit text in place, XL). Another home row needs boot JS room first (trim index.ts rows or raise main-gzip, D46).
+- Waiting on Vin: add the two Cloudflare secrets and run Release (from 22 Dec); review and merge draft #45, then #44.
 
 > Update at the end of any session that changed state. Keep it lean.
 
@@ -60,6 +61,8 @@ Continue work on **MossPDF** (repo `vincentwesley/mosspdf`, public). Live: https
 - Cloud sessions: Node 24 isn't preinstalled (download the linux-x64 tarball from nodejs.org into the scratchpad and put it first on PATH); `scripts/pw.mjs` uses project-local browsers, so run `npm run pw -- install chromium webkit` after `npm ci`; Firefox also needs `sudo npx playwright install-deps firefox`.
 
 ## Known gaps
+- Translate (D48) is tested with a stand-in Translator only; a real desktop Chrome run with a real language pack hasn't been done.
+- Check signatures (D46) can't say whether a certificate is trusted, doesn't check timestamps or revocation, and refuses password-protected signed PDFs.
 - CI webkit install fixed in v1.11 (retry waits for the orphaned apt-get).
 - Local full e2e (chromium + webkit, ~20 min) can be stopped by Claude Code when the PC runs low on memory; run per-spec locally and let CI do the full matrix if that happens.
 - wrangler dev sometimes truncates a big asset under parallel load (`ERR_INCOMPLETE_CHUNKED_ENCODING`), so the seal never lands and that test fails; rerun it.
