@@ -52,6 +52,7 @@ test("S-E2E-1 finds a tilted page, lets you fix the corners, turn and clean up, 
   await expect(page.getByTestId("primary-action")).toBeEnabled();
   await expect(page.getByTestId("primary-action")).toHaveText("Save as PDF");
   await expect(page.getByTestId("scan-camera")).toBeVisible();
+  await expect.poll(() => resultSize(page)).not.toEqual([300, 150]); // drawn a frame after the corners are placed; 300 x 150 is an empty canvas
   const [w0, h0] = await resultSize(page);
   expect(h0).toBeGreaterThan(w0); // a tall page
 
@@ -63,8 +64,10 @@ test("S-E2E-1 finds a tilted page, lets you fix the corners, turn and clean up, 
   await expect(corner(page, 0)).toHaveAttribute("aria-label", /^Top-left corner, \d+% across, \d+% down$/);
 
   // without dragging: click the corner, then the photo where it should go; a click with no corner picked moves nothing
-  const box = (await page.getByTestId("scan-stage").boundingBox())!;
   await corner(page, 0).click();
+  // Measured after that click, which may scroll; the photo in the middle of the view, clear of the bar at the bottom.
+  await page.getByTestId("scan-stage").evaluate((e) => e.scrollIntoView({ block: "center" }));
+  const box = (await page.getByTestId("scan-stage").boundingBox())!;
   await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.25);
   expect((await pos(page, 0)).x).toBeCloseTo(0.3, 1);
   expect((await pos(page, 0)).y).toBeCloseTo(0.25, 1);
