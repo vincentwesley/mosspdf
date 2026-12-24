@@ -103,10 +103,10 @@ test.describe("Compare", () => {
       await setTheme(page, theme);
       await checkA11y(page, `compare changes ${theme}`);
       await page.getByTestId("cmp-change").first().click();
-      await expect(page.getByTestId("cmp-col-original").getByTestId("cmp-hl").first()).toBeAttached({ timeout: 20_000 });
+      await page.getByTestId("cmp-col-original").getByTestId("cmp-hl").first().waitFor({ state: "attached", timeout: 20_000 }); // not expect(): that pairing crashes Firefox in the following axe run
       await checkA11y(page, `compare side by side ${theme}`);
       await page.getByTestId("cmp-tab-overlay").click();
-      await expect(page.getByTestId("cmp-ov-status")).toContainText("pixels differ", { timeout: 20_000 });
+      await page.getByTestId("cmp-ov-status").filter({ hasText: /pixels differ/ }).waitFor({ timeout: 20_000 }); // not expect(): that pairing crashes Firefox in the following axe run
       await checkA11y(page, `compare overlay ${theme}`);
       for (const w of [1280, 375, 320]) {
         await page.setViewportSize({ width: w, height: 800 });
