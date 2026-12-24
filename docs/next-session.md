@@ -1,7 +1,8 @@
 ## Status
 - Status: In review
-- Updated: 2026-12-23
+- Updated: 2026-12-24
 - This session: draft PR #45 into #44's branch: **Bates numbers** across several files in Page numbers (plan `docs/bates-plan.md`, D45), **Check signatures** (`#/verify`, D46: RSA, RSA-PSS, ECDSA via WebCrypto; save the signed version), **PDF to Excel** tables per block and wrapped cells joined (D47), **Translate** in Convert with Chrome's built-in translator (D48, desktop Chrome/Edge only). Also the Firefox axe crash in read.spec fixed (#43's waitFor pattern). Earlier today in #44: Read and annotate, Scan to PDF, Document to PDF, Save to the same file. Budgets: boot JS 17.0 KB gzip (17,359 of 17,408 bytes, no room left for another home row), raw JS 3320 KB.
+- Also (24 Dec, builder): the Release run installs from the lockfile alone, without a cache (found by zizmor).
 - Next step: Vin merges #45 into #44's branch, then #44 into main, then runs Release. BIG-ROADMAP is built through v4.2; what's left is "later" (UI languages, an owner decision; edit text in place, XL). Another home row needs boot JS room first (trim index.ts rows or raise main-gzip, D46).
 - Waiting on Vin: add the two Cloudflare secrets and run Release (from 22 Dec); review and merge draft #45, then #44.
 
