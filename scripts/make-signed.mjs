@@ -1,5 +1,6 @@
 // Writes the signed test PDFs in tests/fixtures/signatures/ (committed, so tests need no OpenSSL). Run again only to change them:
-//   node scripts/make-signed.mjs
+//   node scripts/make-signed.mjs            all of them, with new keys
+//   node scripts/make-signed.mjs <name>...  only these (for example signed-pss-mixed.pdf)
 // Needs the OpenSSL CLI. Keys and certificates are made up, created in a temporary folder and deleted afterwards; only the
 // public certificates end up inside the PDFs. Names are made up (see tests/fixtures/signatures/README.md).
 import { execFileSync } from "node:child_process";
@@ -16,10 +17,10 @@ const PLACEHOLDER = 8192; // bytes of room for the CMS blob (hex doubles it)
 const BR = [1111111111, 2222222222, 3333333333];
 const when = new Date("2026-02-03T04:05:06Z");
 
-function makeCert(name, kind) {
-  const key = join(tmp, `${name}.key`), crt = join(tmp, `${name}.crt`);
+function makeCert(name, kind, file = name) {
+  const key = join(tmp, `${file}.key`), crt = join(tmp, `${file}.crt`);
   const keyArgs = kind === "ec" ? ["-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256"] : ["-newkey", "rsa:2048"];
-  ssl("req", "-x509", ...keyArgs, "-nodes", "-keyout", key, "-out", crt, "-days", "3650", "-subj", `/CN=${name} (made up)/O=MossPDF test corpus/C=SG`, "-sha256");
+  ssl("req", "-x509", ...keyArgs, "-nodes", "-keyout", key, "-out", crt, "-days", "3650", "-utf8", "-subj", `/CN=${name} (made up)/O=MossPDF test corpus/C=SG`, "-sha256");
   return { key, crt };
 }
 
@@ -104,8 +105,15 @@ try {
   });
   const second = await addLater(files["signed-rsa.pdf"], (doc) => addSigField(doc, "Signature2", { reason: "Second approval" }));
   files["signed-twice.pdf"] = sign(second, ec);
-  for (const [name, bytes] of Object.entries(files)) writeFileSync(join(out, name), bytes);
-  console.log(`wrote ${Object.keys(files).length} files to ${out}`);
+  // Odd ones for the attack tests: two hashes in one PSS signature, two signers in one signature, a name with characters that
+  // turn the reading direction round.
+  files["signed-pss-mixed.pdf"] = await signedDoc("Signed test A", rsa, "Checked", ["-keyopt", "rsa_padding_mode:pss", "-keyopt", "rsa_mgf1_md:sha1"]);
+  files["signed-two-signers.pdf"] = await signedDoc("Signed test A", rsa, "Checked", ["-signer", ec.crt, "-inkey", ec.key]);
+  files["signed-odd-name.pdf"] = await signedDoc("Signed test A", makeCert("Ada\u202Eretset\u202C\u200B Tester", "rsa", "odd"), "Checked");
+  const only = process.argv.slice(2);
+  const write = Object.entries(files).filter(([name]) => !only.length || only.includes(name));
+  for (const [name, bytes] of write) writeFileSync(join(out, name), bytes);
+  console.log(`wrote ${write.length} files to ${out}`);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

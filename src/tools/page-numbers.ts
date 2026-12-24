@@ -1,4 +1,5 @@
 import type { NumberPosition, PageNumberOptions } from "../ops/stamp";
+import { presetOf } from "./aliases";
 import { PdfError, type OpResult } from "../ops/types";
 import { affixError, BATES_MAX_DIGITS, batesCsv, batesFormat, batesRanges, batesText, rangeName, safeName, span, type BatesOpts, type BatesRange } from "../core/bates";
 import { store, type LoadedFile } from "../core/store";
@@ -43,7 +44,7 @@ interface BatesRun { b: BatesOpts; ranges: BatesRange[]; names: string[]; saved:
 const ui = (ctx: Ctx) => ctx.local(() => ({
   // "What to print": page numbers (as before) or Bates numbers that carry on across files (docs/bates-plan.md, D45).
   kind: radioGroup({
-    name: "pn-kind", legend: "What to print", value: "page", testid: (v) => `kind-${v}`,
+    name: "pn-kind", legend: "What to print", value: presetOf(ctx.params, "do", ["page", "bates"], "page"), testid: (v) => `kind-${v}`,
     options: [["page", "Page numbers or a header", "1, Page 1 of 3, or a line of your own text."], ["bates", "Bates numbers", "ABC000001 and on, counting on across several files."]],
     onChange: (v) => { const u = ui(ctx); if (v === "bates" && u.position.value() === "bottom-center") u.position.set("bottom-right"); ctx.refresh(); },
   }),
@@ -114,6 +115,7 @@ export const pageNumbers: ToolDef = {
   accepts: "pdf", batch: true,
   options(ctx) {
     const u = ui(ctx);
+    if (isBates(ctx) && u.position.value() === "bottom-center") u.position.set("bottom-right"); // opened by a link (?do=bates): same start as the switch
     const bates = h("div", { class: "bates", attrs: { "data-testid": "bates-opts" } },
       h("div", { class: "bates__row" }, u.prefix.el, u.digits.el, u.suffix.el),
       u.sample,

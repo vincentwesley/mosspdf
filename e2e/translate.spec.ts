@@ -64,5 +64,11 @@ test.describe("Translate", () => {
     await loadApp(page, "/#/convert");
     await expect(page.getByTestId("cv-to-docx")).toBeAttached();
     await expect(page.getByTestId("cv-to-translate")).toHaveCount(0);
+    await expect(page.getByTestId("warnings")).toBeEmpty();
+    // a link straight to it (from its own page or the help) says why it isn't there, before any file is added
+    await page.goto("/#/convert?to=translate");
+    await page.getByTestId("warnings").getByText(/desktop Chrome and Edge.*Nothing was sent anywhere/).waitFor(); // waitFor before axe (#43)
+    await expect(page.getByTestId("cv-to-docx")).toBeChecked();
+    await checkA11y(page, "convert without a translator");
   });
 });

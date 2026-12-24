@@ -304,7 +304,7 @@
 .bm__tools { display: flex; flex-wrap: wrap; gap: var(--s2); }
 
 /* ---- read and annotate ---- */
-.rdr-main { min-width: 0; display: grid; gap: var(--s3); align-content: start; }
+.rdr-main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); align-content: start; }
 .rdr-bar { position: sticky; top: var(--header-h); z-index: 3; display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--s2) var(--s4); padding: var(--s2) var(--s3); background: color-mix(in srgb, var(--bg) 94%, transparent); border-bottom: 2px solid var(--border-soft); backdrop-filter: blur(6px); }
 .rdr-bar .radios { gap: 0; flex-wrap: nowrap; }
 .rdr-bar .radios legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

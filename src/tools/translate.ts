@@ -23,6 +23,7 @@ interface DetectorApi {
 }
 const api = () => (globalThis as unknown as { Translator?: TranslatorApi }).Translator;
 const detectorApi = () => (globalThis as unknown as { LanguageDetector?: DetectorApi }).LanguageDetector;
+export const NO_TRANSLATE = "Translating uses the translator built into desktop Chrome and Edge, and this browser doesn't have one. Nothing was sent anywhere. Open MossPDF there, or pick another format.";
 /** Whether this browser can translate at all (the part is left out of Convert otherwise). */
 export const canTranslate = () => typeof api()?.create === "function";
 

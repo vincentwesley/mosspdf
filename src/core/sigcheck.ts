@@ -3,6 +3,11 @@
 // nothing from the file picks code to run, and anything not understood comes back as "can't check", never as "valid".
 import { children, content, DerError, expect, is, isCtx, isSeq, isSet, octets, oid, read, sameBytes, small, text, time, uint, whole, type Node } from "./der";
 
+/** Text from the file as plain words: no control characters, and none that turn the reading direction round or can't be seen, so a
+ *  name can't show as another one. */
+// eslint-disable-next-line no-control-regex
+export const plain = (s: string) => s.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").replace(/[\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "").trim();
+
 export interface Person { name: string; org?: string; email?: string; country?: string }
 export interface CmsCheck {
   signer?: Person;
@@ -63,8 +68,7 @@ function person(name: Node): Person {
   for (const rdn of children(name)) for (const atv of children(rdn)) {
     const [t, v] = children(atv);
     if (!t || !v) continue;
-    // eslint-disable-next-line no-control-regex
-    const id = oid(t), val = text(v).replace(/[\u0000-\u001f\u007f-\u009f]/g, " ").trim().slice(0, 200);
+    const id = oid(t), val = plain(text(v)).slice(0, 200);
     if (id === OID.cn && !p.name) p.name = val;
     else if (id === OID.o && !p.org) p.org = val;
     else if (id === OID.email && !p.email) p.email = val;
@@ -93,13 +97,16 @@ async function verifySig(c: Cert, sigAlg: Node, digestHash: string, signature: U
   try {
     if (keyOid === OID.rsa || keyOid === OID.pss) {
       if (algId === OID.pss) {
-        let hash = "SHA-1", salt = 20;
+        let hash = "SHA-1", mgf = "SHA-1", salt = 20;
         const params = children(sigAlg)[1];
         if (params && isSeq(params)) for (const p of children(params)) {
           if (isCtx(p, 0)) hash = HASH[oid(children(children(p)[0])[0])] ?? "";
+          if (isCtx(p, 1)) { const h = children(children(p)[0])[1]; mgf = h ? HASH[oid(children(h)[0])] ?? "?" : "SHA-1"; }
           if (isCtx(p, 2)) salt = small(children(p)[0]);
         }
         if (!hash) return { algorithm: "RSA-PSS", ok: null, problem: "It uses a hash MossPDF doesn't know." };
+        // WebCrypto uses one hash for both steps. A signature made with two is not wrong, just not checkable here.
+        if (mgf !== hash) return { algorithm: "RSA-PSS", ok: null, problem: "It uses a mix of hashes MossPDF can't check." };
         const key = await crypto.subtle.importKey("spki", spki, { name: "RSA-PSS", hash }, false, ["verify"]);
         return { algorithm: "RSA-PSS", ok: await crypto.subtle.verify({ name: "RSA-PSS", saltLength: salt }, key, signature as BufferSource, data as BufferSource) };
       }
@@ -151,6 +158,7 @@ export async function checkCms(cms: Uint8Array, data: Uint8Array, subFilter: str
     if (isCtx(sd[at], 1)) at++; // CRLs
     const infos = children(expect(sd[at], isSet(sd[at]), "signer infos"));
     if (!infos.length) return { ...none, problem: "The signature has no signer." };
+    if (infos.length > 1) return { ...none, problem: "It holds more than one signer, which a PDF signature may not, so it can't be trusted." };
     const si = children(infos[0]);
     let i = 1;
     const sid = si[i++];

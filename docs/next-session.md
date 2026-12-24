@@ -1,29 +1,13 @@
 ## Status
 - Status: In review
 - Updated: 2026-12-24
-- This session (24 Dec, builder): the three open drafts (#43 Firefox test crashes, #44 and #45 new tools) and the Dependabot group are now one draft, so Vin merges once.
-- Earlier: draft PR #45 into #44's branch: **Bates numbers** across several files in Page numbers (plan `docs/bates-plan.md`, D45), **Check signatures** (`#/verify`, D46: RSA, RSA-PSS, ECDSA via WebCrypto; save the signed version), **PDF to Excel** tables per block and wrapped cells joined (D47), **Translate** in Convert with Chrome's built-in translator (D48, desktop Chrome/Edge only). Also the Firefox axe crash in read.spec fixed (#43's waitFor pattern). Earlier today in #44: Read and annotate, Scan to PDF, Document to PDF, Save to the same file. Budgets: boot JS 17.0 KB gzip (17,359 of 17,408 bytes, no room left for another home row), raw JS 3320 KB.
-- Also (24 Dec, builder): the Release run installs from the lockfile alone, without a cache (found by zizmor).
-- Next step: Vin merges #45 into #44's branch, then #44 into main, then runs Release. BIG-ROADMAP is built through v4.2; what's left is "later" (UI languages, an owner decision; edit text in place, XL). Another home row needs boot JS room first (trim index.ts rows or raise main-gzip, D46).
-- Waiting on Vin: add the two Cloudflare secrets and run Release (from 22 Dec); review and merge draft #45, then #44.
+- This session (24 Dec, builder): draft #46 holds everything since v3.0.0 that isn't live (it replaced #43, #44, #45 and the Dependabot group). Added today: a security review of Check signatures (two tricks worked, both fixed, D46), help sections and pages for the newer tools, an offline test and a 320 px test for them (D49).
+- Next step: Vin merges #46 into main, then runs Release. BIG-ROADMAP is built through v4.2; what's left is "later" (UI languages, an owner decision; edit text in place, XL).
+- Waiting on Vin: the two Cloudflare secrets, merging #46, running Release (all in the tracker's Vin Steps tab).
 
-> Update at the end of any session that changed state. Keep it lean.
-
-## Status
-- Status: In review
-- Updated: 2026-12-21
-- This session: large-model check of IFC to PDF (draft PR into the IFC branch, #38). A 61 MB model (24 storeys, 59,424 elements, 5,400 rooms, made by `scripts/cad/make-large-ifc.py`) took about 3 minutes to lay out because every storey re-meshed the whole model; storey plans now cut only the elements crossing the plane, from the meshes already read: read 10 s, layout 2.5 s, PDF 1.3 s (95 pages), same drawings. Earlier (17 Dec): IFC to PDF itself, notes in `docs/cad-bim-plan.md` section 6.
-- Next step: Vin merges the v3 stack, then the CAD stack from the top down (IFC PR, #37, #36, #35, #34).
-- Waiting on Vin: merges, and the CAD decisions in the Duet Mailbox (home page link, no GPL DWG library).
+> Update at the end of any session that changed state. Keep it lean, with one Status block; older ones are in git history.
 
 Continue work on **MossPDF** (repo `vincentwesley/mosspdf`, public). Live: https://mosspdf.pages.dev. Owner handed the project over fully: decide and do, never stop to ask; owner-only items go in `docs/NEEDS-VIN.md`.
-
-## Status
-- Status: In review
-- Updated: 2026-12-14
-- This session: v3.1 + two design passes on draft PR #30 (into `v3`). Pass 1: fixed v3.1's CI failures, page cards with four buttons and a More menu, two cards a row on phones, grouped page toolbar with a selection bar, quieter tray, clearer error rows, one type scale, saved-data key test. Pass 2: home with a bigger drop zone, six popular tool cards and grouped tool panels; suggestions as cards; clear working / error / done states on tool pages; motion only without reduced motion. Saved-data keys unchanged.
-- Next step: Vin merges PR #30 into `v3`, then ships PR #27 (v3 + v3.1) with the ship flow below.
-- Waiting on Vin: review and merge PR #30, then PR #27; deploy and release.
 
 ## Before anything
 1. Work in `C:\Coding Projects\mosspdf`. Read this file, `docs/HANDOVER.md` (section 3 = next ideas), `docs/DECISIONS.md` (D12 tools, D14 seal, D20-D28 latest).

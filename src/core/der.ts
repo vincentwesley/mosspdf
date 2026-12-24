@@ -126,7 +126,7 @@ export function small(n: Node): number {
 
 /** Text of a string element (UTF8, Printable, IA5, BMP, Teletex as Latin-1, Universal). */
 export function text(n: Node): string {
-  const b = content(n);
+  const b = content(n).subarray(0, 4000); // names and dates; a longer one is cut, never spread onto the stack whole
   switch (n.tag) {
     case 30: { let s = ""; for (let i = 0; i + 1 < b.length; i += 2) s += String.fromCharCode((b[i] << 8) | b[i + 1]); return s; }
     case 28: { let s = ""; for (let i = 0; i + 3 < b.length; i += 4) s += String.fromCodePoint(((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0 & 0x10ffff); return s; }

@@ -79,4 +79,14 @@ test.describe("Bates numbers", () => {
     await expect(page.getByTestId("bates-prefix-msg")).toContainText("Leave out { and }");
     await expect(page.getByTestId("primary-action")).toBeDisabled();
   });
+
+  test("its own page opens the tool with Bates numbers already picked, and links to its help", async ({ page }) => {
+    await page.goto("/tools/bates-numbers/");
+    await expect(page.locator('main a[href="/help/#bates"], a[href="/help/#bates"]').first()).toBeVisible();
+    await page.getByRole("link", { name: "Open Bates numbers" }).click();
+    await expect(page).toHaveURL(/#\/page-numbers\?do=bates$/);
+    await add(page, "plain-3p");
+    await expect(page.getByTestId("kind-bates")).toBeChecked();
+    await expect(page.getByTestId("bates-opts")).toBeVisible();
+  });
 });

@@ -42,7 +42,7 @@ test("S-E2E-1 finds a tilted page, lets you fix the corners, turn and clean up, 
   await expect(page.getByTestId("primary-action")).toBeDisabled();
   await expect(page.getByTestId("dz-camera")).toBeVisible();
   await page.getByTestId("file-input").setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: await photo(page, PAGE) });
-  await expect(page.getByTestId("scan-msg")).toHaveText("Found the page. Drag a corner if it's off.");
+  await expect(page.getByTestId("scan-msg")).toHaveText("Found the page. Drag a corner if it's off, or tap it and then tap its place.");
   // corners land near the drawn page (fractions of 600 x 800)
   for (const [i, [x, y]] of PAGE.entries()) {
     const p = await pos(page, i);
@@ -61,6 +61,17 @@ test("S-E2E-1 finds a tilted page, lets you fix the corners, turn and clean up, 
   await page.keyboard.press("Shift+ArrowRight");
   expect((await pos(page, 0)).x).toBeCloseTo(before.x + 0.05, 2);
   await expect(corner(page, 0)).toHaveAttribute("aria-label", /^Top-left corner, \d+% across, \d+% down$/);
+
+  // without dragging: click the corner, then the photo where it should go; a click with no corner picked moves nothing
+  const box = (await page.getByTestId("scan-stage").boundingBox())!;
+  await corner(page, 0).click();
+  await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.25);
+  expect((await pos(page, 0)).x).toBeCloseTo(0.3, 1);
+  expect((await pos(page, 0)).y).toBeCloseTo(0.25, 1);
+  await expect(corner(page, 0)).toBeFocused();
+  await corner(page, 0).evaluate((e) => e.blur());
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  expect((await pos(page, 0)).x).toBeCloseTo(0.3, 1);
 
   // drag the top-left corner past the bottom-right one: corners cross, saving waits
   const stage = await page.getByTestId("scan-stage").boundingBox();

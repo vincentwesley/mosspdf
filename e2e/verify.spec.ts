@@ -56,4 +56,12 @@ test.describe("Check signatures", () => {
     await expect(page.getByTestId("sig-item").nth(0)).toContainText("another signature came later");
     await expect(page.getByTestId("sig-item").nth(1)).toHaveAttribute("data-state", "intact");
   });
+
+  test("one it can't vouch for says so, and never reads as valid", async ({ page }) => {
+    await loadApp(page, "/#/verify");
+    await add(page, sig("signed-two-signers.pdf"));
+    await expect(page.getByTestId("sig-summary")).toHaveText("1 signature: 1 couldn't be checked.");
+    await expect(page.getByTestId("sig-item")).toContainText("more than one signer");
+    await expect(page.getByTestId("sig-item")).not.toContainText("exactly as it was");
+  });
 });

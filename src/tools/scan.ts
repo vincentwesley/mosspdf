@@ -96,7 +96,7 @@ function place(ctx: Ctx, p: Page): void {
   p.msg.textContent = !ok
     ? "These corners cross over. Move them so they outline the page."
     : p.found
-      ? "Found the page. Drag a corner if it's off."
+      ? "Found the page. Drag a corner if it's off, or tap it and then tap its place."
       : "Couldn't find the page's edges. Drag the four corners to the page's corners.";
   cancelAnimationFrame(p.raf);
   p.raf = requestAnimationFrame(() => draw(ctx, p));
@@ -179,6 +179,17 @@ function makePage(ctx: Ctx, f: LoadedFile): Page {
     });
     stage.append(b);
     return b;
+  });
+  // The same without dragging (WCAG 2.5.7): tap a corner, then tap the photo where it should go.
+  const held = () => p.handles.indexOf(document.activeElement as HTMLButtonElement);
+  stage.addEventListener("mousedown", (e) => { if (held() >= 0 && !(e.target as Element).closest(".scn-handle")) e.preventDefault(); }); // the corner keeps focus
+  stage.addEventListener("click", (e) => {
+    const i = held();
+    if (i < 0 || (e.target as Element).closest(".scn-handle")) return;
+    const r = stage.getBoundingClientRect(), q = p.quad.slice() as Quad;
+    q[i] = { x: clamp01((e.clientX - r.left) / r.width), y: clamp01((e.clientY - r.top) / r.height) };
+    setQuad(ctx, p, q);
+    ctx.refresh();
   });
   const useFound = h("button", { class: "hs-btn hs-btn--ghost hs-btn--sm", type: "button", text: "Use the edges found", attrs: { "data-testid": "scan-found" }, on: { click: () => { if (p.found) { setQuad(ctx, p, p.found); ctx.refresh(); announce("Corners moved to the edges found."); } } } });
   const whole = h("button", { class: "hs-btn hs-btn--ghost hs-btn--sm", type: "button", text: "Use the whole photo", attrs: { "data-testid": "scan-whole" }, on: { click: () => { setQuad(ctx, p, WHOLE); ctx.refresh(); announce("Corners moved to the photo's corners."); } } });

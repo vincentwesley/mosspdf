@@ -42,12 +42,14 @@ const chooser = (ctx: Ctx, o: { id: string; legend: string; param: string; parts
 });
 
 /** The ToolDef hooks that hand over to the chosen part. Spread into the tool: `{ id, title, ..., ...delegate(...) }`. */
-export function delegate(o: { id: string; legend: string; param: string; parts: Part[]; idle: string }): Pick<ToolDef, "options" | "sync" | "warnings" | "ready" | "whyDisabled" | "primaryLabel" | "run" | "onError"> {
+export function delegate(o: { id: string; legend: string; param: string; parts: Part[]; idle: string; absent?: Record<string, string> }): Pick<ToolDef, "options" | "sync" | "warnings" | "ready" | "whyDisabled" | "primaryLabel" | "run" | "onError"> {
   const c = (ctx: Ctx) => chooser(ctx, o);
+  /** A link that asks for a part this browser can't offer says why (`absent`), instead of quietly opening another one. */
+  const missing = (ctx: Ctx): string[] => { const asked = ctx.params.get(o.param) ?? ""; return o.absent && Object.hasOwn(o.absent, asked) && !o.parts.some((p) => p.key === asked) ? [o.absent[asked]] : []; };
   return {
     options: (ctx) => c(ctx).el,
     sync(ctx) { c(ctx).show(); c(ctx).cur().sync?.(ctx); },
-    warnings: (ctx) => c(ctx).cur().warnings?.(ctx) ?? [],
+    warnings: (ctx) => [...missing(ctx), ...(c(ctx).cur().warnings?.(ctx) ?? [])],
     ready: (ctx) => c(ctx).cur().ready?.(ctx) ?? ctx.files.length > 0,
     whyDisabled: (ctx) => c(ctx).cur().whyDisabled?.(ctx) ?? o.idle,
     primaryLabel: (ctx) => c(ctx).cur().primaryLabel(ctx),

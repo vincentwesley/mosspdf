@@ -2,17 +2,20 @@ import { describe, expect, it } from "vitest";
 import { TOOLS } from "../src/tools/index";
 import { resolveAlias } from "../src/tools/aliases";
 import { CATALOG } from "../src/tools/index";
-import { homeStatic, LEGACY, seoFiles } from "../seo";
+import { FEATURES, homeStatic, LEGACY, seoFiles } from "../seo";
 
 const ALL = [...TOOLS, ...LEGACY];
 const files = seoFiles(["/assets/index-x.css"]);
 const pages = Object.entries(files).filter(([k]) => k.endsWith("index.html"));
 
+const helpIds = [...files["help/index.html"].matchAll(/<h3 id="([a-z-]+)">/g)].map((m) => m[1]);
+
 describe("seo pages", () => {
   it("every tool has a page, plus help", () => {
     for (const t of ALL) expect(files[`tools/${t.id}/index.html`], t.id).toBeTruthy();
     expect(files["help/index.html"]).toBeTruthy();
-    expect(pages.length).toBe(ALL.length + 1);
+    for (const f of FEATURES) expect(files[`tools/${f.id}/index.html`], f.id).toBeTruthy();
+    expect(pages.length).toBe(ALL.length + FEATURES.length + 1);
   });
   it("titles are unique", () => {
     const titles = pages.map(([, h]) => /<title>(.*?)<\/title>/.exec(h)![1]);
@@ -25,9 +28,16 @@ describe("seo pages", () => {
     }
   });
   it("internal links resolve; open button goes to the app route", () => {
-    const known = new Set(["/", "/help/", "/licences.txt", "/#/privacy", "/#/terms", ...ALL.map((t) => `/tools/${t.id}/`), ...ALL.map((t) => `/#/${resolveAlias(t.id)}`)]);
+    const known = new Set(["/", "/help/", "/licences.txt", "/#/privacy", "/#/terms", ...ALL.map((t) => `/tools/${t.id}/`), ...ALL.map((t) => `/#/${resolveAlias(t.id)}`), ...FEATURES.flatMap((f) => [`/tools/${f.id}/`, `/#/${f.open}`]), ...helpIds.map((i) => `/help/#${i}`)]);
     for (const [k, h] of pages) for (const m of h.matchAll(/href="(\/[^"]*)"/g)) if (!/^\/(assets|icons)\//.test(m[1]) && m[1] !== "/sitemap.xml") expect(known.has(m[1]), `${k} -> ${m[1]}`).toBe(true);
     expect(files["tools/merge/index.html"]).toContain('href="/#/merge">Open Merge<');
+  });
+  it("each newer tool has a help section, its page links straight to it, and the help page's own list matches", () => {
+    expect(helpIds).toEqual(["read", "scan", "doc-to-pdf", "same-file", "bates", "signatures", "translate"]);
+    expect(new Set([...files["help/index.html"].matchAll(/<li><a href="#([a-z-]+)">/g)].map((m) => m[1]))).toEqual(new Set(helpIds));
+    for (const [tool, id] of [["read", "read"], ["scan", "scan"], ["doc-to-pdf", "doc-to-pdf"], ["page-numbers", "bates"], ["bates-numbers", "bates"], ["verify", "signatures"], ["translate-pdf", "translate"]])
+      expect(files[`tools/${tool}/index.html`], tool).toContain(`href="/help/#${id}"`);
+    expect(files["tools/merge/index.html"]).toContain('href="/help/">help page<');
   });
   it("old tool pages open the merged tool with its preset", () => {
     expect(files["tools/pdf-to-word/index.html"]).toContain('href="/#/convert?to=docx">Open PDF to Word<');

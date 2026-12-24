@@ -45,12 +45,14 @@ export function details(s: SigReport): { lead: string[]; meta: string[] } {
 export function summaryLine(r: SigCheckResult): string {
   const n = r.signatures.length;
   if (!n) return r.emptyFields ? `No signatures yet: ${r.emptyFields === 1 ? "1 signature field is" : `${r.emptyFields} signature fields are`} empty.` : "This PDF has no digital signatures.";
+  const more = r.unchecked ? ` ${r.unchecked} more were not checked: a file with this many signatures is unusual.` : "";
   const bad = r.signatures.filter((s) => s.state === "broken").length;
   const changed = r.signatures.filter((s) => s.state === "changed").length;
   const unknown = r.signatures.filter((s) => s.state === "unknown").length;
   const head = n === 1 ? "1 signature" : `${n} signatures`;
-  if (bad) return `${head}: ${bad} not valid.`;
-  if (unknown) return `${head}: ${unknown} couldn't be checked.`;
+  if (bad) return `${head}: ${bad} not valid.${more}`;
+  if (unknown) return `${head}: ${unknown} couldn't be checked.${more}`;
+  if (more) return `${head}, valid for the parts they signed.${more}`;
   const last = r.signatures[n - 1];
   if (last.state === "intact") return n === 1 ? "1 signature, valid. The file hasn't changed since it was signed." : `${head}, all valid. The file hasn't changed since the last one.`;
   return `${head}, valid for the parts they signed. The file changed after ${changed === n ? (n === 1 ? "it" : "the last one") : "the last one"}.`;
