@@ -1,27 +1,15 @@
 ## Status
-- Status: In review
-- Updated: 2026-12-22
-- This session: added `.github/workflows/release.yml` (draft PR), so v3.0.0 ships from GitHub's cloud with no local clone: Actions > Release > Run workflow on main checks, deploys to Cloudflare Pages, runs smoke:prod, builds the zip, tags and creates the GitHub release. Earlier today: v3 (#27) and the CAD stack (#41) merged into main.
-- Next step: Vin merges the release workflow PR, adds the two Cloudflare secrets, then runs Release from the Actions tab.
-- Waiting on Vin: merge the workflow PR; repository secrets CLOUDFLARE_API_TOKEN (Cloudflare Pages: Edit only) and CLOUDFLARE_ACCOUNT_ID; then Run workflow.
+- Status: Shipped
+- Updated: 2026-12-25
+- 25 Dec evening (builder, Inbox 359): Status says Shipped: MossPDF v2 is live and in use; the new version waiting in #46 and Vin's steps stay on the lines below.
+- This session (24 Dec, builder): draft #46 holds everything since v3.0.0 that isn't live (it replaced #43, #44, #45 and the Dependabot group). Added today: a security review of Check signatures (two tricks worked, both fixed, D46), help sections and pages for the newer tools, an offline test and a 320 px test for them (D49), and Repair now needs about 1.1x the file size in memory instead of 3x (PERF.md). Also (25 Dec): a fresh home picture in the README (the old one was from v2.0 and showed Vin's old X name), the right tool count (30), the live link and stage at the top; Dependabot follows house's preset.
+- 25 Dec (builder): the credits card on the home page had taken the tool cards' styles since v3 (its title beside it, its words cut off on phones): those styles are `a.card` now. With very large browser text the home page was wider than a phone: one tool a row there (`e2e/large-text.spec.ts`).
+- Next step: Vin merges #46 into main, then runs Release. BIG-ROADMAP is built through v4.2; what's left is "later" (UI languages, an owner decision; edit text in place, XL).
+- Waiting on Vin: the two Cloudflare secrets, merging #46, running Release (all in the tracker's Vin Steps tab).
 
-> Update at the end of any session that changed state. Keep it lean.
-
-## Status
-- Status: In review
-- Updated: 2026-12-21
-- This session: large-model check of IFC to PDF (draft PR into the IFC branch, #38). A 61 MB model (24 storeys, 59,424 elements, 5,400 rooms, made by `scripts/cad/make-large-ifc.py`) took about 3 minutes to lay out because every storey re-meshed the whole model; storey plans now cut only the elements crossing the plane, from the meshes already read: read 10 s, layout 2.5 s, PDF 1.3 s (95 pages), same drawings. Earlier (17 Dec): IFC to PDF itself, notes in `docs/cad-bim-plan.md` section 6.
-- Next step: Vin merges the v3 stack, then the CAD stack from the top down (IFC PR, #37, #36, #35, #34).
-- Waiting on Vin: merges, and the CAD decisions in the Duet Mailbox (home page link, no GPL DWG library).
+> Update at the end of any session that changed state. Keep it lean, with one Status block; older ones are in git history.
 
 Continue work on **MossPDF** (repo `vincentwesley/mosspdf`, public). Live: https://mosspdf.pages.dev. Owner handed the project over fully: decide and do, never stop to ask; owner-only items go in `docs/NEEDS-VIN.md`.
-
-## Status
-- Status: In review
-- Updated: 2026-12-14
-- This session: v3.1 + two design passes on draft PR #30 (into `v3`). Pass 1: fixed v3.1's CI failures, page cards with four buttons and a More menu, two cards a row on phones, grouped page toolbar with a selection bar, quieter tray, clearer error rows, one type scale, saved-data key test. Pass 2: home with a bigger drop zone, six popular tool cards and grouped tool panels; suggestions as cards; clear working / error / done states on tool pages; motion only without reduced motion. Saved-data keys unchanged.
-- Next step: Vin merges PR #30 into `v3`, then ships PR #27 (v3 + v3.1) with the ship flow below.
-- Waiting on Vin: review and merge PR #30, then PR #27; deploy and release.
 
 ## Before anything
 1. Work in `C:\Coding Projects\mosspdf`. Read this file, `docs/HANDOVER.md` (section 3 = next ideas), `docs/DECISIONS.md` (D12 tools, D14 seal, D20-D28 latest).
@@ -60,11 +48,12 @@ Continue work on **MossPDF** (repo `vincentwesley/mosspdf`, public). Live: https
 - Cloud sessions: Node 24 isn't preinstalled (download the linux-x64 tarball from nodejs.org into the scratchpad and put it first on PATH); `scripts/pw.mjs` uses project-local browsers, so run `npm run pw -- install chromium webkit` after `npm ci`; Firefox also needs `sudo npx playwright install-deps firefox`.
 
 ## Known gaps
+- Translate (D48) is tested with a stand-in Translator only; a real desktop Chrome run with a real language pack hasn't been done.
+- Check signatures (D46) can't say whether a certificate is trusted, doesn't check timestamps or revocation, and refuses password-protected signed PDFs.
 - CI webkit install fixed in v1.11 (retry waits for the orphaned apt-get).
 - Local full e2e (chromium + webkit, ~20 min) can be stopped by Claude Code when the PC runs low on memory; run per-spec locally and let CI do the full matrix if that happens.
 - wrangler dev sometimes truncates a big asset under parallel load (`ERR_INCOMPLETE_CHUNKED_ENCODING`), so the seal never lands and that test fails; rerun it.
 - Local e2e hang (webkit stall, WebKitWebProcess left behind): root cause not pinned down; made un-silent by the caps above. If a run is killed anyway, check for leftover `WebKitWebProcess`/`workerd` by command line before re-running. Heavy unit suites (compress, pwd) now have a 180 s test timeout for loaded machines.
 - Firefox offline test skipped (setOffline broken with service workers); keyboard-only tests skip on touch projects.
-- Repair uses about 3x the file size in memory (no streaming output in this qpdf build).
 - Logo drag-hint test (`e2e/logo.spec.ts`) is occasionally flaky on webkit (passes on retry).
-- Firefox CI: the photo tool's axe check sometimes crashes the Firefox page ("Page crashed"); it passes on retry, so the job stays green.
+- Firefox CI: a web-first `expect()` right before an axe check on a page with files or images crashes the Firefox page ("Page crashed"). Use `locator.waitFor()` (with `filter({ hasText })` for text) before `checkA11y` instead. 2026-12-22: the last four such spots (home workbench, photo, unprotect error, compare) switched; before that, about 1-2 crashes per Firefox run since November. 24 Dec: the one flake left (`A-E2E-3 axe: home workbench with files`, 3 of 10 CI runs) did not happen once in over 1,100 local test runs of Playwright's own Firefox on 2 CPUs with retries off, so it is most likely the CI machine drawing page pictures while axe measures them. `checkA11y` now waits until the page has been still for half a second. If CI still reports it as flaky, look there first.

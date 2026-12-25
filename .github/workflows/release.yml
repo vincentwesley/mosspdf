@@ -72,7 +72,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          cache: npm
+          package-manager-cache: false # what gets published is built from the lockfile alone, not from a cache
       - run: npm ci --ignore-scripts
       - name: Install qpdf
         run: sudo apt-get update -q && sudo apt-get install -y qpdf
@@ -100,7 +100,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          cache: npm
+          package-manager-cache: false # what gets published is built from the lockfile alone, not from a cache
       - run: npm ci --ignore-scripts
       - name: Install qpdf
         run: sudo apt-get update -q && sudo apt-get install -y qpdf

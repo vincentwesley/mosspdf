@@ -20,7 +20,7 @@ for (const theme of ["dark", "light"] as Theme[]) {
         const firstGroup = await page.locator(".cat__group").first().locator(".cat__link").evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().x))).size);
         expect(firstGroup, `two title columns in a group at ${w}px`).toBe(2);
         const height = await page.evaluate(() => document.documentElement.scrollHeight);
-        expect(height, `home height at ${w}px`).toBeLessThan(3600); // v2 was ~5,000px
+        expect(height, `home height at ${w}px`).toBeLessThan(3700); // v2 was ~5,000px; 3600 until Check signatures added a row (D46)
       }
       for (const b of boxes) expect(b.h, "list item tap height").toBeGreaterThanOrEqual(48);
 

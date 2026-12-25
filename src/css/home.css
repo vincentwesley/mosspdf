@@ -29,31 +29,32 @@ body.is-dropping .dz { outline-color: var(--accent); background: color-mix(in sr
 .home__recent-list .hs-btn { padding-left: var(--s2); }
 .home__recent-list .ibox { width: 2rem; height: 2rem; }
 
+/* `a.card`: the credits card at the foot of the home page is a `div.card`, and took these rules (its title beside it, its text cut off on phones). */
 /* Tool cards (popular tools, suggestions for the loaded file): icon, title, one line. Square corners and an offset shadow in the tool's tint on hover. */
 .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
-.card {
+a.card {
   position: relative; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: var(--s4); row-gap: var(--s1); height: 100%; min-height: 96px; padding: var(--s4);
   color: var(--fg); text-decoration: none; background: var(--bg-elev); border: 2px solid var(--border-soft);
 }
-.card > .ibox { grid-row: 1 / span 2; }
+a.card > .ibox { grid-row: 1 / span 2; }
 .card__title { align-self: end; font: 700 var(--step-1) var(--font-head); }
 .card__line { align-self: start; color: var(--fg-muted); }
-.card:is(:hover, :focus-visible) { border-color: var(--accent); transform: translate(-2px, -2px); box-shadow: 4px 4px 0 0 var(--fx-2); }
-.card:focus-visible { box-shadow: 4px 4px 0 0 var(--focus); }
-.card--top { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--bg-elev)); }
-.card.is-drop { outline: 3px solid var(--accent); outline-offset: 2px; }
-.card.is-drop::after { content: attr(data-drop); position: absolute; inset: 0; display: grid; place-items: center; padding: var(--s2); text-align: center; font-weight: 700; color: var(--accent-fg); background: var(--accent); }
-@media (prefers-reduced-motion: no-preference) { .card { transition: transform 0.24s var(--fx-ease), box-shadow 0.24s var(--fx-ease), border-color var(--dur-fast); } }
+a.card:is(:hover, :focus-visible) { border-color: var(--accent); transform: translate(-2px, -2px); box-shadow: 4px 4px 0 0 var(--fx-2); }
+a.card:focus-visible { box-shadow: 4px 4px 0 0 var(--focus); }
+a.card--top { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--bg-elev)); }
+a.card.is-drop { outline: 3px solid var(--accent); outline-offset: 2px; }
+a.card.is-drop::after { content: attr(data-drop); position: absolute; inset: 0; display: grid; place-items: center; padding: var(--s2); text-align: center; font-weight: 700; color: var(--accent-fg); background: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { a.card { transition: transform 0.24s var(--fx-ease), box-shadow 0.24s var(--fx-ease), border-color var(--dur-fast); } }
 @media (max-width: 40rem) {
   /* phones: popular tools are two columns of icon + title (the blurb is in the list below too); suggestions keep their reason, one a row */
   .cards { grid-template-columns: 1fr 1fr; gap: var(--s2); }
-  .card { min-height: 64px; padding: var(--s2) var(--s3); column-gap: var(--s2); }
-  .card > .ibox { grid-row: auto; width: 2.5rem; height: 2.5rem; }
-  .card .ibox--lg .tico { width: 24px; height: 24px; }
+  a.card { min-height: 64px; padding: var(--s2) var(--s3); column-gap: var(--s2); }
+  a.card > .ibox { grid-row: auto; width: 2.5rem; height: 2.5rem; }
+  a.card .ibox--lg .tico { width: 24px; height: 24px; }
   .card__title { align-self: center; font-size: var(--step-0); }
   #pop-h + .cards .card__line { display: none; }
   #sug-h + .cards { grid-template-columns: 1fr; }
-  #sug-h + .cards .card > .ibox { grid-row: 1 / span 2; }
+  #sug-h + .cards a.card > .ibox { grid-row: 1 / span 2; }
   #sug-h + .cards .card__title { align-self: end; }
 }
 
@@ -84,3 +85,5 @@ body.is-dropping .dz { outline-color: var(--accent); background: color-mix(in sr
 .home--static .cat__link { display: block; }
 .home--static .cat__blurb { display: inline; }
 @media (max-width: 40rem) { .home { gap: var(--s4); } .cat__group { padding: var(--s2) var(--s3) var(--s3); } .cat__link { column-gap: var(--s2); } .cat__link > .ibox { width: 2rem; height: 2rem; } }
+/* a phone with very large browser text (rem follows it here): one tool a row, or the page got wider than the screen */
+@media (max-width: 19.9rem) { .cards, .cat__list { grid-template-columns: minmax(0, 1fr); } }

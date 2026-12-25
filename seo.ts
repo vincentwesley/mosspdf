@@ -58,6 +58,56 @@ ${p.body}
 `;
 }
 
+/** Things people look for by name that live inside another tool. Each gets its own page; `open` is the app route it leads to. */
+export const FEATURES: { id: string; title: string; blurb: string; how: string; open: string; next: string[]; needs?: string }[] = [
+  { id: "bates-numbers", title: "Bates numbers", blurb: "Number the pages of one or many PDFs in one run: ABC000001 and on.", open: "page-numbers?do=bates", next: ["page-numbers", "merge", "redact"],
+    how: "Put the files in order, then pick a prefix, the number of digits and where the number goes. The count carries on from file to file, and an index lists which numbers each file got." },
+  { id: "translate-pdf", title: "Translate a PDF", blurb: "Get a PDF's text in another language, as Word or text.", open: "convert?to=translate", next: ["convert", "ocr", "doc-to-pdf"],
+    how: "Pick the two languages, then Word or plain text. It is machine translation, so check anything important.",
+    needs: "This needs desktop Chrome or Edge: it uses the translator built into them, on your own device. The first time you use a pair of languages, the browser downloads that language pack." },
+];
+
+/** Help sections for the newer tools: `for` lists the tool pages that link to it. */
+const GUIDES: { id: string; title: string; for: string[]; text: string[] }[] = [
+  { id: "read", title: "Read and annotate", for: ["read"], text: [
+    "Open a PDF, then drag over words to highlight, underline or strike them through. Notes and pen drawings work the same way, and a list shows every one you added.",
+    "What you add is saved as real PDF annotations, so other PDF apps show them and can remove them. To fix them into the page for good, use Flatten PDF afterwards.",
+    "Keyboard: search for a word, then press Mark this match or Mark all.",
+  ] },
+  { id: "scan", title: "Scan to PDF", for: ["scan"], text: [
+    "On a phone, press Take a photo; on a computer, add photos you already have. MossPDF finds the edges of the paper. If it got a corner wrong, drag it, or select it and use the arrow keys.",
+    "Grey suits most pages. Black and white is sharpest for plain text, and Colour keeps photos and stamps.",
+    "The words in a scan are still a picture. Run OCR next if you want to search or copy them.",
+  ] },
+  { id: "doc-to-pdf", title: "Document to PDF", for: ["doc-to-pdf"], text: [
+    "Works with Word files (.docx), web pages (.html), Markdown, plain text and EPUB books without copy protection. Headings become bookmarks and links stay clickable.",
+    "The layout is a clean one of its own: text boxes, columns, headers and footers and exact fonts from Word are not kept. An old .doc file has to be saved as .docx first.",
+    "Pictures come only from inside the file. One that would have to be fetched from a website is left out, and the summary says how many were.",
+  ] },
+  { id: "same-file", title: "Save back to the same file", for: [], text: [
+    "In Chrome, Edge and Opera, when one PDF goes in and one comes out, the result has a Save to button with the file's own name next to Download. The browser asks you first.",
+    "The message after saving has an Undo that puts the old version back. It goes away with the message, so keep a copy of anything important.",
+    "Firefox and Safari don't allow this, so there you only see Download.",
+  ] },
+  { id: "bates", title: "Bates numbers", for: ["bates-numbers", "page-numbers"], text: [
+    "Bates numbers give every page across a set of files its own number, such as ABC000001, so anyone can point to one page. Lawyers and auditors use them.",
+    "Open Page numbers and headers and pick Bates numbers. Add all the files first and put them in order: the count carries on from one to the next. MossPDF works out every number before it stamps, and if one file fails nothing is saved, so there are no gaps.",
+    "With two or more files you also get an index as a spreadsheet file, and you can name each file by its numbers.",
+  ] },
+  { id: "signatures", title: "Check signatures", for: ["verify"], text: [
+    "Add a signed PDF to see each digital signature, whose certificate made it, and whether the file changed afterwards. If it did, you can save the version that was signed.",
+    "\u201cValid\u201d means the file and the signature match. It does not mean the person is who the certificate says: anyone can make a certificate with any name, and MossPDF has no list of trusted ones and never goes online to ask. For that, open the file in an app like Adobe Acrobat.",
+    "A drawing of a signature is not a digital one, so it won't be listed here.",
+  ] },
+  { id: "translate", title: "Translate a PDF", for: ["translate-pdf"], text: [
+    "In desktop Chrome or Edge, open Convert PDF to\u2026 and pick Translated. You get the text as a Word or text file; pictures and tables are not carried over.",
+    "The translating happens in the browser's own translator on your device. The first time you use a pair of languages, the browser downloads that language pack; your text is not sent anywhere.",
+    "In other browsers the choice isn't there.",
+  ] },
+];
+const guideFor = (id: string) => GUIDES.find((g) => g.for.includes(id));
+const helpLink = (id: string) => { const g = guideFor(id); return g ? `<a href="/help/#${g.id}">how ${esc(g.title)} works</a>` : `the <a href="/help/">help page</a>`; };
+
 export function toolPage(css: string[], t: ToolMeta, how?: string): { path: string; html: string } {
   const path = `/tools/${t.id}/`;
   const related = (t.next ?? []).map(toolById).filter((r): r is ToolMeta => !!r && r.id !== t.id);
@@ -72,12 +122,32 @@ export function toolPage(css: string[], t: ToolMeta, how?: string): { path: stri
 <li>${esc(how ?? t.blurb)}</li>
 <li>Download the result. Nothing is uploaded, and there are no accounts, ads or watermarks.</li>
 </ol>
-<p>Need a hand? See the <a href="/help/">help page</a>.</p>${related.length ? `
+<p>Need a hand? See ${helpLink(t.id)}.</p>${related.length ? `
 <h2>Often used next</h2>
 <ul>
 ${related.map((r) => `<li><a href="/tools/${r.id}/">${esc(r.title)}</a>: ${esc(r.blurb)}</li>`).join("\n")}
 </ul>` : ""}`;
   return { path, html: shell(css, { title, description, path, body, ld: ldJson(`${t.title} | MossPDF`, ORIGIN + path, description) }) };
+}
+
+export function featurePage(css: string[], f: (typeof FEATURES)[number]): { path: string; html: string } {
+  const path = `/tools/${f.id}/`, description = `${f.blurb} ${PRIVATE}`;
+  const body = `<h1>${esc(f.title)}</h1>
+<p class="sp__lede">${esc(f.blurb)} ${PRIVATE}</p>
+<p><a class="hs-btn hs-btn--primary sp__cta" href="/#/${f.open}">Open ${esc(f.title)}</a></p>${f.needs ? `
+<p>${esc(f.needs)}</p>` : ""}
+<h2>How it works</h2>
+<ol>
+<li>Open ${esc(f.title)} and add your files: drop them on the page or pick them from your device.</li>
+<li>${esc(f.how)}</li>
+<li>Download the result. Nothing is uploaded, and there are no accounts, ads or watermarks.</li>
+</ol>
+<p>Need a hand? See ${helpLink(f.id)}.</p>
+<h2>Often used next</h2>
+<ul>
+${f.next.map(toolById).filter((r): r is ToolMeta => !!r).map((r) => `<li><a href="/tools/${r.id}/">${esc(r.title)}</a>: ${esc(r.blurb)}</li>`).join("\n")}
+</ul>`;
+  return { path, html: shell(css, { title: `${f.title} \u2014 free, private PDF tool | MossPDF`, description, path, body, ld: ldJson(`${f.title} | MossPDF`, ORIGIN + path, description) }) };
 }
 
 const FAQ: [string, string][] = [
@@ -96,6 +166,11 @@ export function helpPage(css: string[]): { path: string; html: string } {
 <p class="sp__lede">Short answers for first-time visitors. ${PRIVATE}</p>
 <p><a class="hs-btn hs-btn--primary sp__cta" href="/">Open MossPDF</a></p>
 ${FAQ.map(([q, a]) => `<h2>${esc(q)}</h2>\n<p>${esc(a).replace(ISSUES, `<a href="${ISSUES}" rel="noopener">${ISSUES}</a>`)}</p>`).join("\n")}
+<h2>How the newer tools work</h2>
+<ul>
+${GUIDES.map((g) => `<li><a href="#${g.id}">${esc(g.title)}</a></li>`).join("\n")}
+</ul>
+${GUIDES.map((g) => `<h3 id="${g.id}">${esc(g.title)}</h3>\n${g.text.map((t) => `<p>${esc(t)}</p>`).join("\n")}`).join("\n")}
 <p><a href="/#/privacy">Privacy</a> · <a href="/#/terms">Terms</a> · <a href="/licences.txt">Licences</a> · <a href="${ISSUES}" rel="noopener">GitHub issues</a></p>`;
   return { path, html: shell(css, { title: "Help — free, private PDF tools | MossPDF", description: `Answers about privacy, offline use, limits and browsers. ${PRIVATE}`, path, body }) };
 }
@@ -123,7 +198,7 @@ ${g.tools.map((t) => `<li class="cat__item"><a class="cat__link" href="/tools/${
 
 /** Every generated page plus sitemap.xml and robots.txt, keyed by dist-relative file name. */
 export function seoFiles(css: string[], hows: Record<string, string> = {}): Record<string, string> {
-  const pages = [...[...TOOLS, ...LEGACY].map((t) => toolPage(css, t, hows[t.id])), helpPage(css)];
+  const pages = [...[...TOOLS, ...LEGACY].map((t) => toolPage(css, t, hows[t.id])), ...FEATURES.map((f) => featurePage(css, f)), helpPage(css)];
   const out: Record<string, string> = {};
   for (const p of pages) out[`${p.path.slice(1)}index.html`] = p.html;
   const urls = ["/", ...pages.map((p) => p.path)];

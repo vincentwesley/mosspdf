@@ -6,7 +6,7 @@
 .top__right { display: flex; align-items: center; flex-wrap: nowrap; gap: var(--s2); min-width: 0; }
 .top .hs-btn { min-height: 48px; }
 main { min-height: 60vh; padding-bottom: var(--s6); outline: none; }
-#app:empty { min-height: 100vh; } /* before the first view renders: keeps the footer below the fold (CLS) */
+#app { min-height: calc(100vh - var(--header-h, 56px)); } /* the footer starts at or below the fold, before and after the first view renders, so it never jumps (CLS) */
 body.is-dropping::after { content: "Drop to add"; position: fixed; inset: var(--s3); z-index: var(--z-toast); display: grid; place-items: center; font: 700 var(--step-3) var(--font-head); background: color-mix(in srgb, var(--bg) 82%, transparent); outline: 3px dashed var(--accent); outline-offset: -3px; pointer-events: none; }
 .top__btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 48px; min-width: 48px; padding: 0 var(--s3);

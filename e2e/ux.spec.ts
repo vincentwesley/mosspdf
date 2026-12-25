@@ -76,6 +76,10 @@ test.describe("UX batch", () => {
     await expect(page.locator("body")).toHaveAttribute("data-view", "home");
     await expect(page.locator(".creator")).toBeVisible();
     await expect(page.locator(".studio-signoff")).toBeVisible();
+    // the tool cards' styles once took the credits card too: its title beside it, its words cut off on phones
+    const [head, body, text] = await Promise.all([".card__head", ".card__body", ".creator__text"].map(async (c) => (await page.locator(`.creator ${c}`).boundingBox())!));
+    expect(body!.y).toBeGreaterThanOrEqual(head!.y + head!.height - 1);
+    expect(text!.x + text!.width).toBeLessThanOrEqual(body!.x + body!.width);
     await page.evaluate(() => { location.hash = "#/merge"; });
     await expect(page.locator("body")).toHaveAttribute("data-view", "tool");
     await expect(page.locator(".creator")).toBeHidden();
