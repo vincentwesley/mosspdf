@@ -1,7 +1,7 @@
 // Compare (M7, D18): two PDFs, Original and Changed. Words are read with pdf.js on the main thread, diffed here (core/diff.ts), shown as
 // a change list, side by side and as a pixel overlay (ui/compareview.ts). The report PDF is built in the ops worker.
 import type { PDFDocumentProxy } from "pdfjs-dist/build/pdf.mjs";
-import { compare as compareDocs, notes, plural, reportData, reportText, summaryLine } from "../core/compare";
+import { compare as compareDocs, localDay, notes, plural, reportData, reportText, summaryLine } from "../core/compare";
 import { wordsFromItems, type TextItemLike, type Word } from "../core/pagewords";
 import { pixelDiff } from "../core/pixeldiff";
 import { store } from "../core/store";
@@ -81,7 +81,7 @@ export const compare: ToolDef = {
     u.summary = summary;
     const scans = (!cmp.wordsA && cmp.pagesA > 0) || (!cmp.wordsB && cmp.pagesB > 0);
     u.view.show({ cmp, files: [files[0], files[1]], docs: [docs[0], docs[1]], words: [wa, wb], summary, notes: [...notes(cmp), ...extra], scans });
-    const report = reportData(cmp, files[0].name, files[1].name, new Date().toISOString().slice(0, 10), pixelPages, [...(scans ? ["One or both files have no text (they look like scans). Run OCR first to compare words."] : []), ...extra]);
+    const report = reportData(cmp, files[0].name, files[1].name, localDay(new Date()), pixelPages, [...(scans ? ["One or both files have no text (they look like scans). Run OCR first to compare words."] : []), ...extra]);
     const pdf = await ctx.call<OpResult>("compareReport", { report, o: { producerCredit: ctx.producerCredit } });
     const out = [pdf];
     if (u.txt.input.checked) out.push({ bytes: new TextEncoder().encode(reportText(report)), name: `${stem(files[1].name)}-comparison.txt`, warnings: [] });

@@ -119,4 +119,14 @@ test.describe("UX batch", () => {
     expect(await page.evaluate(() => (window as unknown as { __p: number }).__p)).toBe(1);
     await expect(page.getByTestId("install-btn")).toHaveCount(0);
   });
+
+  test("the drop area says how many PDFs a tool takes", async ({ page }) => {
+    await loadApp(page, "/#/merge");
+    const hint = page.locator(".dz__hint:visible");
+    await expect(hint).toHaveText("Takes two or more PDFs.");
+    for (const [id, says] of [["compress", "Takes one PDF, or several at once."], ["watermark", "Takes one PDF, or several at once."], ["pages", "Takes one or more PDFs."], ["split", "Takes one PDF."], ["compare", "Takes two PDFs: the original and the changed one."]]) {
+      await page.evaluate((h) => { location.hash = h; }, `#/${id}`);
+      await expect(hint, id).toHaveText(says!);
+    }
+  });
 });

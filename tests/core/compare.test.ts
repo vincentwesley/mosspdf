@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alignPages, compare, reportText, reportData, summaryLine } from "../../src/core/compare";
+import { alignPages, compare, localDay, reportText, reportData, summaryLine } from "../../src/core/compare";
 import { diffSeq, wordKey } from "../../src/core/diff";
 import { mergeRects, wordsFromItems, type Word } from "../../src/core/pagewords";
 
@@ -132,4 +132,15 @@ describe("compare", () => {
     expect(t).toContain("  Removed: b");
     expect(t).toContain("  Added: x");
   });
+});
+
+it("the report's date is the day on this device, not in London", () => {
+  const tz = process.env.TZ;
+  process.env.TZ = "Asia/Singapore";
+  try {
+    expect(localDay(new Date("2026-12-31T23:58:00+08:00"))).toBe("2026-12-31");
+    expect(localDay(new Date("2027-01-01T00:02:00+08:00"))).toBe("2027-01-01");
+  } finally {
+    if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
+  }
 });

@@ -34,7 +34,9 @@ const ACCEPT = {
   pdf: ".pdf,application/pdf",
   images: "image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif",
 } as const;
-const TAKES = { pdf: "Takes one PDF.", pdfs: "Takes two or more PDFs.", images: "Takes pictures (JPG, PNG, WebP; HEIC in Safari).", "pdf-pair": "Takes two PDFs: the original and the changed one." } as const;
+const TAKES = { pdf: "Takes one PDF.", pdfs: "Takes one or more PDFs.", images: "Takes pictures (JPG, PNG, WebP; HEIC in Safari).", "pdf-pair": "Takes two PDFs: the original and the changed one." } as const;
+/** What the drop area says a tool takes: batch tools do several PDFs in one go, and only Merge needs two. */
+const takes = (tool: ToolDef): string => (tool.id === "merge" ? "Takes two or more PDFs." : tool.batch && tool.accepts === "pdf" ? "Takes one PDF, or several at once." : TAKES[tool.accepts]);
 const stem = (name: string) => name.replace(/\.[^.]+$/, "");
 
 /** Tool title last opened, and whether the next open follows a "Use in another tool" hand-off (then carried files are expected). */
@@ -119,7 +121,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     });
   };
   setFilesHandler(intake);
-  const dz = dropzone({ title: tool.dropTitle ?? DROP_TITLE[tool.accepts], accept: ACCEPT[kind === "image" ? "images" : "pdf"], label: CHOOSE[tool.accepts], hint: TAKES[tool.accepts], actions: tool.dropActions?.() });
+  const dz = dropzone({ title: tool.dropTitle ?? DROP_TITLE[tool.accepts], accept: ACCEPT[kind === "image" ? "images" : "pdf"], label: CHOOSE[tool.accepts], hint: takes(tool), actions: tool.dropActions?.() });
   const soon = h("p", { class: "hs-banner hs-banner--info", text: "Coming soon. This tool is not built yet, so nothing here will run.", hidden: !!tool.run, attrs: { "data-testid": "coming-soon" } });
   const notice = h("p", { class: "hs-banner hs-banner--info", attrs: { role: "status", "data-testid": "notice" }, hidden: true });
   const fl = fileList({
