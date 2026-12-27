@@ -148,8 +148,21 @@ export const store = {
     notify();
   },
   ready: (kind: LoadedFile["kind"] = "pdf") => store.files.filter((f) => f.kind === kind && f.status === "ready"),
-  doc(f: LoadedFile): Promise<PDFDocumentProxy> { return (f.doc ??= openDoc(f.bytes, f.password)); },
+  doc(f: LoadedFile): Promise<PDFDocumentProxy> { return (f.doc ??= openRead(f)); },
 };
+
+/** The viewer opens the file as it was given. Where the ops had to mend it and the viewer can't cope, it opens the mended copy. */
+async function openRead(f: LoadedFile): Promise<PDFDocumentProxy> {
+  const mended = f.info?.repaired || f.info?.pagesFixed;
+  try {
+    const d = await openDoc(f.bytes, f.password);
+    if (!mended || d.numPages === f.info!.pageCount) return d;
+    await d.loadingTask.destroy();
+  } catch (e) {
+    if (!mended) throw e;
+  }
+  return openDoc(await opsRpc.call<Uint8Array>("mended", { file: toIn(f) }), f.password);
+}
 
 export const toIn = (f: LoadedFile): InFile => ({ name: f.name, bytes: f.bytes, password: f.password });
 

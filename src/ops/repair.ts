@@ -29,7 +29,7 @@ export async function repair(file: InFile, o: OpOptions, e: Engines): Promise<Re
   const repaired = opened.info.repaired;
   const pagesBefore = repaired && !plain.encrypted ? guessPages(file.bytes) : null;
   const lost = pagesBefore !== null && pagesBefore > pagesAfter;
-  const actions = repaired ? ["Rebuilt the file's internal index (cross-reference table).", "Dropped broken content it couldn't read."] : ["Checked the file: no damage found."];
+  const actions = repaired ? ["Rebuilt the file's internal index (cross-reference table).", "Dropped broken content it couldn't read."] : [opened.info.pagesFixed ? "Corrected the page count and page sizes the file states." : "Checked the file: no damage found."];
   actions.push("Wrote the file again with a clean structure.");
   if (plain.encrypted) actions.push("Removed the password.");
 

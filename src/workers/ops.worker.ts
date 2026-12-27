@@ -1,6 +1,6 @@
 // Ops worker: self-contained bundle (assets/workers/), served with connect-src 'none'. WASM arrives by message.
 import { serve, Transfer, type Ctx } from "../core/rpc";
-import { addPageNumbers, assemble, compress, flowToPdf, imagesToPdf, inspect, merge, readMetadata, split, watermark, writeMetadata } from "../ops";
+import { addPageNumbers, assemble, compress, flowToPdf, imagesToPdf, inspect, merge, openPdf, readMetadata, split, watermark, writeMetadata } from "../ops";
 import type { CompressLevel, FlowOptions, ImageInput, ImagesToPdfOptions, MetadataEdit, PageNumberOptions, WatermarkOptions } from "../ops";
 import type { FlowInput } from "../core/flow";
 import { addTextLayer, cleanCopy, protect, repair, safetyScan, unprotect } from "../ops";
@@ -87,6 +87,7 @@ serve({
     return true;
   },
   inspect: ({ file }: { file: InFile }) => inspect(file, eng()),
+  mended: async ({ file }: { file: InFile }) => (await openPdf(file, eng())).bytes,
   merge: async ({ files, o, bookmarks }: { files: InFile[]; o: O; bookmarks?: boolean }, ctx) => out(await merge(files, opts(o, ctx), eng(), { bookmarks })),
   assemble: async ({ files, pages, name, o }: { files: InFile[]; pages: PageSpec[]; name: string; o: O }, ctx) => out(await assemble(files, pages, name, opts(o, ctx), eng())),
   split: async ({ file, mode, o }: { file: InFile; mode: SplitMode; o: O }, ctx) => out(await split(file, mode, opts(o, ctx), eng())),

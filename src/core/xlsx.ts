@@ -1,5 +1,7 @@
 // PDF text items to a table grid (rows by baseline, columns by whitespace gaps), then to .xlsx / CSV. Pure.
 import { strToU8, zipSync } from "fflate";
+import { hasRtl } from "./bidi";
+import { pageText } from "./pagetext";
 import { esc } from "./docx";
 
 /** The part of a pdf.js TextItem that is used here. */
@@ -7,7 +9,7 @@ export interface XItem { str: string; width?: number; height?: number; transform
 export type Cell = string | { n: number; pct?: boolean; text: string };
 
 interface Seg { x0: number; x1: number }
-interface It extends Seg { s: string; size: number; y: number }
+interface It extends Seg { from: XItem; s: string; size: number; y: number }
 
 const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s.length ? s[(s.length - 1) >> 1] : 10; };
 
@@ -44,7 +46,7 @@ export function detectGrid(items: readonly XItem[]): string[][] {
     const t = i.transform ?? [];
     const size = i.height || Math.abs(t[3] ?? 0) || 10;
     const x0 = t[4] ?? 0;
-    its.push({ s: i.str, size, y: t[5] ?? 0, x0, x1: x0 + (i.width ?? i.str.length * size * 0.5) });
+    its.push({ from: i, s: i.str, size, y: t[5] ?? 0, x0, x1: x0 + (i.width ?? i.str.length * size * 0.5) });
   }
   its.sort((a, b) => b.y - a.y || a.x0 - b.x0);
   const rows: Row[] = [];
@@ -93,6 +95,7 @@ export function detectGrid(items: readonly XItem[]): string[][] {
         cells[c] += (p && it.x0 - p.x1 > 0.15 * it.size && !/\s$/.test(cells[c]) && !/^\s/.test(it.s) ? " " : "") + it.s;
         last[c] = it;
       }
+      cells.forEach((s, c) => { if (hasRtl(s)) cells[c] = pageText(r.its.filter((it) => bounds.filter((x) => x <= it.x0).length === c).map((it) => ({ ...it.from, hasEOL: false }))); });
       return { cells: cells.map((c) => c.replace(/\s+/g, " ").trim()), y: r.y, size: r.size };
     }));
   }
