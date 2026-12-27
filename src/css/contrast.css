@@ -1,0 +1,26 @@
+/* Windows contrast themes (forced-colors) replace every background and drop every shadow, so anything chosen, ticked or filled
+   that is only a background would vanish. It is redrawn here with the theme's own colours. A new one needs a line here:
+   e2e/ux.spec.ts ("contrast themes") compares each chosen option with its neighbour. */
+@media (forced-colors: active) {
+  /* What lies on a page is shown as it will be saved: black text stays black on the white page, a redaction box stays filled. */
+  .vw__overlay, .ph-overlay, .crop__page, .cmp__stage, .cmp__hl, .cmp__sw, .cmp__line, .rdr-swatch, .sm__pad, .sm__shown, .scn-handle::before,
+  .viewer__canvas, .viewer__tc, .rot__page, .scn-result, .pg__canvas, .ph-stage, .sg-saved__use,
+  .bench__thumb, .preview__thumb { forced-color-adjust: none; }
+  .cmp__line, .scn-handle::before { color: CanvasText; background: Canvas; }
+  .scn-handle::before { border-color: CanvasText; }
+  .hs-check::before { forced-color-adjust: none; background: CanvasText; }
+  .hs-check:is(:checked, [aria-pressed="true"]), .radios--cards .radios__opt:has(:checked) { border-color: Highlight; }
+  .radios--cards .radios__opt:has(:checked) { outline: 2px solid Highlight; }
+  .pal__opt[aria-selected="true"], .sm__tab[aria-selected="true"], .cmp__tab[aria-selected="true"], .hs-btn--secondary[aria-pressed="true"],
+  .rdr-bar .radios__opt:has(:checked) label, .pg-size label:has(:checked), .pg__chk input:checked + .pg__chk__box,
+  .studio-signoff .logo-pick label:has(input:checked) { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; }
+  .pg__chk input:not(:checked) + .pg__chk__box .ico { visibility: hidden; } /* its colour is "transparent", which the theme also replaces */
+  .cmp__tab { border-color: Canvas; }
+  .pg.is-selected { outline: 3px solid Highlight; }
+  .viewer__thumb[aria-current] { outline: 4px solid Highlight; outline-offset: 0; }
+  .pos__dot { forced-color-adjust: none; background: GrayText; }
+  .pos__cell:has(:checked) .pos__dot { background: Highlight; outline: 2px solid CanvasText; outline-offset: 2px; }
+  .hs-progress { color: CanvasText; }
+  .hs-progress::-webkit-progress-value { background: CanvasText; }
+  .hs-progress::-moz-progress-bar { background: CanvasText; }
+}
