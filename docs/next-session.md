@@ -1,6 +1,7 @@
 ## Status
 - Status: Shipped
-- Updated: 2026-12-25
+- Updated: 2026-12-27
+- 27 Dec (builder, Inbox 386): an address that does not exist now shows MossPDF's own "Page not found" page (`404.html`, written by the build from `seo.ts`, status 404) with links to the common tools; before, the home page opened with status 200 and no word about it. `tests/seo.test.ts`, `e2e/house.spec.ts`, `e2e/headers.spec.ts`.
 - 25 Dec evening (builder, Inbox 359): Status says Shipped: MossPDF v2 is live and in use; the new version waiting in #46 and Vin's steps stay on the lines below.
 - This session (24 Dec, builder): draft #46 holds everything since v3.0.0 that isn't live (it replaced #43, #44, #45 and the Dependabot group). Added today: a security review of Check signatures (two tricks worked, both fixed, D46), help sections and pages for the newer tools, an offline test and a 320 px test for them (D49), and Repair now needs about 1.1x the file size in memory instead of 3x (PERF.md). Also (25 Dec): a fresh home picture in the README (the old one was from v2.0 and showed Vin's old X name), the right tool count (30), the live link and stage at the top; Dependabot follows house's preset.
 - 25 Dec (builder): the credits card on the home page had taken the tool cards' styles since v3 (its title beside it, its words cut off on phones): those styles are `a.card` now. With very large browser text the home page was wider than a phone: one tool a row there (`e2e/large-text.spec.ts`).

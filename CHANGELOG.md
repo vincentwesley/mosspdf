@@ -3,6 +3,7 @@
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+- **Page not found:** a mistyped address now says so, with links to the common tools, instead of quietly opening the home page.
 - **Help for the newer tools:** the help page explains Read and annotate, Scan to PDF, Document to PDF, Save to the same file, Bates numbers, Check signatures and Translate, and each tool's page links straight to its part. Bates numbers and Translate have their own pages.
 - **Check signatures is stricter:** a file with something hidden in the unsigned part is "not valid" instead of "unchanged", and the reason, place and date shown always come from the version that was signed.
 - **Big files:** Repair needs about a third of the memory it did, and half the time. Password and the other steps that rewrite a whole file gain from the same change.

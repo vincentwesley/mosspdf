@@ -50,6 +50,18 @@ describe("seo pages", () => {
     expect(html).not.toContain("/tools/rotate/");
     expect(html).toContain("<h1>");
   });
+  it("a wrong address gets a page of its own: a way home, real tools, no script but the theme's, never in search results", () => {
+    const lost = files["404.html"];
+    expect(lost).toContain("<h1>Page not found</h1>");
+    expect(lost).toContain('href="/">See all tools<');
+    expect(lost).toContain('content="noindex"');
+    expect(lost).not.toContain("canonical");
+    expect(lost.match(/<script[^>]*>/g)).toEqual(['<script src="/theme-init.js">']);
+    const tools = [...lost.matchAll(/<li><a href="(\/tools\/[^"]+)">/g)].map((m) => m[1]);
+    expect(tools).toHaveLength(4);
+    for (const t of tools) expect(files[`${t.slice(1)}index.html`], t).toBeTruthy();
+    expect(files["sitemap.xml"]).not.toContain("404");
+  });
   it("sitemap lists every page; robots links it", () => {
     for (const [k] of pages) expect(files["sitemap.xml"]).toContain(`https://mosspdf.pages.dev/${k.replace("index.html", "")}</loc>`);
     expect(files["robots.txt"]).toContain("Sitemap: https://mosspdf.pages.dev/sitemap.xml");

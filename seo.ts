@@ -196,11 +196,25 @@ ${g.tools.map((t) => `<li class="cat__item"><a class="cat__link" href="/tools/${
 </div>`;
 }
 
+/** The page for an address the site doesn't have. Cloudflare Pages serves 404.html with status 404; without the file it answers every wrong address with the app's home and status 200. */
+function lostPage(css: string[]): string {
+  const common = ["merge", "split", "compress", "read"].map((id) => toolById(id)!);
+  return shell(css, {
+    title: "Page not found | MossPDF", path: "/", description: "This page doesn't exist. Every MossPDF tool is one tap away.",
+    body: `<h1>Page not found</h1>
+<p class="sp__lede">There is no page at this address. It may have a typo, or the page has moved.</p>
+<p><a class="hs-btn sp__cta" href="/">See all tools</a></p>
+<p>Or go straight to:</p>
+<ul>${common.map((t) => `<li><a href="/tools/${t.id}/">${esc(t.title)}</a></li>`).join("")}</ul>`,
+  }).replace("</title>", `</title>\n<meta name="robots" content="noindex">`).replace(/<link rel="canonical"[^>]*>\n/, "").replace(/<meta property="og:url"[^>]*>\n/, "");
+}
+
 /** Every generated page plus sitemap.xml and robots.txt, keyed by dist-relative file name. */
 export function seoFiles(css: string[], hows: Record<string, string> = {}): Record<string, string> {
   const pages = [...[...TOOLS, ...LEGACY].map((t) => toolPage(css, t, hows[t.id])), ...FEATURES.map((f) => featurePage(css, f)), helpPage(css)];
   const out: Record<string, string> = {};
   for (const p of pages) out[`${p.path.slice(1)}index.html`] = p.html;
+  out["404.html"] = lostPage(css);
   const urls = ["/", ...pages.map((p) => p.path)];
   out["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${ORIGIN}${u}</loc></url>`).join("\n")}\n</urlset>\n`;
   out["robots.txt"] = `User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n`;
