@@ -33,11 +33,11 @@ body.is-dropping .dz { outline-color: var(--accent); background: color-mix(in sr
 /* Tool cards (popular tools, suggestions for the loaded file): icon, title, one line. Square corners and an offset shadow in the tool's tint on hover. */
 .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
 a.card {
-  position: relative; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: var(--s4); row-gap: var(--s1); height: 100%; min-height: 96px; padding: var(--s4);
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--s4); row-gap: var(--s1); height: 100%; min-height: 96px; padding: var(--s4);
   color: var(--fg); text-decoration: none; background: var(--bg-elev); border: 2px solid var(--border-soft);
 }
 a.card > .ibox { grid-row: 1 / span 2; }
-.card__title { align-self: end; font: 700 var(--step-1) var(--font-head); }
+.card__title { align-self: end; font: 700 var(--step-1) var(--font-head); overflow-wrap: break-word; }
 .card__line { align-self: start; color: var(--fg-muted); }
 a.card:is(:hover, :focus-visible) { border-color: var(--accent); transform: translate(-2px, -2px); box-shadow: 4px 4px 0 0 var(--fx-2); }
 a.card:focus-visible { box-shadow: 4px 4px 0 0 var(--focus); }
@@ -47,7 +47,7 @@ a.card.is-drop::after { content: attr(data-drop); position: absolute; inset: 0; 
 @media (prefers-reduced-motion: no-preference) { a.card { transition: transform 0.24s var(--fx-ease), box-shadow 0.24s var(--fx-ease), border-color var(--dur-fast); } }
 @media (max-width: 40rem) {
   /* phones: popular tools are two columns of icon + title (the blurb is in the list below too); suggestions keep their reason, one a row */
-  .cards { grid-template-columns: 1fr 1fr; gap: var(--s2); }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); } /* minmax: a long title wraps instead of widening the page */
   a.card { min-height: 64px; padding: var(--s2) var(--s3); column-gap: var(--s2); }
   a.card > .ibox { grid-row: auto; width: 2.5rem; height: 2.5rem; }
   a.card .ibox--lg .tico { width: 24px; height: 24px; }

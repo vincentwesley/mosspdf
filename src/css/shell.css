@@ -59,3 +59,16 @@ footer.foot .studio-signoff a { color: var(--fg-muted); }
 .install .dlg__x { margin: 0; font-size: 1.4rem; min-width: 44px; min-height: 44px; }
 
 @media (prefers-reduced-motion: reduce) { .top__btn, .menu__item { transition: none; } }
+
+/* Very large text (a phone's text setting turned up: from about 120% on a 360px screen) or reading-help spacing: rows
+   stack and long words break instead of running off the side. At normal sizes none of this changes anything. */
+h1, h2, h3 { overflow-wrap: break-word; }
+@media (max-width: 18.99rem) {
+  .top { flex-wrap: wrap; row-gap: var(--s1); }
+  .top__right { margin-inline-start: auto; }
+  main .view__head { grid-template-columns: minmax(0, 1fr); }
+  main .view__head > .ibox { grid-row: auto; }
+  :where(h1, h2, h3, p, li, a, label, button, dd, dt, summary, figcaption) { overflow-wrap: anywhere; }
+  :where(input, select, textarea) { max-width: 100%; }
+  .studio-signoff .logo-pick { flex-wrap: wrap; border-radius: 1.5rem; }
+}
