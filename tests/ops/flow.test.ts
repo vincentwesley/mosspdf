@@ -89,7 +89,7 @@ describe("flowToPdf", () => {
   it("refuses empty, malformed and oversized input", async () => {
     await expect(flowToPdf(input([]), {}, opts())).rejects.toMatchObject({ code: "empty" });
     await expect(flowToPdf({ title: "", blocks: [{ t: "p" } as unknown as Block], images: [] }, {}, opts())).rejects.toMatchObject({ code: "unsupported" });
-    await expect(flowToPdf(input([{ t: "table", rows: [Array.from({ length: 13 }, () => [])] }]), {}, opts())).rejects.toMatchObject({ code: "too-large" });
+    await expect(flowToPdf(input([{ t: "table", rows: [Array.from({ length: 41 }, () => [])] }]), {}, opts())).rejects.toMatchObject({ code: "too-large" });
     await expect(flowToPdf(input([{ t: "pre", text: "x".repeat(3_000_001) }]), {}, opts())).rejects.toMatchObject({ code: "too-large" });
   });
 
@@ -97,5 +97,30 @@ describe("flowToPdf", () => {
     const res = await flowToPdf(input([{ t: "p", runs: [{ text: "a".repeat(2000) }] }]), {}, opts());
     const r = await read(res.bytes);
     expect(r.pages.join("").replace(/\s/g, "").length).toBe(2000);
+  });
+
+  it("a table row taller than a page goes on over the next ones, and 14 columns all fit (Inbox 610)", async () => {
+    const cell = Array.from({ length: 300 }, (_, i) => `row${i}`).join("\u2028");
+    const r = await read((await flowToPdf(input([
+      { t: "p", runs: [{ text: "before" }] },
+      { t: "table", rows: [[[{ text: cell }], [{ text: "beside" }]], [[{ text: "next" }], []]] },
+      { t: "table", rows: [Array.from({ length: 14 }, (_, i) => [{ text: `m${i}` }])] },
+      { t: "p", runs: [{ text: "after" }] },
+    ]), {}, opts())).bytes);
+    const all = r.pages.join(" ");
+    for (let i = 0; i < 300; i++) expect(all).toContain(`row${i} `);
+    for (let i = 0; i < 14; i++) expect(all).toContain(`m${i}`);
+    expect(all.indexOf("row299")).toBeLessThan(all.indexOf("next"));
+    expect(r.pages[0]).toContain("beside");
+  });
+  it("ticks, minus signs and fancy spaces stay readable, and hanzi say how to get them", async () => {
+    const res = await flowToPdf(input([{ t: "p", runs: [{ text: "\u2611 yes \u2610 no \u22125\u2009°C \u2264 3 \ufb01sh co\u2011op \u200bend\ufe0f" }] }]), {}, opts());
+    expect(res.warnings).toEqual([]);
+    expect((await read(res.bytes)).pages[0]).toContain("[x] yes [ ] no -5 °C <= 3 fish co-op end");
+    expect((await flowToPdf(input([{ t: "p", runs: [{ text: "租约" }] }]), {}, opts())).warnings[0].message).toMatch(/2 characters.*Chinese, Japanese, Korean text/);
+  });
+  it("a long number pushes its text along", async () => {
+    const res = await flowToPdf(input([{ t: "li", depth: 0, mark: "Schedule 12.3.4", runs: [{ text: "Payment" }] }]), {}, opts());
+    expect((await read(res.bytes)).pages[0]).toContain("Schedule 12.3.4 Payment"); // a gap between them, so they don't touch
   });
 });

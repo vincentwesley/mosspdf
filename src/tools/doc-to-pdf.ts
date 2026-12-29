@@ -2,7 +2,8 @@
 // The file is read here with the browser's own parser (DOMParser runs no scripts and loads nothing); pictures come only from the
 // file itself (inside the EPUB, or data: URLs in an HTML page). The block model (core/flow.ts) is laid out by ops/flow.ts.
 import { unzipSync } from "fflate";
-import { FLOW_LIMITS, joinPath, mdToHtml, opfPath, readOpf, tidyRuns, type Block, type FlowImage, type FlowInput, type Run } from "../core/flow";
+import { BR, FLOW_LIMITS, decodeText, joinPath, mdToHtml, opfPath, readOpf, tidyRuns, type Block, type FlowImage, type FlowInput, type Run } from "../core/flow";
+import { bullet, numbering, numeral, type NumLevel, type NumList } from "../core/wordnum";
 import type { FlowOptions } from "../ops/flow";
 import { inertDocument } from "../core/tt";
 import { PdfError, type OpResult } from "../ops/types";
@@ -14,12 +15,17 @@ import type { Ctx, ToolDef } from "./types";
 const ACCEPT = ".docx,.html,.htm,.xhtml,.md,.markdown,.txt,.epub,text/html,text/markdown,text/plain,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const MAX_FILE = 200 * 1024 * 1024;
 const MAX_UNZIPPED = 400 * 1024 * 1024;
-const SKIP = new Set(["script", "style", "noscript", "template", "head", "title", "meta", "link", "iframe", "object", "embed", "button", "select", "input", "textarea", "form", "canvas", "audio", "video", "math"]);
-const CONTAINERS = new Set(["html", "body", "div", "section", "article", "main", "header", "footer", "aside", "nav", "figure", "details", "summary", "center", "dl", "address", "fieldset", "hgroup"]);
+const SKIP = new Set(["script", "style", "noscript", "template", "head", "title", "meta", "link", "iframe", "object", "embed", "button", "select", "input", "textarea", "canvas", "audio", "video", "math"]);
+const CONTAINERS = new Set(["html", "body", "div", "section", "article", "main", "header", "footer", "aside", "nav", "figure", "details", "summary", "center", "dl", "address", "fieldset", "hgroup", "form"]);
 const BLOCKISH = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "blockquote", "pre", "hr", "table", "figcaption", "dt", "dd", ...CONTAINERS]);
 
-interface Doc { title: string; input: FlowInput; chapters: number; words: number; skippedPictures: number; name: string }
+interface Doc { title: string; input: FlowInput; chapters: number; words: number; skippedPictures: number; name: string; note?: string }
 type Picture = (src: string) => Promise<number | null>;
+
+const CUT: Run[] = [{ text: "[The rest of this table is too big to include.]", i: true }];
+
+/** Raised text after a number or bracket is a power: 10<sup>6</sup> must not read as 106. */
+const raised = (before: string, t: string) => (/[\d)]$/.test(before) && /^[-+\u2212\u2013]?\d+$/.test(t) ? `^${t}` : t.trim().replace(/^\d+$/, (d) => (/^[123]+$/.test(d) ? d.replace(/./g, (c) => "\u00b9\u00b2\u00b3"[+c - 1]) : `^${d}`)));
 
 /** Reads one parsed page into blocks. `pic` turns an image source into an index in the images list (null = left out). */
 async function readDom(root: Element, pic: Picture, blocks: Block[]): Promise<void> {
@@ -33,17 +39,20 @@ async function readDom(root: Element, pic: Picture, blocks: Block[]): Promise<vo
     if (n.nodeType !== 1) return;
     const el = n as Element, t = tag(el);
     if (SKIP.has(t)) return;
-    if (t === "br") { runs.push({ ...style, text: " " }); return; }
+    if (t === "br") { runs.push({ ...style, text: BR }); return; }
+    if (t === "sup") { runs.push({ ...style, text: raised(runs.at(-1)?.text ?? "", el.textContent ?? "") }); return; }
     if ((t === "img" || t === "image") && flat) { const alt = el.getAttribute("alt")?.trim(); if (alt) runs.push({ text: ` [${alt}] `, i: true }); return; }
     if (t === "img" || t === "image") { const src = el.getAttribute("src") ?? el.getAttribute("href") ?? el.getAttributeNS("http://www.w3.org/1999/xlink", "href"); await picture(src, el.getAttribute("alt") ?? ""); return; }
     if (BLOCKISH.has(t) && !flat) { await block(el); return; }
-    if (BLOCKISH.has(t)) runs.push({ text: " " });
+    const apart = BLOCKISH.has(t) || t === "td" || t === "th"; // a table inside a cell reads as text
+    if (apart) runs.push({ text: BLOCKISH.has(t) && runs.some((r) => r.text.trim()) ? BR : " " });
     const s = { ...style };
     if (t === "b" || t === "strong" || t === "th") s.b = true;
     if (t === "i" || t === "em" || t === "cite" || t === "dfn" || t === "var") s.i = true;
     if (t === "code" || t === "kbd" || t === "samp" || t === "tt") s.code = true;
     if (t === "a") { const href = el.getAttribute("href"); if (href) s.href = href; }
     for (const c of [...el.childNodes]) await inline(c, s);
+    if (apart) runs.push({ text: " " });
   }
 
   async function picture(src: string | null, alt: string) {
@@ -65,7 +74,8 @@ async function readDom(root: Element, pic: Picture, blocks: Block[]): Promise<vo
 
   async function list(el: Element, depth: number) {
     const ordered = tag(el) === "ol";
-    let n = Number(el.getAttribute("start")) || 1;
+    const start = parseInt(el.getAttribute("start") ?? ""), kind = { a: "lowerLetter", A: "upperLetter", i: "lowerRoman", I: "upperRoman" }[el.getAttribute("type") ?? ""] ?? "decimal";
+    let n = Number.isNaN(start) ? 1 : start;
     for (const li of [...el.children]) {
       if (tag(li) !== "li") { await block(li); continue; }
       // the item's own text, then any nested lists under it
@@ -74,8 +84,9 @@ async function readDom(root: Element, pic: Picture, blocks: Block[]): Promise<vo
         if (c.nodeType === 1 && ["ul", "ol"].includes(tag(c as Element))) nested.push(c as Element);
         else own.push(c);
       }
-      const r = await runsOf(own);
-      blocks.push({ t: "li", depth, mark: ordered ? `${n}.` : depth % 2 ? "\u2013" : "\u2022", runs: r.length ? r : [{ text: " " }] });
+      const r = await runsOf(own), value = parseInt(li.getAttribute("value") ?? "");
+      if (!Number.isNaN(value)) n = value;
+      blocks.push({ t: "li", depth, mark: ordered ? `${numeral(n, kind)}.` : bullet(depth), runs: r.length ? r : [{ text: " " }] });
       n++;
       for (const sub of nested) await list(sub, depth + 1);
     }
@@ -98,12 +109,27 @@ async function readDom(root: Element, pic: Picture, blocks: Block[]): Promise<vo
     }
     if (t === "table") {
       const rows: Run[][][] = [];
+      const taken = new Map<number, number>(); // column -> rows below still covered by a cell with a rowspan
+      let cut = false;
+      for (const c of el.children) if (tag(c) === "caption") { const cap = await runsOf(c.childNodes, { b: true }); if (cap.length) blocks.push({ t: "p", runs: cap }); }
       for (const tr of el.querySelectorAll("tr")) {
-        if (tr.closest("table") !== el || rows.length >= FLOW_LIMITS.tableRows) continue;
-        const cells = [...tr.children].filter((c) => ["td", "th"].includes(tag(c))).slice(0, FLOW_LIMITS.tableCols);
-        rows.push(await Promise.all(cells.map((c) => runsOf(c.childNodes, tag(c) === "th" ? { b: true } : {}))));
+        if (tr.closest("table") !== el) continue;
+        if (rows.length >= FLOW_LIMITS.tableRows) { cut = true; break; }
+        const row: Run[][] = [];
+        const covered = () => { while (taken.get(row.length)) { taken.set(row.length, taken.get(row.length)! - 1); row.push([]); } };
+        for (const c of tr.children) {
+          if (!["td", "th"].includes(tag(c))) continue;
+          covered();
+          const span = Math.min(FLOW_LIMITS.tableCols, Math.max(1, parseInt(c.getAttribute("colspan") ?? "") || 1)), down = Math.min(FLOW_LIMITS.tableRows, parseInt(c.getAttribute("rowspan") ?? "") || 1) - 1;
+          const r = await runsOf(c.childNodes, tag(c) === "th" ? { b: true } : {});
+          for (let i = 0; i < span; i++) { if (down > 0) taken.set(row.length, down); row.push(i ? [] : r); }
+        }
+        covered();
+        cut ||= row.slice(FLOW_LIMITS.tableCols).some((c) => c.length);
+        if (row.length) rows.push(row.slice(0, FLOW_LIMITS.tableCols));
       }
-      if (rows.length) blocks.push({ t: "table", rows });
+      if (rows.length) blocks.push({ t: "table", rows: narrow(rows) });
+      if (cut) blocks.push({ t: "p", runs: CUT });
       return;
     }
     if (t === "dt") { const r = await runsOf(el.childNodes, { b: true }); if (r.length) blocks.push({ t: "p", runs: r }); return; }
@@ -113,6 +139,13 @@ async function readDom(root: Element, pic: Picture, blocks: Block[]): Promise<vo
   }
 
   await block(root);
+}
+
+/** Takes out columns with nothing in them (they come from cells that span several). */
+function narrow(rows: Run[][][]): Run[][][] {
+  const used = new Set<number>();
+  for (const r of rows) r.forEach((c, i) => { if (c.length) used.add(i); });
+  return used.size ? rows.map((r) => r.filter((_, i) => used.has(i))) : rows;
 }
 
 const toPng = async (blob: Blob): Promise<FlowImage | null> => {
@@ -181,7 +214,7 @@ async function readHtml(text: string, name: string, xml = false): Promise<Doc> {
   return { title, input: { title, blocks, images }, chapters: 1, words: words(blocks), skippedPictures: skipped, name };
 }
 
-const firstHeading = (blocks: Block[]) => { const b = blocks.find((x) => x.t === "h"); return b && "runs" in b ? b.runs.map((r) => r.text).join("").trim() : ""; };
+const firstHeading = (blocks: Block[]) => { const b = blocks.find((x) => x.t === "h"); return b && "runs" in b ? b.runs.map((r) => r.text).join("").replaceAll(BR, " ").trim() : ""; };
 
 function unzipCapped(bytes: Uint8Array, what: string): Record<string, Uint8Array> {
   let total = 0;
@@ -194,7 +227,7 @@ function unzipCapped(bytes: Uint8Array, what: string): Record<string, Uint8Array
 }
 
 async function readEpub(files: Record<string, Uint8Array>, name: string): Promise<Doc> {
-  const text = (p: string) => (files[p] ? new TextDecoder().decode(files[p]) : "");
+  const text = (p: string) => (files[p] ? decodeText(files[p]) : "");
   const opf = opfPath(text("META-INF/container.xml"));
   if (!opf || !files[opf]) throw new PdfError("unsupported", "This EPUB has no table of contents file, so its pages can't be put in order.");
   if (Object.keys(files).some((p) => /^META-INF\/(encryption|rights)\.xml$/.test(p)) && /EncryptedData/.test(text("META-INF/encryption.xml")) && !/obfuscation/i.test(text("META-INF/encryption.xml")))
@@ -227,49 +260,109 @@ async function readEpub(files: Record<string, Uint8Array>, name: string): Promis
 }
 
 const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+const R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const kids = (el: Element, local?: string) => [...el.children].filter((c) => !local || c.localName === local);
 const kid = (el: Element | undefined, local: string) => (el ? [...el.children].find((c) => c.localName === local) : undefined);
-const wval = (el: Element | undefined) => el?.getAttributeNS(W, "val") ?? el?.getAttribute("w:val") ?? null;
+const wattr = (el: Element | undefined, name: string) => el?.getAttributeNS(W, name) ?? null;
+const wval = (el: Element | undefined) => wattr(el, "val");
+const num = (el: Element | undefined) => (wval(el) === null ? undefined : parseInt(wval(el)!));
 const on = (el: Element | undefined) => !!el && !/^(0|false|off|none)$/i.test(wval(el) ?? "1");
+/** Wrappers that only mark a stretch of text: tracked insertions and moves, content controls, reading direction, custom tags. */
+const WRAPS = new Set(["smartTag", "ins", "moveTo", "sdt", "sdtContent", "fldSimple", "customXml", "dir", "bdo", "oMathPara"]);
+/** The children called `local`, also inside content controls and the like (a template's rows, cells and paragraphs often are). */
+const inner = (el: Element, local: string): Element[] => [...el.children].flatMap((c) => (c.localName === local ? [c] : WRAPS.has(c.localName) ? inner(c, local) : []));
 
-/** Word (.docx): paragraphs, headings and quotes by style, lists by numbering, bold / italic / code-font runs, links, tables,
- * pictures and page breaks. Layout (columns, text boxes, colours, exact fonts) is not kept: the PDF uses the same clean layout as other documents. */
+/** An equation as one line of text. */
+function mathText(el: Element): string {
+  const part = (n: string) => { const k = kid(el, n); return k ? mathText(k) : ""; };
+  const group = (t: string) => (/^[\p{L}\p{N}.]*$/u.test(t) ? t : `(${t})`);
+  switch (el.localName) {
+    case "t": return el.textContent ?? "";
+    case "f": return `${group(part("num"))}/${group(part("den"))}`;
+    case "sSup": return `${part("e")}^${group(part("sup"))}`;
+    case "sSub": return `${part("e")}_${group(part("sub"))}`;
+    case "rad": return `${part("deg") ? `${part("deg")}-` : ""}root(${part("e")})`;
+    case "d": return `(${kids(el, "e").map(mathText).join(", ")})`;
+    default: return [...el.children].map(mathText).join("");
+  }
+}
+
+interface Style { h?: number; title?: boolean; quote?: boolean; code?: boolean; num?: { id?: string; level?: number } }
+
+/** Heading level, quote, code and list by style id, each style with what it takes from the one it is based on (names are English in the file, whatever the Word language). */
+function readStyles(styles: Document | null): (id: string | null) => Style {
+  const raw = new Map([...(styles?.getElementsByTagNameNS(W, "style") ?? [])].map((s) => [wattr(s, "styleId") ?? "", s]));
+  const done = new Map<string, Style>();
+  const get = (id: string | null, deep = 0): Style => {
+    const st = id !== null && deep < 20 ? raw.get(id) : undefined;
+    if (!st) return {};
+    const had = done.get(id!);
+    if (had) return had;
+    const nm = (wval(kid(st, "name")) ?? "").toLowerCase(), pPr = kid(st, "pPr"), np = kid(pPr, "numPr");
+    const lvl = num(kid(pPr, "outlineLvl")), hm = /^heading (\d)$/.exec(nm), base = get(wval(kid(st, "basedOn")), deep + 1);
+    const s: Style = {
+      h: hm ? +hm[1] : lvl !== undefined ? (lvl < 6 ? lvl + 1 : undefined) : base.h,
+      title: nm === "title", quote: /quote/.test(nm) || base.quote, code: /code|source|preformatted|plain text/.test(nm) || base.code,
+      num: np ? { id: wval(kid(np, "numId")) ?? base.num?.id, level: num(kid(np, "ilvl")) ?? base.num?.level } : base.num,
+    };
+    done.set(id!, s);
+    return s;
+  };
+  return get;
+}
+
+/** The lists a document defines, and the level a paragraph style stands for ("listId/styleId" -> level). */
+function readLists(doc: Document | null): { lists: Map<string, NumList>; byStyle: Map<string, number> } {
+  const lists = new Map<string, NumList>(), byStyle = new Map<string, number>(), abs = new Map<string, Element>(), linked = new Map<string, Element>();
+  const level = (l: Element): NumLevel => ({ fmt: wval(kid(l, "numFmt")) ?? "decimal", text: wval(kid(l, "lvlText")), start: num(kid(l, "start")) ?? 1, legal: on(kid(l, "isLgl")) });
+  for (const a of doc?.getElementsByTagNameNS(W, "abstractNum") ?? []) {
+    abs.set(wattr(a, "abstractNumId") ?? "", a);
+    const link = wval(kid(a, "styleLink"));
+    if (link) linked.set(link, a);
+  }
+  for (const n of doc?.getElementsByTagNameNS(W, "num") ?? []) {
+    const id = wattr(n, "numId") ?? "", absId = wval(kid(n, "abstractNumId")) ?? "";
+    const a = abs.get(absId), from = linked.get(wval(kid(a, "numStyleLink")) ?? "") ?? a;
+    const levels = new Map<number, NumLevel>(), restart = new Map<number, number>();
+    for (const l of from ? kids(from, "lvl") : []) {
+      const at = +(wattr(l, "ilvl") ?? 0), style = wval(kid(l, "pStyle"));
+      levels.set(at, level(l));
+      if (style) byStyle.set(`${id}/${style}`, at);
+    }
+    for (const o of kids(n, "lvlOverride")) {
+      const at = +(wattr(o, "ilvl") ?? 0), l = kid(o, "lvl"), start = num(kid(o, "startOverride"));
+      if (l) levels.set(at, level(l));
+      if (start !== undefined) restart.set(at, start);
+    }
+    lists.set(id, { abs: absId, levels, restart });
+  }
+  return { lists, byStyle };
+}
+
+/** Wingdings and Symbol characters that carry meaning in forms and lists; other symbol-font characters show as a bullet. */
+const SYM: Record<string, string> = { a8: "\u2610", "6f": "\u2610", "71": "\u2610", fe: "\u2611", fd: "\u2612", fc: "\u2713", "52": "\u2611", fb: "\u2717", e0: "\u2192", a3: "\u2264", b3: "\u2265", b0: "\u00b0", b1: "\u00b1", d7: "\u00d7" };
+
+/** Word (.docx): paragraphs, headings and quotes by style, numbers and bullets as Word counts them, bold / italic / code-font runs, links,
+ * tables, text boxes, notes, pictures and page breaks. Layout (columns, colours, exact fonts, headers and footers) is not kept: the PDF uses the same clean layout as other documents. */
 async function readDocx(files: Record<string, Uint8Array>, name: string): Promise<Doc> {
-  const xml = (p: string) => (files[p] ? inertDocument(new TextDecoder().decode(files[p]), "application/xml") : null);
+  // "Strict" files (Save as > Strict Open XML) use other names for the same things
+  const strict = (s: string) => s.replaceAll("http://purl.oclc.org/ooxml/wordprocessingml/main", W).replaceAll("http://purl.oclc.org/ooxml/officeDocument/relationships", R);
+  const xml = (p: string) => (files[p] ? inertDocument(strict(decodeText(files[p])), "application/xml") : null);
   const doc = xml("word/document.xml");
   const body = doc && [...doc.getElementsByTagNameNS(W, "body")][0];
   if (!body) throw new PdfError("unsupported", "This Word file couldn't be read: it has no document body.");
-  // relationships: links and pictures
-  const rels = new Map<string, { target: string; external: boolean }>();
-  const relDoc = xml("word/_rels/document.xml.rels");
-  for (const r of relDoc ? [...relDoc.getElementsByTagName("Relationship")] : []) rels.set(r.getAttribute("Id") ?? "", { target: r.getAttribute("Target") ?? "", external: r.getAttribute("TargetMode") === "External" });
-  // styles: heading level, quote, code by style id (names are English in the file, whatever the Word language)
-  const kind = new Map<string, { h?: number; quote?: boolean; code?: boolean; title?: boolean }>();
-  const styles = xml("word/styles.xml");
-  for (const st of styles ? [...styles.getElementsByTagNameNS(W, "style")] : []) {
-    const id = st.getAttributeNS(W, "styleId") ?? "";
-    const nm = (wval(kid(st, "name")) ?? "").toLowerCase();
-    const lvl = wval(kid(kid(st, "pPr"), "outlineLvl"));
-    const hm = /^heading (\d)$/.exec(nm);
-    kind.set(id, { h: hm ? +hm[1] : lvl !== null && +lvl < 6 ? +lvl + 1 : undefined, title: nm === "title", quote: /quote/.test(nm), code: /code|source|preformatted|plain text/.test(nm) });
-  }
-  // numbering: bullet or number per list and level
-  const fmt = new Map<string, string>(); // "numId:ilvl" -> numFmt
-  const numbering = xml("word/numbering.xml");
-  if (numbering) {
-    const abs = new Map<string, Element>();
-    for (const a of numbering.getElementsByTagNameNS(W, "abstractNum")) abs.set(a.getAttributeNS(W, "abstractNumId") ?? "", a);
-    for (const n of numbering.getElementsByTagNameNS(W, "num")) {
-      const a = abs.get(wval(kid(n, "abstractNumId")) ?? "");
-      for (const l of a ? kids(a, "lvl") : []) fmt.set(`${n.getAttributeNS(W, "numId")}:${l.getAttributeNS(W, "ilvl")}`, wval(kid(l, "numFmt")) ?? "bullet");
-    }
-  }
-  const counters = new Map<string, number>();
+  type Rels = Map<string, { target: string; external: boolean }>;
+  const relsOf = (p: string): Rels => new Map([...(xml(p)?.getElementsByTagName("Relationship") ?? [])].map((r) => [r.getAttribute("Id") ?? "", { target: r.getAttribute("Target") ?? "", external: r.getAttribute("TargetMode") === "External" }]));
+  let rels = relsOf("word/_rels/document.xml.rels"); // links and pictures of the part being read
+  const styleOf = readStyles(xml("word/styles.xml"));
+  const { lists, byStyle } = readLists(xml("word/numbering.xml"));
+  const count = numbering(lists);
   const images: FlowImage[] = [];
   const seen = new Map<string, number | null>();
   let skipped = 0;
-  const blocks: Block[] = [];
+  let blocks: Block[] = [];
   let title = "";
+  const notes: { part: string; id: string }[] = [];
 
   async function pic(rid: string | null): Promise<number | null> {
     const rel = rid ? rels.get(rid) : undefined;
@@ -283,32 +376,58 @@ async function readDocx(files: Record<string, Uint8Array>, name: string): Promis
     return id;
   }
 
-  /** The runs of one paragraph; pictures and page breaks inside it come out as their own blocks after it. */
+  /** Reads `els` as blocks of their own (a text box, a note, the paragraphs of a cell). */
+  async function apart(els: Element[]): Promise<Block[]> {
+    const keep = blocks;
+    blocks = [];
+    try { for (const e of els) await blockOf(e); return blocks; } finally { blocks = keep; }
+  }
+
+  /** The runs of one paragraph; pictures, text boxes and page breaks inside it come out as their own blocks after it. */
   async function paragraphRuns(p: Element, codeStyle: boolean): Promise<{ runs: Run[]; after: Block[] }> {
     const runs: Run[] = [], after: Block[] = [];
+    /** A drawing: its pictures, and the text of its text boxes. */
+    const drawing = async (x: Element) => {
+      for (const e of [...x.children]) {
+        if (e.localName === "txbxContent") after.push(...await apart([...e.children]));
+        else if (e.localName === "AlternateContent") await drawing(kid(e, "Choice") ?? e);
+        else {
+          if (e.localName === "blip" || e.localName === "imagedata") {
+            const id = await pic(e.getAttributeNS(R, "embed") ?? e.getAttributeNS(R, "id") ?? e.getAttributeNS(R, "link"));
+            if (id !== null) after.push({ t: "img", id, alt: "" });
+          }
+          await drawing(e);
+        }
+      }
+    };
+    const piece = async (x: Element, style: Omit<Run, "text">, sup: boolean): Promise<void> => {
+      const add = (text: string) => runs.push({ ...style, text });
+      switch (x.localName) {
+        case "t": add(sup ? raised(runs.at(-1)?.text ?? "", x.textContent ?? "") : x.textContent ?? ""); break;
+        case "tab": case "ptab": add(" "); break;
+        case "noBreakHyphen": add("-"); break;
+        case "sym": add(SYM[(wattr(x, "char") ?? "").slice(-2).toLowerCase()] ?? "\u2022"); break;
+        case "br": case "cr": if (wattr(x, "type") === "page") after.push({ t: "break" }); else add(BR); break;
+        case "drawing": case "pict": case "object": await drawing(x); break;
+        case "AlternateContent": for (const c of kid(x, "Choice")?.children ?? kid(x, "Fallback")?.children ?? []) await piece(c, style, sup); break;
+        case "footnoteReference": case "endnoteReference":
+          if (wattr(x, "customMarkFollows") === null) add(`[${notes.push({ part: x.localName.slice(0, -9), id: wattr(x, "id") ?? "" })}]`);
+      }
+    };
     const walk = async (el: Element, href?: string): Promise<void> => {
       for (const c of [...el.children]) {
         const t = c.localName;
         if (t === "hyperlink") {
-          const rel = rels.get(c.getAttribute("r:id") ?? c.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") ?? "");
+          const rel = rels.get(c.getAttributeNS(R, "id") ?? "");
           await walk(c, rel?.external ? rel.target : undefined);
         } else if (t === "r") {
           const pr = kid(c, "rPr");
+          if (on(kid(pr, "vanish")) || on(kid(pr, "webHidden"))) continue; // hidden text stays hidden
           const font = kid(pr, "rFonts");
-          const style: Omit<Run, "text"> = { b: on(kid(pr, "b")) || undefined, i: on(kid(pr, "i")) || undefined, code: codeStyle || /courier|consolas|mono/i.test(font?.getAttributeNS(W, "ascii") ?? "") || undefined, href };
-          for (const x of [...c.children]) {
-            const xt = x.localName;
-            if (xt === "t") runs.push({ ...style, text: x.textContent ?? "" });
-            else if (xt === "tab") runs.push({ ...style, text: " " });
-            else if (xt === "br" || xt === "cr") { if (x.getAttributeNS(W, "type") === "page") after.push({ t: "break" }); else runs.push({ ...style, text: " " }); }
-            else if (xt === "drawing" || xt === "pict") {
-              for (const blip of [...x.getElementsByTagName("*")].filter((e) => e.localName === "blip" || e.localName === "imagedata")) {
-                const id = await pic(blip.getAttribute("r:embed") ?? blip.getAttribute("r:id") ?? blip.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "embed"));
-                if (id !== null) after.push({ t: "img", id, alt: "" });
-              }
-            }
-          }
-        } else if (t === "smartTag" || t === "ins" || t === "sdt" || t === "sdtContent" || t === "fldSimple") await walk(c, href);
+          const style: Omit<Run, "text"> = { b: on(kid(pr, "b")) || undefined, i: on(kid(pr, "i")) || undefined, code: codeStyle || /courier|consolas|mono/i.test(wattr(font, "ascii") ?? "") || undefined, href };
+          for (const x of [...c.children]) await piece(x, style, wval(kid(pr, "vertAlign")) === "superscript");
+        } else if (t === "oMath") runs.push({ text: mathText(c) });
+        else if (WRAPS.has(t)) await walk(c, href);
       }
     };
     await walk(p);
@@ -318,24 +437,21 @@ async function readDocx(files: Record<string, Uint8Array>, name: string): Promis
   async function blockOf(el: Element): Promise<void> {
     if (el.localName === "p") {
       const pr = kid(el, "pPr");
-      const st = kind.get(wval(kid(pr, "pStyle")) ?? "") ?? {};
-      const outline = wval(kid(pr, "outlineLvl"));
-      const level = st.title ? 1 : st.h ?? (outline !== null && +outline < 6 ? +outline + 1 : undefined);
+      const styleId = wval(kid(pr, "pStyle")), st = styleOf(styleId);
+      const outline = num(kid(pr, "outlineLvl"));
+      const level = st.title ? 1 : outline !== undefined ? (outline < 6 ? outline + 1 : undefined) : st.h;
       const { runs, after } = await paragraphRuns(el, !!st.code);
-      const num = kid(pr, "numPr");
+      // the list: from the paragraph itself, else from its style; list 0 means "none"
+      const np = kid(pr, "numPr"), list = wval(kid(np, "numId")) ?? st.num?.id;
       if (runs.length) {
+        const at = num(kid(np, "ilvl")) ?? byStyle.get(`${list}/${styleId}`) ?? st.num?.level ?? 0;
+        const n = list && list !== "0" ? count(list, at) : null;
         if (level) {
+          if (n && !n.bullet && n.mark) runs.unshift({ text: `${n.mark} ` });
           blocks.push({ t: "h", level: Math.min(4, Math.max(1, level)) as 1 | 2 | 3 | 4, runs });
           if (!title && (st.title || level === 1)) title = runs.map((r) => r.text).join("");
-        } else if (num) {
-          const ilvl = Number(wval(kid(num, "ilvl")) ?? 0) || 0, id = wval(kid(num, "numId")) ?? "";
-          const f = fmt.get(`${id}:${ilvl}`) ?? "bullet";
-          for (const k of [...counters.keys()]) if (k.startsWith(`${id}:`) && +k.split(":")[1] > ilvl) counters.delete(k); // a deeper list starts again
-          const n = (counters.get(`${id}:${ilvl}`) ?? 0) + 1;
-          counters.set(`${id}:${ilvl}`, n);
-          const mark = f === "bullet" || f === "none" ? (ilvl % 2 ? "\u2013" : "\u2022") : f === "lowerLetter" ? `${String.fromCharCode(96 + ((n - 1) % 26) + 1)}.` : f === "upperLetter" ? `${String.fromCharCode(64 + ((n - 1) % 26) + 1)}.` : f === "lowerRoman" ? `${roman(n).toLowerCase()}.` : f === "upperRoman" ? `${roman(n)}.` : `${n}.`;
-          blocks.push({ t: "li", depth: Math.min(6, ilvl), mark, runs });
-        } else if (st.code) blocks.push({ t: "pre", text: runs.map((r) => r.text).join("") });
+        } else if (n?.mark) blocks.push({ t: "li", depth: Math.min(6, at), mark: n.mark, runs });
+        else if (st.code) blocks.push({ t: "pre", text: runs.map((r) => r.text).join("").replaceAll(BR, "\n") });
         else blocks.push({ t: st.quote ? "quote" : "p", runs });
       }
       blocks.push(...after);
@@ -343,33 +459,52 @@ async function readDocx(files: Record<string, Uint8Array>, name: string): Promis
     }
     if (el.localName === "tbl") {
       const rows: Run[][][] = [];
-      for (const tr of kids(el, "tr").slice(0, FLOW_LIMITS.tableRows)) {
-        const cells: Run[][] = [];
-        for (const tc of kids(tr, "tc").slice(0, FLOW_LIMITS.tableCols)) {
+      const extra: Block[] = []; // pictures in the cells come after the table
+      const all = inner(el, "tr");
+      let cut = all.length > FLOW_LIMITS.tableRows;
+      for (const tr of all.slice(0, FLOW_LIMITS.tableRows)) {
+        const cells: Run[][] = Array.from({ length: Math.min(FLOW_LIMITS.tableCols, num(kid(kid(tr, "trPr"), "gridBefore")) ?? 0) }, () => []);
+        for (const tc of inner(tr, "tc")) {
           const runs: Run[] = [];
-          for (const p of kids(tc, "p")) { const r = await paragraphRuns(p, false); if (runs.length && r.runs.length) runs.push({ text: " " }); runs.push(...r.runs); }
+          const add = (r: Run[], mark = "") => { if (!r.length) return; if (runs.length) runs.push({ text: BR }); if (mark) runs.push({ text: `${mark} ` }); runs.push(...r); };
+          for (const b of await apart([...tc.children])) {
+            if ("runs" in b) add(b.t === "h" ? b.runs.map((r) => ({ ...r, b: true })) : b.runs, b.t === "li" ? b.mark : "");
+            else if (b.t === "pre") add([{ text: b.text.replaceAll("\n", BR), code: true }]);
+            else if (b.t === "table") for (const r of b.rows) add(r.filter((c) => c.length).flatMap((c, i) => (i ? [{ text: " | " }, ...c] : c)));
+            else if (b.t === "img") extra.push(b);
+          }
           cells.push(tidyRuns(runs));
+          for (let i = Math.min(FLOW_LIMITS.tableCols, num(kid(kid(tc, "tcPr"), "gridSpan")) ?? 1); i > 1; i--) cells.push([]);
         }
-        rows.push(cells);
+        cut ||= cells.slice(FLOW_LIMITS.tableCols).some((c) => c.length);
+        rows.push(cells.slice(0, FLOW_LIMITS.tableCols));
       }
-      if (rows.length) blocks.push({ t: "table", rows });
+      if (rows.length) blocks.push({ t: "table", rows: narrow(rows) });
+      if (cut) blocks.push({ t: "p", runs: CUT });
+      blocks.push(...extra);
       return;
     }
-    if (el.localName === "sdt" || el.localName === "sdtContent") for (const c of [...el.children]) await blockOf(c);
+    if (WRAPS.has(el.localName)) for (const c of [...el.children]) await blockOf(c);
   }
 
   for (const el of [...body.children]) await blockOf(el);
+  if (notes.length) {
+    const parts = new Map<string, Map<string, Element>>();
+    blocks.push({ t: "hr" });
+    for (let i = 0; i < notes.length; i++) {
+      const { part, id } = notes[i];
+      if (!parts.has(part)) parts.set(part, new Map([...(xml(`word/${part}s.xml`)?.getElementsByTagNameNS(W, part) ?? [])].map((n) => [wattr(n, "id") ?? "", n])));
+      rels = relsOf(`word/_rels/${part}s.xml.rels`);
+      const own = await apart([...(parts.get(part)!.get(id)?.children ?? [])]);
+      const text = own.flatMap((b, n) => ("runs" in b ? (n ? [{ text: BR }, ...b.runs] : b.runs) : []));
+      blocks.push({ t: "li", depth: 0, mark: `[${i + 1}]`, runs: text.length ? text : [{ text: " " }] }, ...own.filter((b) => b.t === "img" || b.t === "table"));
+    }
+  }
+  const headed = Object.keys(files).some((p) => /^word\/(header|footer)\d*\.xml$/.test(p) && xml(p)?.getElementsByTagNameNS(W, "t").length);
   const core = xml("docProps/core.xml");
   const t = core ? [...core.getElementsByTagName("*")].find((e) => e.localName === "title")?.textContent?.trim() : "";
-  const docTitle = t || title.trim() || name.replace(/\.[^.]+$/, "");
-  return { title: docTitle, input: { title: docTitle, blocks, images }, chapters: 1, words: words(blocks), skippedPictures: skipped, name };
-}
-
-function roman(n: number): string {
-  const r: [number, string][] = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
-  let out = "";
-  for (const [v, s] of r) while (n >= v) { out += s; n -= v; }
-  return out || "0";
+  const docTitle = t || title.replaceAll(BR, " ").trim() || name.replace(/\.[^.]+$/, "");
+  return { title: docTitle, input: { title: docTitle, blocks, images }, chapters: 1, words: words(blocks), skippedPictures: skipped, name, note: headed ? "Its headers and footers aren't included." : undefined };
 }
 
 async function readFile(f: File): Promise<Doc> {
@@ -384,7 +519,7 @@ async function readFile(f: File): Promise<Doc> {
     return readEpub(files, f.name);
   }
   if (ext === "doc") throw new PdfError("unsupported", "Old Word files (.doc) aren't supported. Open it in Word or LibreOffice and save it as .docx first.");
-  const text = new TextDecoder().decode(bytes);
+  const text = decodeText(bytes);
   if (["md", "markdown", "txt"].includes(ext) || /markdown|text\/plain/.test(f.type)) return readHtml(`<body>${ext === "txt" ? plainToHtml(text) : mdToHtml(text)}</body>`, f.name);
   if (["html", "htm", "xhtml"].includes(ext) || /html/.test(f.type) || /^\s*</.test(text)) return readHtml(text, f.name, ext === "xhtml");
   throw new PdfError("unsupported", `"${f.name}" isn't a Word (.docx), HTML, Markdown, text or EPUB file.`);
@@ -441,7 +576,7 @@ export const docToPdf: ToolDef = {
   sync(ctx) {
     const u = ui(ctx);
     const d = u.state.doc;
-    u.summary.textContent = u.state.reading ? "Reading the file…" : d ? `${d.title}: ${d.chapters > 1 ? `${plural(d.chapters, "chapter")}, ` : ""}${plural(d.words, "word")}, ${plural(d.input.images.length, "picture")}.${d.skippedPictures ? ` ${plural(d.skippedPictures, "picture")} can't be included (linked from outside the file, or SVG).` : ""}` : "";
+    u.summary.textContent = u.state.reading ? "Reading the file…" : d ? `${d.title}: ${d.chapters > 1 ? `${plural(d.chapters, "chapter")}, ` : ""}${plural(d.words, "word")}, ${plural(d.input.images.length, "picture")}.${d.skippedPictures ? ` ${plural(d.skippedPictures, "picture")} can't be included (linked from outside the file, or SVG).` : ""}${d.note ? ` ${d.note}` : ""}` : "";
     u.summary.hidden = !u.summary.textContent;
     u.err.textContent = u.state.err;
     u.err.hidden = !u.state.err;

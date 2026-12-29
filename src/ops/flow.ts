@@ -2,8 +2,8 @@
 // Headings become bookmarks, web and mail links stay clickable, pictures keep their shape. Text is Helvetica (bold, italic) and
 // Courier when every character is WinAnsi, otherwise Noto Sans (ufont.ts); characters the font lacks are shown as "?" and counted.
 import { PDFArray, PDFDocument, PDFName, PDFString, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "@cantoo/pdf-lib";
-import { FLOW_LIMITS, safeHref, type Block, type FlowInput, type Run } from "../core/flow";
-import { WIN_ANSI } from "../core/winansi";
+import { BR, FLOW_LIMITS, safeHref, type Block, type FlowInput, type Run } from "../core/flow";
+import { CJK_ANY, WIN_ANSI, ZH_HINT } from "../core/winansi";
 import { CREATOR } from "./assemble";
 import { applyCredit } from "./metadata";
 import { checkAbort } from "./open";
@@ -18,8 +18,12 @@ const MARGIN = 56;
 const INK = rgb(0.1, 0.1, 0.1), MUTED = rgb(0.38, 0.38, 0.38), LINK = rgb(0.05, 0.3, 0.65), RULE = rgb(0.75, 0.75, 0.75), CODE_BG = rgb(0.95, 0.95, 0.95);
 const H_SIZE = { 1: 1.8, 2: 1.45, 3: 1.2, 4: 1.05 } as const;
 
+/** Characters neither font has, written the way people type them, so a ticked box, "x \u2264 5" or a minus sign keeps its meaning (and one such character doesn't cost the whole document its bold and italic). */
+const PLAIN: Record<string, string> = { "\u2610": "[ ]", "\u25a1": "[ ]", "\u2611": "[x]", "\u2612": "[x]", "\u2713": "[x]", "\u2714": "[x]", "\u2264": "<=", "\u2265": ">=", "\u2260": "!=", "\u2248": "~", "\u2212": "-", "\u2010": "-", "\u2011": "-", "\u2032": "'", "\u2033": '"', "\u21d2": "=>", "\u2219": "\u00b7", "\u22c5": "\u00b7", "\ufb00": "ff", "\ufb01": "fi", "\ufb02": "fl", "\ufb03": "ffi", "\ufb04": "ffl" };
+const plain = (s: string) => s.replace(/[\u2000-\u200a\u202f\u205f\u3000]/g, " ").replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u00ad]|\ufe0e|\ufe0f/g, "").replace(/[\u25cf\u25aa\u25a0\u25e6]/g, "\u2022").replace(/[\u2010\u2011\u2032\u2033\u21d2\u2212\u2219\u2248\u2260\u2264\u2265\u22c5\u25a1\u2610-\u2612\u2713\u2714\ufb00-\ufb04]/g, (c) => PLAIN[c]);
+
 interface Fonts { r: PDFFont; b: PDFFont; i: PDFFont; bi: PDFFont; mono: PDFFont }
-interface Piece { text: string; font: PDFFont; size: number; w: number; space: boolean; href?: string; color: ReturnType<typeof rgb> }
+interface Piece { text: string; font: PDFFont; size: number; w: number; space: boolean; br?: boolean; href?: string; color: ReturnType<typeof rgb> }
 
 /** A URI as a PDF literal string: only printable ASCII (the rest percent-encoded) with ( ) \\ escaped, so the text can't end the string. */
 export const asciiEscape = (u: string) => [...new TextEncoder().encode(u)].map((b) => (b < 0x21 || b > 0x7e ? `%${b.toString(16).toUpperCase().padStart(2, "0")}` : String.fromCharCode(b))).join("").replace(/[()\\]/g, (c) => `\\${c}`);
@@ -65,19 +69,20 @@ export async function flowToPdf(input: FlowInput, opts: FlowOptions, o: OpOption
   const [W, H] = PAGES[opts.size === "letter" ? "letter" : "a4"];
   const base = Math.min(16, Math.max(8, Number(opts.fontSize) || 11));
   const doc = await PDFDocument.create({ updateMetadata: false });
-  const texts = allText(input.blocks);
+  const texts = allText(input.blocks).map((t) => plain(t).replaceAll(BR, " "));
   const main = await pickFont(doc, texts);
   const standard = main.name === "Helvetica";
   const f: Fonts = standard
     ? { r: main, b: await doc.embedFont(StandardFonts.HelveticaBold), i: await doc.embedFont(StandardFonts.HelveticaOblique), bi: await doc.embedFont(StandardFonts.HelveticaBoldOblique), mono: await doc.embedFont(StandardFonts.Courier) }
     : { r: main, b: main, i: main, bi: main, mono: main };
   const known = standard ? null : new Set(main.getCharacterSet());
-  let missing = 0;
-  const fix = (s: string) => s.replace(/[^\n]/gu, (c) => {
+  let missing = 0, cjkMissing = false;
+  const fix = (s: string) => plain(s).replace(/[^\n\u2028]/gu, (c) => {
     if (c === "\t") return "    ";
     if (standard ? WIN_ANSI.test(c) : known!.has(c.codePointAt(0)!)) return c;
-    if (/[\u200b-\u200d\ufeff\u00ad]/.test(c)) return "";
+    if (c < " " || c === "\x7f") return "";
     missing++;
+    cjkMissing ||= CJK_ANY.test(c);
     return "?";
   });
 
@@ -103,8 +108,9 @@ export async function flowToPdf(input: FlowInput, opts: FlowOptions, o: OpOption
       const font = fontOf(bold ? { ...r, b: true } : r);
       const sz = r.code ? size * 0.9 : size;
       const href = safeHref(r.href);
-      for (const part of fix(r.text).split(/( +)/)) {
+      for (const part of fix(r.text).split(/( +|\u2028)/)) {
         if (!part) continue;
+        if (part === BR) { out.push({ text: "", font, size: sz, w: 0, space: false, br: true, color: INK }); continue; }
         const space = part.startsWith(" ");
         let w = font.widthOfTextAtSize(part, sz);
         if (!space && w > width) {
@@ -126,6 +132,7 @@ export async function flowToPdf(input: FlowInput, opts: FlowOptions, o: OpOption
     const out: Piece[][] = [];
     let line: Piece[] = [], lw = 0;
     for (const p of ps) {
+      if (p.br) { while (line.length && line.at(-1)!.space) line.pop(); out.push(line); line = []; lw = 0; continue; }
       if (p.space && !line.length) continue;
       if (!p.space && lw + p.w > width && line.length) {
         while (line.length && line.at(-1)!.space) line.pop();
@@ -185,8 +192,8 @@ export async function flowToPdf(input: FlowInput, opts: FlowOptions, o: OpOption
       }
       case "p": text(b.runs, { size: base, after: base * 0.6 }); break;
       case "li": {
-        const indent = 20 * (Math.min(6, Math.max(0, b.depth | 0)) + 1);
-        text(b.runs, { size: base, x: indent, mark: String(b.mark ?? "\u2022").slice(0, 12), after: base * 0.25 });
+        const depth = Math.min(6, Math.max(0, b.depth | 0)), mark = String(b.mark ?? "\u2022").slice(0, 40);
+        text(b.runs, { size: base, x: Math.min(CW / 2, Math.max(20 * (depth + 1), 20 * depth + f.r.widthOfTextAtSize(fix(mark), base) + 5)), mark, after: base * 0.25 }); // a long number ("Clause 12.3") pushes its text along
         break;
       }
       case "quote": text(b.runs.map((r) => ({ ...r, i: true })), { size: base, x: 16, bar: true, after: base * 0.6 }); break;
@@ -233,23 +240,30 @@ export async function flowToPdf(input: FlowInput, opts: FlowOptions, o: OpOption
         break;
       }
       case "table": {
-        const cols = Math.max(1, ...b.rows.map((r) => r.length));
-        const cw = CW / cols;
-        const size = base * 0.85;
+        const cols = b.rows.reduce((n, r) => Math.max(n, r.length), 1);
+        const cw = CW / cols, pad = cols > 9 ? 2 : 4;
+        const size = Math.max(5.5, base * 0.85 * Math.min(1, 9 / cols)); // a timesheet with 14 columns gets smaller text, not fewer columns
         const lh = size * 1.35;
         if (!fresh) y += base * 0.3;
-        b.rows.forEach((row) => {
-          const cells = Array.from({ length: cols }, (_, c) => lines(pieces(row[c] ?? [], size, cw - 8), cw - 8));
-          const rowH = Math.min(BOTTOM - MARGIN - 4, Math.max(1, ...cells.map((c) => c.length)) * lh + 6);
-          room(rowH);
-          const top = y;
-          cells.forEach((ls, c) => {
-            page.drawRectangle({ x: MARGIN + c * cw, y: H - top - rowH, width: cw, height: rowH, borderColor: RULE, borderWidth: 0.6 });
-            y = top + 3;
-            for (const line of ls) { if (y + lh > top + rowH) break; drawLine(line, MARGIN + c * cw + 4, lh, size); y += lh; }
-          });
-          y = top + rowH; fresh = false;
-        });
+        for (const row of b.rows) {
+          let cells = Array.from({ length: cols }, (_, c) => lines(pieces(row[c] ?? [], size, cw - 2 * pad), cw - 2 * pad));
+          let left = Math.max(1, ...cells.map((c) => c.length));
+          if (left * lh + 6 <= BOTTOM - MARGIN) room(left * lh + 6);
+          // a row taller than a page (a page laid out as one big table) goes on over the next pages
+          while (left > 0) {
+            if (y + lh + 6 > BOTTOM && !fresh) newPage();
+            const n = Math.max(1, Math.min(left, Math.floor((BOTTOM - y - 6) / lh + 1e-6)));
+            const top = y, rowH = n * lh + 6;
+            cells.forEach((ls, c) => {
+              page.drawRectangle({ x: MARGIN + c * cw, y: H - top - rowH, width: cw, height: rowH, borderColor: RULE, borderWidth: 0.6 });
+              y = top + 3;
+              for (const line of ls.slice(0, n)) { drawLine(line, MARGIN + c * cw + pad, lh, size); y += lh; }
+            });
+            cells = cells.map((c) => c.slice(n));
+            left -= n;
+            y = top + rowH; fresh = false;
+          }
+        }
         y += base * 0.8;
         break;
       }
@@ -270,7 +284,7 @@ export async function flowToPdf(input: FlowInput, opts: FlowOptions, o: OpOption
   const title = fix(String(input.title ?? "")).trim().slice(0, 300);
   if (title) doc.setTitle(title, { showInWindowTitleBar: true });
   if (o.producerCredit) { applyCredit(doc); doc.setCreator(CREATOR); }
-  if (missing) warnings.push({ code: "missing-characters", message: `${missing} ${missing === 1 ? "character" : "characters"} couldn't be shown with the fonts here and appear as "?".` });
+  if (missing) warnings.push({ code: "missing-characters", message: `${missing} ${missing === 1 ? "character" : "characters"} couldn't be shown with the fonts here and appear as "?".${cjkMissing ? ZH_HINT : ""}` });
   if (badPictures) warnings.push({ code: "pictures-skipped", message: `${badPictures} ${badPictures === 1 ? "picture was" : "pictures were"} left out because ${badPictures === 1 ? "it" : "they"} couldn't be read.` });
   o.onProgress?.(input.blocks.length, input.blocks.length);
   const name = ([...String(opts.name ?? "document").replace(/\.[^.]+$/, "")].map((c) => (c < " " || '\\/:*?"<>|'.includes(c) ? "_" : c)).join("").slice(0, 120) || "document") + ".pdf";

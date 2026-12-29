@@ -139,3 +139,83 @@ test("D-E2E-2 a Word file keeps its headings, lists, links, tables, pictures and
   await page.getByTestId("dtp-input").setInputFiles({ name: "old.doc", mimeType: "application/msword", buffer: Buffer.from([0xd0, 0xcf, 0x11, 0xe0]) });
   await expect(page.getByTestId("dtp-error")).toHaveText("Old Word files (.doc) aren't supported. Open it in Word or LibreOffice and save it as .docx first.");
 });
+
+// Files the way people really save them (Inbox 610): each of these lost text, numbers or characters before.
+const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"';
+const run = (t: string, rpr = "") => `<w:r>${rpr ? `<w:rPr>${rpr}</w:rPr>` : ""}<w:t xml:space="preserve">${t}</w:t></w:r>`;
+const par = (inner: string, ppr = "") => `<w:p>${ppr ? `<w:pPr>${ppr}</w:pPr>` : ""}${inner.startsWith("<") ? inner : run(inner)}</w:p>`;
+const cell = (inner: string, pr = "") => `<w:tc>${pr ? `<w:tcPr>${pr}</w:tcPr>` : ""}${inner.startsWith("<") ? inner : par(inner)}</w:tc>`;
+const word = (body: string, more: Record<string, string> = {}) => zipSync({
+  "word/document.xml": strToU8(`<?xml version="1.0" encoding="UTF-8"?><w:document ${W}><w:body>${body}</w:body></w:document>`),
+  ...Object.fromEntries(Object.entries(more).map(([k, v]) => [k, strToU8(v)])),
+});
+type Page = Parameters<typeof loadApp>[0];
+async function convert(page: Page, name: string, bytes: Uint8Array) {
+  await page.getByTestId("dtp-input").setInputFiles({ name, mimeType: "", buffer: Buffer.from(bytes) });
+  await expect(page.getByTestId("primary-action")).toBeEnabled();
+  await page.getByTestId("primary-action").click();
+  const dl = await downloadAndCheck(page, () => page.getByTestId("result-download").click());
+  return read(dl.bytes);
+}
+
+test("D-E2E-3 a contract in Word keeps its clause numbers, notes, moved text and content controls", async ({ page }) => {
+  await loadApp(page, "/#/doc-to-pdf");
+  const lvl = (i: number, fmt: string, text: string, more = "") => `<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${fmt}"/>${more}<w:lvlText w:val="${text}"/></w:lvl>`;
+  const n = (numId: number, ilvl = 0) => `<w:numPr><w:ilvl w:val="${ilvl}"/><w:numId w:val="${numId}"/></w:numPr>`;
+  const r = await convert(page, "contract.docx", word([
+    par("Definitions", '<w:pStyle w:val="Heading1"/>'), par("Rent means the money due.", '<w:pStyle w:val="Clause"/>'), par("Term means two years.", '<w:pStyle w:val="Clause"/>'),
+    par("Payment", '<w:pStyle w:val="Heading1"/>'), par("The tenant pays monthly.", '<w:pStyle w:val="Clause"/>'), par("by bank transfer;", n(1, 2)), par("by cheque.", n(1, 2)),
+    par("Not a list item", n(0)),
+    par(`${run("The co")}<w:r><w:noBreakHyphen/></w:r>${run("owner agrees")}<w:r><w:footnoteReference w:id="2"/></w:r>${run(".")}${run(" Secret", "<w:vanish/>")}`),
+    `<w:p><w:moveTo w:id="1" w:author="A"><w:r><w:t>This clause was moved here.</w:t></w:r></w:moveTo><w:del w:id="2"><w:r><w:delText>Old words.</w:delText></w:r></w:del></w:p>`,
+    par(`${run("About 10")}${run("6", '<w:vertAlign w:val="superscript"/>')}${run(" units, 40 m")}${run("2", '<w:vertAlign w:val="superscript"/>')}`),
+    par(`<w:r><w:sym w:font="Wingdings" w:char="F0FE"/></w:r>${run(" Furnished ")}<w:sdt><w:sdtContent>${run("\u2610")}</w:sdtContent></w:sdt>${run(" Unfurnished")}`),
+    par(`<w:r><w:t>Block 12</w:t><w:br/><w:t>Lorong 3</w:t></w:r>`),
+    par(`<m:oMath><m:f><m:num><m:r><m:t>a+b</m:t></m:r></m:num><m:den><m:r><m:t>2</m:t></m:r></m:den></m:f></m:oMath>`),
+    `<w:p><w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><wps:wsp><wps:txbx><w:txbxContent>${par("Text in a box")}</w:txbxContent></wps:txbx></wps:wsp></w:drawing></mc:Choice><mc:Fallback><w:pict>${par("Text in a box")}</w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p>`,
+    `<w:tbl><w:sdt><w:sdtContent><w:tr>${cell("Signed for", '<w:gridSpan w:val="2"/>')}${cell("Date")}</w:tr></w:sdtContent></w:sdt><w:tr>${cell("Name")}${cell(`<w:sdt><w:sdtContent>${par("Ana Lim")}</w:sdtContent></w:sdt>${par("Director")}`)}${cell(`<w:tbl><w:tr>${cell("3")}${cell("May")}</w:tr></w:tbl>${par(run(""))}`)}</w:tr></w:tbl>`,
+  ].join(""), {
+    "word/styles.xml": `<w:styles ${W}><w:style w:styleId="Heading1"><w:name w:val="heading 1"/><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr></w:style><w:style w:styleId="Base"><w:name w:val="Base"/><w:pPr><w:numPr><w:ilvl w:val="1"/><w:numId w:val="1"/></w:numPr></w:pPr></w:style><w:style w:styleId="Clause"><w:name w:val="Clause"/><w:basedOn w:val="Base"/></w:style></w:styles>`,
+    "word/numbering.xml": `<w:numbering ${W}><w:abstractNum w:abstractNumId="7">${lvl(0, "decimal", "%1.", '<w:pStyle w:val="Heading1"/>')}${lvl(1, "decimal", "%1.%2")}${lvl(2, "lowerLetter", "(%3)")}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="7"/></w:num></w:numbering>`,
+    "word/footnotes.xml": `<w:footnotes ${W}><w:footnote w:id="0" w:type="separator"><w:p/></w:footnote><w:footnote w:id="2">${par(`<w:r><w:footnoteRef/></w:r>${run("As named in Schedule A.")}`)}</w:footnote></w:footnotes>`,
+    "word/header1.xml": `<w:hdr ${W}>${par("Lim and Partners")}</w:hdr>`,
+  }));
+  expect(r.outline).toEqual(["1. Definitions", "2. Payment"]);
+  for (const t of ["1.1 Rent", "1.2 Term", "2.1 The tenant", "(a) by bank", "(b) by cheque", "The co-owner agrees[1].", "This clause was moved here.", "10^6 units, 40 m\u00b2", "[x] Furnished [ ] Unfurnished", "Block 12 Lorong 3", "(a+b)/2", "Text in a box", "Signed for", "Ana Lim", "Director", "3 | May", "[1] As named in Schedule A."]) expect(r.text.replace(/\s+/g, " ")).toContain(t);
+  expect(r.text).toMatch(/(^| )Not a list item/m);
+  expect(r.text).not.toMatch(/\u2022 Not a list|Secret|Old words|\?/);
+  expect(r.text.split("Text in a box")).toHaveLength(2);
+  await expect(page.getByTestId("dtp-summary")).toContainText("Its headers and footers aren't included.");
+
+  // the same kind of file saved as "Strict Open XML", and in UTF-16
+  const strict = `<?xml version="1.0" encoding="UTF-16"?><w:document xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main"><w:body>${par("Caf\u00e9 plan")}</w:body></w:document>`;
+  const u16 = new Uint8Array(Buffer.from("\ufeff" + strict, "utf16le"));
+  expect((await convert(page, "strict.docx", zipSync({ "word/document.xml": u16 }))).text).toContain("Caf\u00e9 plan");
+});
+
+test("D-E2E-4 web pages, text and books keep every table cell, long rows, forms and their letters", async ({ page }) => {
+  await loadApp(page, "/#/doc-to-pdf");
+  const long = Array.from({ length: 150 }, (_, i) => `<p>Line ${i + 1} of the page</p>`).join("");
+  const months = Array.from({ length: 14 }, (_, i) => `<td>c${i + 1}</td>`).join("");
+  let r = await convert(page, "saved.html", strToU8(`<!doctype html><title>Saved</title><body><form action="/x"><h1>Orders</h1>
+    <table><caption>By region</caption><tr><th rowspan="2">North</th><td>one</td><td>two</td></tr><tr><td>three</td><td>four</td></tr></table>
+    <table><tr>${months}</tr></table><p>5 Main St<br>Singapore 049999</p><ol type="a" start="3"><li>third</li><li value="7">seventh</li></ol><p>2<sup>10</sup> bytes, x \u2264 5</p>
+    <table><tr><td>${long}</td><td>side</td></tr></table><p>After the table</p></form></body>`));
+  const flat = r.text.replace(/\s+/g, " ");
+  for (const t of ["By region North one two three four", "c12 c13 c14", "5 Main St Singapore 049999", "c. third", "g. seventh", "2^10 bytes, x <= 5", "Line 1 of", "Line 75 of", "Line 150 of", "side", "After the table"]) expect(flat).toContain(t);
+  expect(flat.match(/side/g)).toHaveLength(1);
+  expect(r.pages).toBeGreaterThan(2);
+
+  // old encodings: Notepad's ANSI and "Unicode", and a page that names its own character set
+  r = await convert(page, "ansi.txt", new Uint8Array(Buffer.from("Caf\u00e9 \u00a350 r\u00e9sum\u00e9", "latin1")));
+  expect(r.text).toContain("Caf\u00e9 \u00a350 r\u00e9sum\u00e9");
+  r = await convert(page, "unicode.txt", new Uint8Array(Buffer.from("\ufeffStra\u00dfe 5", "utf16le")));
+  expect(r.text).toContain("Stra\u00dfe 5");
+  r = await convert(page, "koi.html", new Uint8Array([...strToU8('<meta http-equiv="Content-Type" content="text/html; charset=windows-1251"><p>'), 0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2, ...strToU8("</p>")]));
+  expect(r.text).toContain("\u041f\u0440\u0438\u0432\u0435\u0442");
+
+  // a list with blank lines between its steps goes on counting
+  r = await convert(page, "steps.md", strToU8("Steps\n=====\n\n1. Open it\n\n2. Read it\n\n   Twice.\n\n```\ncode\n```\n\n3. Close it\n\n- [x] milk\n- [ ] bread\n"));
+  expect(r.outline).toEqual(["Steps"]);
+  for (const t of ["1. Open it", "2. Read it", "Twice.", "3. Close it", "[x] milk", "[ ] bread"]) expect(r.text.replace(/\s+/g, " ")).toContain(t);
+});
