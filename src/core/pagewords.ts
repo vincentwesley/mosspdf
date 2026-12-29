@@ -1,6 +1,7 @@
 // Words of one page with where they sit, from pdf.js text items. Pure (items in, words out) so it runs in Node tests too.
 // Rects are PDF user space [x0, y0, x1, y1]; the viewer converts them with the page viewport.
 import { readingOrder } from "./bidi";
+import { textTurn, turnBack, upright } from "./turn";
 
 export type Rect = [number, number, number, number];
 export interface Word { text: string; rects: Rect[] }
@@ -10,13 +11,14 @@ export interface TextItemLike { str: string; transform: number[]; width: number;
 interface Tok extends Word { eol: boolean }
 
 /** Splits text items into words. Items that continue a word on the same line (kerning splits) are joined, and a word cut by a hyphen at
- *  the end of a line is joined with the next line's start ("exam-" + "ple" is "example"). Rotated text gets an upright box (ponytail: a
- *  highlight for vertical text is approximate). */
+ *  the end of a line is joined with the next line's start ("exam-" + "ple" is "example"). A page whose text runs sideways is read upright, and its
+ *  boxes go back where they lie; a few turned words on an upright page get an upright box (approximate). */
 export function wordsFromItems(items: readonly TextItemLike[]): Word[] {
   const toks: Tok[] = [];
   let open: Tok | undefined; // the last word touched the end of its item: the next item may continue it
   let prevY = 0, prevH = 0, prevEnd = 0, prevRtl = false;
-  for (const it of readingOrder(items)) {
+  const turn = textTurn(items);
+  for (const it of readingOrder(upright(items, turn))) {
     const len = it.str.length;
     const h = it.height || Math.hypot(it.transform[2], it.transform[3]) || 10;
     const x = it.transform[4], y = it.transform[5];
@@ -50,7 +52,7 @@ export function wordsFromItems(items: readonly TextItemLike[]): Word[] {
     }
     words.push({ text: t.text, rects: t.rects });
   }
-  return words;
+  return turn ? words.map((w) => ({ text: w.text, rects: w.rects.map((r) => turnBack(r, turn)) })) : words;
 }
 
 /** Joins rects that continue each other on one line into one box (a highlight per run of words, not per word). */

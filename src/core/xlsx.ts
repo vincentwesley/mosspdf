@@ -3,6 +3,7 @@ import { strToU8, zipSync } from "fflate";
 import { hasRtl } from "./bidi";
 import { pageText } from "./pagetext";
 import { esc } from "./docx";
+import { upright } from "./turn";
 
 /** The part of a pdf.js TextItem that is used here. */
 export interface XItem { str: string; width?: number; height?: number; transform?: number[] }
@@ -19,14 +20,14 @@ function columnBounds(multi: Seg[][], minW: number): number[] {
   if (!multi.length) return bounds;
   const xs = [...new Set(multi.flat().flatMap((s) => [s.x0, s.x1]))].sort((a, b) => a - b);
   const allow = Math.floor(0.2 * multi.length);
-  let seen = false, start = -1;
+  let seen = false, start: number | undefined; // x can be below 0
   for (let i = 0; i + 1 < xs.length; i++) {
     const mid = (xs[i] + xs[i + 1]) / 2;
     const cover = multi.reduce((n, s) => n + (s.some((g) => g.x0 <= mid && mid <= g.x1) ? 1 : 0), 0);
     if (cover > allow) {
-      if (start >= 0 && seen && xs[i] - start >= minW) bounds.push((start + xs[i]) / 2);
-      seen = true; start = -1;
-    } else if (start < 0) start = xs[i];
+      if (start !== undefined && seen && xs[i] - start >= minW) bounds.push((start + xs[i]) / 2);
+      seen = true; start = undefined;
+    } else start ??= xs[i];
   }
   return bounds;
 }
@@ -41,7 +42,7 @@ interface Row { y: number; size: number; its: It[] }
  */
 export function detectGrid(items: readonly XItem[]): string[][] {
   const its: It[] = [];
-  for (const i of items) {
+  for (const i of upright(items)) {
     if (!i.str.trim()) continue;
     const t = i.transform ?? [];
     const size = i.height || Math.abs(t[3] ?? 0) || 10;
@@ -120,10 +121,11 @@ function joinWrapped(block: { cells: string[]; y: number; size: number }[]): str
 }
 
 const NUM = /^(\(?)([-+]?)\$?((?:[1-9]\d{0,2}(?:,\d{3})+|\d+)(?:\.\d+)?)(%?)(\)?)$/;
-/** "1,234.56", "-12", "(12)", "45%" become numbers; text and leading-zero strings like "007" stay text. */
+/** "1,234.56", "-12", "(12)", "45%" become numbers; text and leading-zero strings like "007" stay text. So do card, account and parcel
+ *  numbers: Excel keeps 15 digits and turns the rest into zeros. */
 export function parseCell(raw: string): Cell {
   const m = NUM.exec(raw.trim());
-  if (!m || !!m[1] !== !!m[5] || (m[1] && m[2]) || /^0\d/.test(m[3])) return raw;
+  if (!m || !!m[1] !== !!m[5] || (m[1] && m[2]) || /^0\d/.test(m[3]) || m[3].replace(/^0\.0*|\D/g, "").length > 15) return raw;
   let n = Number(m[3].replace(/,/g, ""));
   if (m[1] || m[2] === "-") n = -n;
   if (m[4]) n = Number((n / 100).toPrecision(12));

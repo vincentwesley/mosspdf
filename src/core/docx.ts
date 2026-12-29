@@ -1,6 +1,7 @@
 // PDF text items to paragraphs, and paragraphs to a minimal .docx (zip of XML written by hand with fflate). Pure.
 import { strToU8, zipSync } from "fflate";
 import { hasRtl, readingOrder } from "./bidi";
+import { upright } from "./turn";
 
 /** The part of a pdf.js TextItem that is used here. */
 export interface DocxItem { str: string; hasEOL?: boolean; fontName?: string; height?: number; width?: number; transform?: number[] }
@@ -24,7 +25,7 @@ export function toLines(items: readonly DocxItem[], fontStyle?: FontStyle): Line
   const out: Line[] = [];
   let cur: Line | null = null;
   const flush = () => { if (cur && cur.runs.some((r) => r.text.trim())) out.push(cur); cur = null; };
-  for (const it of readingOrder(items)) {
+  for (const it of readingOrder(upright(items))) {
     const t = it.transform ?? [];
     const y = t[5] ?? 0;
     const size = it.height || Math.abs(t[3] ?? 0) || 10;
