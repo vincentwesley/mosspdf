@@ -1,4 +1,5 @@
 import { zipSync } from "fflate";
+import { uniqueNames } from "../core/names";
 import type { OpResult } from "../ops/types";
 
 type Picker = (o: { suggestedName: string; types: { description: string; accept: Record<string, string[]> }[] }) => Promise<{ createWritable(): Promise<{ write(b: Blob): Promise<void>; close(): Promise<void> }> }>;
@@ -40,14 +41,9 @@ export async function shareResult(r: OpResult): Promise<void> {
 
 export const saveResult = (r: OpResult) => save(new Blob([r.bytes as BlobPart], { type: MIME[extOf(r.name)] ?? "application/octet-stream" }), r.name);
 
-/** Every result in one .zip (stored, not compressed: PDFs and images are already compressed). Repeated names get -2, -3. */
+/** Every result in one .zip (stored, not compressed: PDFs and images are already compressed). */
 export function saveZip(results: OpResult[], zipName: string): Promise<void> {
-  const seen = new Map<string, number>();
-  const files: Record<string, Uint8Array> = {};
-  for (const r of results) {
-    const n = (seen.get(r.name) ?? 0) + 1;
-    seen.set(r.name, n);
-    files[n === 1 ? r.name : r.name.replace(/(\.[^.]*)?$/, `-${n}$1`)] = r.bytes;
-  }
+  const names = uniqueNames(results.map((r) => r.name));
+  const files = Object.fromEntries(results.map((r, i) => [names[i], r.bytes]));
   return save(new Blob([zipSync(files, { level: 0 }) as BlobPart], { type: MIME.zip }), zipName);
 }

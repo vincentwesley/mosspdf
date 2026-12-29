@@ -32,8 +32,8 @@ function render(ctx: Ctx, focus?: string) {
   u.list.replaceChildren(...u.rows.map((r, i) => {
     const title = h("input", { class: "hs-input bm__title", type: "text", attrs: { "aria-label": `Bookmark ${i + 1} title`, "data-testid": "bm-title", autocomplete: "off", maxlength: 500, value: r.title } });
     title.addEventListener("input", () => { r.title = title.value; ctx.refresh(); });
-    const page = h("input", { class: "hs-input bm__page", type: "number", attrs: { "aria-label": `Bookmark ${i + 1} page`, "data-testid": "bm-page", min: 1, max: u.pageCount, inputmode: "numeric", placeholder: "no page", value: r.page ?? "" } });
-    page.addEventListener("input", () => { r.page = page.value === "" ? null : Number(page.value); page.setAttribute("aria-invalid", String(!pageOk(r, u.pageCount))); ctx.refresh(); });
+    const page = h("input", { class: "hs-input bm__page", type: "number", attrs: { "aria-label": `Bookmark ${i + 1} page`, "data-testid": "bm-page", min: 1, max: u.pageCount, inputmode: "numeric", placeholder: r.uri ? "web link" : "no page", value: r.page ?? "" } });
+    page.addEventListener("input", () => { r.page = page.value === "" ? null : Number(page.value); delete r.view; delete r.uri; page.setAttribute("aria-invalid", String(!pageOk(r, u.pageCount))); ctx.refresh(); });
     const move = (d: number) => () => { u.rows.splice(i + d, 0, ...u.rows.splice(i, 1)); };
     return h("li", { class: "bm__row", vars: { "--lvl": String(r.level) }, attrs: { "data-testid": "bm-row", "data-level": r.level } },
       title, page,
@@ -94,7 +94,7 @@ export const bookmarks: ToolDef = {
   primaryLabel: () => "Save bookmarks",
   async run(ctx) {
     const f = ctx.file!;
-    const items = ui(ctx).rows.map(({ title, page, level }) => ({ title, page, level }));
+    const items = ui(ctx).rows.map(({ title, page, level, view, uri, closed }) => ({ title, page, level, view, uri, closed }));
     const r = await ctx.call<OpResult>("setOutline", { file: ctx.input(f), items, o: { producerCredit: ctx.producerCredit } });
     return [{ ...r, name: `${base(f.name)}-bookmarks.pdf` }];
   },

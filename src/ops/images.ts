@@ -23,6 +23,8 @@ export interface ImagesToPdfOptions {
   margin?: number; // pt, a4/letter only, default 36
 }
 
+/** The longest side a PDF page may have (200 inches): Acrobat refuses more. A phone panorama is wider than that at one point a pixel. */
+const MAX_SIDE = 14400;
 const PAGES = { a4: [595.28, 841.89], letter: [612, 792] } as const;
 
 export async function imagesToPdf(images: ImageInput[], opts: ImagesToPdfOptions, o: OpOptions): Promise<OpResult> {
@@ -46,7 +48,8 @@ export async function imagesToPdf(images: ImageInput[], opts: ImagesToPdfOptions
       throw new PdfError("unsupported", `"${im.name}" is stored sideways (it has a rotation flag), so it would come out turned. Re-save it upright and try again.`, im.name);
     let pw: number, ph: number, x = 0, y = 0, w: number, h: number;
     if (size === "fit") {
-      [pw, ph] = [(im.width * 72) / dpi, (im.height * 72) / dpi];
+      const k = Math.min(72 / dpi, MAX_SIDE / Math.max(im.width, im.height));
+      [pw, ph] = [im.width * k, im.height * k];
       [w, h] = [pw, ph];
     } else {
       let [a, b]: number[] = [...PAGES[size]];

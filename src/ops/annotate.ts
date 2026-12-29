@@ -3,9 +3,9 @@
 // same everywhere, including apps that don't draw annotations themselves. Positions come in as fractions of the page as the viewer shows it
 // (after /Rotate and CropBox) from its top left, like edit.ts and sign.ts, and go through toUser, so rotated and cropped pages need no special case.
 // Nothing on the page itself changes: the notes stay notes until someone flattens them.
-import { PDFDocument, PDFHexString, PDFName, PDFString, type PDFDict } from "@cantoo/pdf-lib";
+import { PDFHexString, PDFName, PDFString, type PDFDict } from "@cantoo/pdf-lib";
 import { safeName } from "./assemble";
-import { prepare } from "./common";
+import { loadPdf, prepare } from "./common";
 import { applyCredit } from "./metadata";
 import { checkAbort } from "./open";
 import { hex, toUser, view } from "./stamp";
@@ -33,7 +33,7 @@ export async function annotate(file: InFile, input: AnnotInput, o: OpOptions, e:
   const bad = (m: string) => new PdfError("unsupported", m, file.name);
   if (items.length > ANNOT_LIMITS.items) throw bad(`That is more than ${ANNOT_LIMITS.items} notes in one go. Save, then add the rest to the saved copy.`);
   const p = await prepare(file, o, e);
-  const doc = await PDFDocument.load(p.bytes, { updateMetadata: false });
+  const doc = await loadPdf(p.bytes);
   const pages = doc.getPages();
   const ctx = doc.context;
   const date = PDFString.of(input.date && /^D:\d{14}Z$/.test(input.date) ? input.date : pdfDate(new Date()));

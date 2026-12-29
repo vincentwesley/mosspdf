@@ -46,7 +46,7 @@ async function tryInspect(bytes: Bytes, f: InFile, e: Engines) {
   const r = await e.qpdf(["--json=2", "--json-key=qpdf", "--json-key=pages", "--json-key=encrypt", ...pwArgs(f), "/f.pdf"], { "/f.pdf": bytes });
   if (r.code >= 2 && !r.stdout.startsWith("{")) return { err: r.stderr };
   try {
-    return { json: JSON.parse(r.stdout) as J, noSize: /MediaBox is undefined/i.test(r.stderr), warned: r.code === 3 && /damaged|reconstruct/i.test(r.stderr) };
+    return { json: JSON.parse(r.stdout) as J, noSize: /MediaBox is undefined/i.test(r.stderr), repeats: /appears more than once in the pages tree/i.test(r.stderr), warned: r.code === 3 && /damaged|reconstruct/i.test(r.stderr) };
   } catch {
     return { err: r.stderr || "unreadable" };
   }
@@ -141,6 +141,12 @@ export async function openPdf(f: InFile, e: Engines, signal?: AbortSignal): Prom
     a = await tryInspect(bytes, f, e);
   }
   if ("err" in a) throw classify(a.err!, f);
+  if (a.repeats) {
+    // One page object listed twice: what a tool puts on one would show on both. Written out again, qpdf gives each place a page of its own.
+    const r = await e.qpdf([...pwArgs(f), "/f.pdf", "/out.pdf"], { "/f.pdf": bytes }, ["/out.pdf"]);
+    const own = r.code !== 2 && r.files["/out.pdf"]?.length ? await tryInspect(r.files["/out.pdf"], f, e) : undefined;
+    if (own && !("err" in own)) { bytes = r.files["/out.pdf"]; a = { ...own, warned: a.warned }; }
+  }
   const fixed = await fixPageList(bytes, a.json, !!a.noSize, f, e);
   if (fixed) {
     const b = await tryInspect(fixed, f, e);
@@ -176,17 +182,18 @@ function readInfo(j: J, repaired: boolean): Inspection {
     if (d["/FT"] === "/Sig") hasSignatures = true;
     if (d["/S"] === "/JavaScript" || d["/JS"] !== undefined) hasJavaScript = true;
   }
+  const value = (v: J): J => (typeof v === "string" && /^\d+ \d+ R$/.test(v) ? objs[`obj:${v}`]?.value : v);
   const inherited = (page: J, key: string): J => {
     for (let d = page, i = 0; d && i < 64; i++) {
-      if (d[key] !== undefined) return typeof d[key] === "string" && /^\d+ 0 R$/.test(d[key]) ? get(d[key]) : d[key];
+      if (d[key] !== undefined) return value(d[key]);
       d = d["/Parent"] ? get(d["/Parent"]) : undefined;
     }
     return undefined;
   };
   const pageSizes = (j.pages as J[]).map((p) => {
     const page = get(p.object);
-    const box = (inherited(page, "/MediaBox") as number[] | undefined)?.map((n) => (typeof n === "number" ? n : 0)) ?? [0, 0, 612, 792];
-    const rot = Number(inherited(page, "/Rotate") ?? 0);
+    const box = (inherited(page, "/MediaBox") as J[] | undefined)?.map((v) => { const n = value(v); return typeof n === "number" ? n : 0; }) ?? [0, 0, 612, 792];
+    const rot = Number(inherited(page, "/Rotate") ?? 0) || 0;
     return { w: Math.abs(box[2] - box[0]), h: Math.abs(box[3] - box[1]), rotate: ((rot % 360) + 360) % 360 };
   });
   const infoRef = objs.trailer.value["/Info"];

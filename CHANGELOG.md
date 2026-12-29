@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+- **Merge and Bookmarks:** a file name or bookmark with a bracket in it, such as "Step 1) Setup", no longer damages the contents list. Bookmarks keep their exact place on the page, their web links and which ones are folded.
+- **Document to PDF:** Word files keep their clause numbers (1.1, (a), Schedule 2), footnotes, text boxes, tick boxes, moved text and everything inside table cells; table rows longer than a page no longer lose their end; wide tables keep every column; line breaks stay; saved web pages with a form aren't empty; old text files and pages in other encodings show the right letters; Markdown lists go on counting.
+- **Pages per sheet** keeps form answers, notes and stamps. **Page numbers and Stamp** no longer mark both copies of a duplicated page.
+- **Redact and search** find text typed with curly quotes, non-breaking spaces and hyphens.
+- **Very long files:** splitting into single pages is up to 40 times faster, and two files of thousands of pages can be interleaved.
+- **File names** in Thai, Tamil, Hindi and every other script stay whole, and "Download all" never drops a file with the same name.
+- **Convert and Compare:** landscape pages that a printer or scanner stored turned now give whole lines and table rows in Word, Excel, text and Markdown, and Compare marks the right places; large pictures are no longer left out of Word files; card and account numbers keep all their digits in Excel.
+- **More files open:** details with a wrongly written date, forms with an empty formatted field, wide panorama photos, and pictures some scanners save.
 - **Page not found:** a mistyped address now says so, with links to the common tools, instead of quietly opening the home page.
 - **Help for the newer tools:** the help page explains Read and annotate, Scan to PDF, Document to PDF, Save to the same file, Bates numbers, Check signatures and Translate, and each tool's page links straight to its part. Bates numbers and Translate have their own pages.
 - **Check signatures is stricter:** a file with something hidden in the unsigned part is "not valid" instead of "unchanged", and the reason, place and date shown always come from the version that was signed.

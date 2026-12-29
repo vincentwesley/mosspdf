@@ -6,16 +6,24 @@ import { readOutlineItems, writeOutlineItems, type BookmarkItem } from "./outlin
 import { parseRanges } from "./ranges";
 import { PdfError, type Bytes, type Engines, type InFile, type OpOptions, type OpResult, type PageSpec, type SplitMode, type Warning } from "./types";
 
+// eslint-disable-next-line no-control-regex -- control characters are exactly what a file name must not have
+const BAD_IN_NAMES = /[\\/:*?"<>|\x00-\x1f\x7f]+/g;
+/** Invisible marks that change the reading direction can make a name look like another one. */
+const TURNS = /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 const MAX_TOTAL_BYTES = 700 * 1024 * 1024;
 export const PRODUCER = "MossPDF by Vin's Atelier";
 export const CREATOR = "MossPDF";
 
+/** Cuts to `n` characters as a reader counts them, so an emoji or a Thai letter with its marks is never split. */
+const cut = (s: string, n: number) => {
+  if (s.length <= n) return s;
+  const parts = "Segmenter" in Intl ? Array.from(new Intl.Segmenter().segment(s), (g) => g.segment) : [...s];
+  return parts.slice(0, n).join("");
+};
+
+/** A file name from the input's name: only what Windows, macOS or Linux refuse is replaced, so names in any script stay readable. */
 export function safeName(name: string, fallback: string): string {
-  const base = name
-    .replace(/\.pdf$/i, "")
-    .replace(/[^\p{L}\p{N} _().-]+/gu, "_")
-    .trim()
-    .slice(0, 60);
+  const base = cut(name.replace(/\.pdf$/i, "").replace(TURNS, "").replace(BAD_IN_NAMES, "_").trim(), 60).trim();
   return (base || fallback) + ".pdf";
 }
 const stem = (n: string) => safeName(n, "document").slice(0, -4);
@@ -47,6 +55,20 @@ export function splitBlanks(pages: PageSpec[]): { real: PageSpec[]; blanks: { at
   return { real: pages.filter((p) => !p.blank), blanks };
 }
 
+/** What the new file loses, per source used (`srcs`: one entry per run of pages). */
+function partWarnings(files: InFile[], opened: Opened[], srcs: number[]): Warning[] {
+  const warnings: Warning[] = [];
+  for (const i of new Set(srcs)) {
+    const { info } = opened[i];
+    const n = `"${files[i].name}"`;
+    if (info.repaired) warnings.push({ code: "repaired", message: `${n} was damaged and has been repaired. Some content may be missing, so check the result.` });
+    if (info.hasOutline) warnings.push({ code: "outline-dropped", message: `The bookmarks in ${n} can't be kept, so the new file has none.` });
+    if (info.hasSignatures) warnings.push({ code: "signature-invalidated", message: `${n} is digitally signed. Changing its pages makes the signature invalid.` });
+  }
+  if (srcs.filter((s) => opened[s].info.hasForms).length > 1) warnings.push({ code: "forms-renamed", message: "More than one source has form fields. Fields with the same name are renamed so they stay separate." });
+  return warnings;
+}
+
 async function build(files: InFile[], opened: Opened[], allPages: PageSpec[], name: string, o: OpOptions, e: Engines): Promise<OpResult> {
   const { real: pages, blanks } = splitBlanks(allPages);
   const segs: { src: number; pages: number[] }[] = [];
@@ -72,17 +94,7 @@ async function build(files: InFile[], opened: Opened[], allPages: PageSpec[], na
   let bytes = r.files["/out.pdf"];
   if (!bytes || r.code === 2) throw classify(r.stderr, files[segs[0].src]);
 
-  const warnings: Warning[] = [];
-  const used = [...new Set(segs.map((s) => s.src))];
-  for (const i of used) {
-    const { info } = opened[i];
-    const n = `"${files[i].name}"`;
-    if (info.repaired) warnings.push({ code: "repaired", message: `${n} was damaged and has been repaired. Some content may be missing, so check the result.` });
-    if (info.hasOutline) warnings.push({ code: "outline-dropped", message: `The bookmarks in ${n} can't be kept, so the new file has none.` });
-    if (info.hasSignatures) warnings.push({ code: "signature-invalidated", message: `${n} is digitally signed. Changing its pages makes the signature invalid.` });
-  }
-  if (segs.filter((s) => opened[s.src].info.hasForms).length > 1) warnings.push({ code: "forms-renamed", message: "More than one source has form fields. Fields with the same name are renamed so they stay separate." });
-
+  const warnings = partWarnings(files, opened, segs.map((s) => s.src));
   // Metadata: --empty leaves no Info, so only the credit needs writing. pdf-lib is the only engine here that sets Info cleanly.
   if (o.producerCredit || blanks.length) {
     checkAbort(o.signal);
@@ -95,6 +107,32 @@ async function build(files: InFile[], opened: Opened[], allPages: PageSpec[], na
     bytes = await doc.save({ useObjectStreams: false });
   }
   return { bytes, name, warnings };
+}
+
+/** Equal parts in one go: qpdf reads the file once and writes every part. (A run per part read the whole file each time: minutes for a long one.) */
+async function splitEvery(file: InFile, op: Opened, n: number, base: string, label: (g: number[]) => string, o: OpOptions, e: Engines): Promise<OpResult[]> {
+  const count = op.info.pageCount;
+  const pad = (p: number) => String(p).padStart(String(count).length, "0");
+  const groups = Array.from({ length: Math.ceil(count / n) }, (_, i) => Array.from({ length: Math.min(n, count - i * n) }, (_, k) => i * n + k));
+  const paths = groups.map((g) => `/out-${pad(g[0] + 1)}${n > 1 ? `-${pad(g.at(-1)! + 1)}` : ""}.pdf`);
+  checkAbort(o.signal);
+  const r = await e.qpdf([...(file.password ? [`--password=${file.password}`] : []), "--decrypt", `--split-pages=${n}`, "/in.pdf", "/out-%d.pdf"], { "/in.pdf": op.bytes }, paths);
+  if (r.code === 2 || paths.some((p) => !r.files[p])) throw classify(r.stderr, file);
+  const out: OpResult[] = [];
+  for (const [i, g] of groups.entries()) {
+    if (i % 25 === 0) checkAbort(o.signal);
+    let bytes = r.files[paths[i]];
+    delete r.files[paths[i]];
+    if (o.producerCredit) {
+      const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+      doc.setProducer(PRODUCER);
+      doc.setCreator(CREATOR);
+      bytes = await doc.save({ useObjectStreams: false });
+    }
+    out.push({ bytes, name: `${base}-${label(g)}.pdf`, warnings: partWarnings([file], [op], [0]) });
+    o.onProgress?.(i + 1, groups.length);
+  }
+  return out;
 }
 
 function validate(files: InFile[], pages: PageSpec[]) {
@@ -136,7 +174,7 @@ async function addFileBookmarks(res: OpResult, files: InFile[], opened: Opened[]
       try {
         if (info.encrypted) throw new Error("encrypted");
         const sub = readOutlineItems(await PDFDocument.load(bytes, { updateMetadata: false }));
-        for (const it of sub.items) items.push({ title: it.title, page: it.page && it.page + offset, level: it.level + 1 });
+        for (const it of sub.items) items.push({ ...it, page: it.page && it.page + offset, level: it.level + 1 });
       } catch {
         lost.push(f.name);
       }
@@ -164,8 +202,7 @@ export async function merge(files: InFile[], o: OpOptions, e: Engines, mo: { boo
 }
 
 /** A file name from a bookmark title: no path or reserved characters, at most 80 long, never empty. */
-// eslint-disable-next-line no-control-regex -- control characters are exactly what a file name must not have
-export const titleName = (t: string) => t.replace(/[\\/:*?"<>|\x00-\x1f\x7f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80).replace(/[. ]+$/, "") || "Untitled";
+export const titleName = (t: string) => cut(t.replace(TURNS, "").replace(BAD_IN_NAMES, " ").replace(/\s+/g, " ").trim(), 80).replace(/[. ]+$/, "") || "Untitled";
 
 /** Top-level bookmarks with a page become parts: from their page to the page before the next one (0-based). Names are unique, case-insensitive. */
 export function bookmarkParts(items: BookmarkItem[], count: number): { name: string; pages: number[] }[] {
@@ -196,11 +233,9 @@ export async function split(file: InFile, mode: SplitMode, o: OpOptions, e: Engi
   const label = (g: number[]) => (g.length === 1 ? `page-${g[0] + 1}` : `pages-${g[0] + 1}-${g.at(-1)! + 1}`);
   const out: OpResult[] = [];
 
-  let groups: number[][] = [];
-  if (mode.kind === "ranges") groups = parseRanges(mode.ranges, count);
-  else if (mode.kind === "every") {
+  if (mode.kind === "every") {
     if (!Number.isInteger(mode.n) || mode.n < 1) throw new PdfError("unsupported", "Enter how many pages each file should have (1 or more) and try again.");
-    for (let i = 0; i < count; i += mode.n) groups.push(Array.from({ length: Math.min(mode.n, count - i) }, (_, k) => i + k));
+    return splitEvery(file, opened[0], Math.min(mode.n, count), base, label, o, e);
   }
   if (mode.kind === "bookmarks") {
     const p = await prepare(file, o, e);
@@ -212,7 +247,8 @@ export async function split(file: InFile, mode: SplitMode, o: OpOptions, e: Engi
     }
     return out;
   }
-  if (mode.kind !== "size") {
+  if (mode.kind === "ranges") {
+    const groups = parseRanges(mode.ranges, count);
     for (const [i, g] of groups.entries()) {
       out.push(await build([file], opened, spec(g), `${base}-${label(g)}.pdf`, o, e));
       o.onProgress?.(i + 1, groups.length);

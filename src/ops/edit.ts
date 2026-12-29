@@ -1,9 +1,9 @@
 // Edit PDF: text, white-out boxes, highlights, rectangles and lines drawn onto pages. Nothing already on the page is changed or removed
 // (a white-out only covers; use redact to remove). Positions are fractions of the page as the viewer shows it (after /Rotate and CropBox),
 // from its top left, like sign.ts, so rotated and cropped pages need no special case: each item is drawn in displayed units under one matrix.
-import { PDFDocument, PDFName, StandardFonts, type PDFImage } from "@cantoo/pdf-lib";
+import { PDFName, StandardFonts, type PDFImage } from "@cantoo/pdf-lib";
 import { safeName } from "./assemble";
-import { prepare } from "./common";
+import { loadPdf, prepare } from "./common";
 import { applyCredit } from "./metadata";
 import { checkAbort } from "./open";
 import { hex, toUser, view } from "./stamp";
@@ -24,7 +24,7 @@ const f = (n: number) => n.toFixed(4);
 
 export async function editPages(file: InFile, input: EditInput, o: OpOptions, e: Engines): Promise<OpResult> {
   const p = await prepare(file, o, e);
-  const doc = await PDFDocument.load(p.bytes, { updateMetadata: false });
+  const doc = await loadPdf(p.bytes);
   const pages = doc.getPages();
   if (!input.items.length) throw new PdfError("unsupported", "Nothing is added yet. Click a page to add some text or a shape, then save.", file.name);
   const font = await pickFont(doc, input.items.flatMap((it) => (it.kind === "text" ? [it.text] : [])));

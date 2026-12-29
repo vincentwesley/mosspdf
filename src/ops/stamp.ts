@@ -1,7 +1,7 @@
 // Page numbers and text watermarks. Text is drawn in Helvetica, or in Noto Sans when it has characters beyond WinAnsi (D20, ufont.ts),
 // positioned in the page as the viewer shows it: /Rotate and CropBox are honoured so the text is always upright.
 import { PDFArray, PDFDocument, PDFFont, PDFPage, PDFRef } from "@cantoo/pdf-lib";
-import { prepare, selectPages } from "./common";
+import { loadPdf, prepare, selectPages } from "./common";
 import { applyCredit } from "./metadata";
 import { checkAbort } from "./open";
 import { checkCovered, pickFont } from "./ufont";
@@ -112,7 +112,7 @@ function stampPage(doc: PDFDocument, page: PDFPage, font: PDFFont, s: Stamp) {
 async function run(file: InFile, pages: number[] | undefined, text: string, what: string, o: OpOptions, e: Engines, make: (doc: PDFDocument, n: number) => (k: number, i: number) => Stamp): Promise<OpResult> {
   const p = await prepare(file, o, e);
   const sel = selectPages(pages, p.info, file);
-  const doc = await PDFDocument.load(p.bytes, { updateMetadata: false });
+  const doc = await loadPdf(p.bytes);
   const font = await pickFont(doc, [text]);
   checkCovered(font, text, what);
   const stamp = make(doc, sel.length);

@@ -62,6 +62,7 @@ function resize(b: Uint8Array, size: number, used: number): Uint8Array<ArrayBuff
 
 // This qpdf-wasm build ignores `wasmBinary` and fetches "qpdf.wasm" itself (Node reads it from disk). In a worker we answer that
 // one fetch from memory, so nothing touches the network (the worker has connect-src 'none') and nothing is fetched after the seal.
+const ARGS = "/__args";
 const MEM_WASM = "/__qpdf-wasm-in-memory";
 const inWorker = typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== "undefined";
 
@@ -85,6 +86,11 @@ export function createQpdf(wasmBinary: Bytes): Qpdf {
     for (const [p, d] of Object.entries(inputs)) q.FS.writeFile(p, d, { Cb: true }); // Cb = canOwn (minified in qpdf-wasm 0.3.1, pinned): inputs are only read, so the virtual file borrows the caller's buffer instead of copying it
     // One big output: caught as it is written. Several (split): left to the virtual disk, as each is small.
     const caught = outputs.length === 1 ? catchOutput(q.FS, outputs[0], Object.values(inputs).reduce((n, d) => n + d.length, 0) + 65536) : undefined;
+    // The arguments are laid out on qpdf's small stack: thousands of them (two scans of 1,500 pages interleaved) overflow it, so a long list goes in as a file, one a line.
+    if (args.length > 200 || args.reduce((n, a) => n + a.length, 0) > 8000) {
+      q.FS.writeFile(ARGS, new TextEncoder().encode(args.join("\n")));
+      args = [`@${ARGS}`];
+    }
     let code: number;
     try {
       code = q.callMain(args);

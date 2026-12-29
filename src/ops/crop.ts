@@ -1,7 +1,6 @@
 // Crop: sets CropBox and TrimBox so the viewer shows less of each page. Margins are measured on the page as displayed (so /Rotate is
 // honoured) and the content outside stays in the file: this hides it, it does not remove it (Redact removes).
-import { PDFDocument } from "@cantoo/pdf-lib";
-import { prepare, selectPages } from "./common";
+import { loadPdf, prepare, selectPages } from "./common";
 import { applyCredit } from "./metadata";
 import { checkAbort } from "./open";
 import { toUser, view } from "./stamp";
@@ -25,7 +24,7 @@ export async function cropPages(file: InFile, opts: CropOptions, o: OpOptions, e
   if (m.every((n) => n === 0)) throw new PdfError("unsupported", "No margin is set, so nothing would be cut. Enter at least one margin.");
   const p = await prepare(file, o, e);
   const sel = selectPages(opts.pages, p.info, file);
-  const doc = await PDFDocument.load(p.bytes, { updateMetadata: false });
+  const doc = await loadPdf(p.bytes);
   const all = doc.getPages();
   for (const [k, i] of sel.entries()) {
     if (k % 25 === 0) checkAbort(o.signal);

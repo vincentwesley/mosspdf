@@ -2,7 +2,7 @@
 import { PDFDict, PDFDocument, PDFName, PDFNumber, PDFArray, PDFRawStream, PDFBool, type PDFContext } from "@cantoo/pdf-lib";
 import type { Jpeg } from "../engines/jpeg";
 import { safeName } from "./assemble";
-import { prepare } from "./common";
+import { loadPdf, prepare } from "./common";
 import { applyCredit } from "./metadata";
 import { checkAbort, classify } from "./open";
 import { PdfError, type Engines, type InFile, type OpOptions, type OpResult } from "./types";
@@ -163,7 +163,7 @@ export async function compress(file: InFile, opts: { level: CompressLevel }, o: 
   let bytes = p.bytes;
   // pdf-lib pass only when there is something to do in it (images, or the credit); a plain text file at "light" with the credit off skips the parse.
   if (opts.level !== "light" || o.producerCredit) {
-    const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+    const doc = await loadPdf(bytes);
     if (opts.level !== "light") await recompressImages(doc, opts.level, o, e.jpeg);
     if (o.producerCredit) applyCredit(doc);
     checkAbort(o.signal);

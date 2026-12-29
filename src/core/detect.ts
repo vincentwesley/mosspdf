@@ -58,6 +58,10 @@ function all(re: RegExp, s: string, kind: Kind, pick?: (m: RegExpExecArray) => {
 export interface Detect { nric: boolean; phone: boolean; email: boolean; address: boolean; postal: boolean }
 export const ALL_DETECT: Detect = { nric: true, phone: true, email: true, address: true, postal: true };
 
+/** Word processors type these for you: a curly quote, a hyphen or a space that doesn't break. To someone searching they are the plain ones. One character each, so places don't move. */
+const PLAIN: Record<string, string> = { "\u2018": "'", "\u2019": "'", "\u02bc": "'", "\u201c": '"', "\u201d": '"', "\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-", "\u2212": "-", "\u00a0": " ", "\u2007": " ", "\u2009": " ", "\u202f": " " };
+const plain = (c: string) => PLAIN[c] ?? c;
+
 /** `s` with every line break read as a space and a hyphen at a line end joined to the next line ("Pe-\nreira" -> "Pereira"), so a match can
  *  run over a wrapped line. `map[i]` is the index in `s` of flat character i. */
 function flatten(s: string): { flat: string; map: number[] } {
@@ -65,7 +69,7 @@ function flatten(s: string): { flat: string; map: number[] } {
   const map: number[] = [];
   for (let i = 0; i < s.length; i++) {
     if (s[i] === "-" && s[i + 1] === "\n" && /\p{L}/u.test(s[i - 1] ?? "") && /\p{L}/u.test(s[i + 2] ?? "")) { i++; continue; }
-    flat += s[i] === "\n" ? " " : s[i];
+    flat += s[i] === "\n" ? " " : plain(s[i]);
     map.push(i);
   }
   return { flat, map };
@@ -108,7 +112,7 @@ export const escRe = (q: string) => q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export function findText(s: string, q: string, whole: boolean): Hit[] {
   q = q.trim();
   if (!q) return [];
-  const esc = escRe(q).replace(/\s+/g, "\\s+");
+  const esc = escRe(q.replace(/[^\x20-\x7e]/g, plain)).replace(/\s+/g, "\\s+");
   const re = new RegExp(whole ? String.raw`(?<![\p{L}\p{N}_])${esc}(?![\p{L}\p{N}_])` : esc, "giu");
   const { flat, map } = flatten(s);
   return unflatten(all(re, flat, "search"), s, map);
