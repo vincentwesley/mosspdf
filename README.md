@@ -4,13 +4,13 @@ Free, private PDF tools that run entirely in your browser. Files never leave you
 
 **Live:** https://mosspdf.pages.dev (installable, works offline after the first visit) · **Stage:** in use, and still growing
 
-![MossPDF home: 30 tools and 4 workflows grouped by task](docs/media/home-1280.png)
+![MossPDF home: 31 tools and 4 workflows grouped by task](docs/media/home-1280.png)
 
 ## Tools
 
-30 tools and 4 workflows in 6 groups. Every tool also has its own page with a short how-to (for example [/tools/merge/](https://mosspdf.pages.dev/tools/merge/)), and there is a [help page](https://mosspdf.pages.dev/help/).
+31 tools and 4 workflows in 6 groups. Every tool also has its own page with a short how-to (for example [/tools/merge/](https://mosspdf.pages.dev/tools/merge/)), and there is a [help page](https://mosspdf.pages.dev/help/).
 
-- **Pages and files:** merge (with a page grid across files), split (by ranges, every N pages, size or bookmarks), Pages (reorder, rotate, delete, keep selected, insert blank pages, find blank pages), pages per sheet and booklets
+- **Pages and files:** merge (with a page grid across files), split (by ranges, every N pages, size or bookmarks), Pages (reorder, rotate, delete, keep selected, insert blank pages, find blank pages), pages per sheet and booklets, search many PDFs (a word or phrase across a whole folder, with the page of every place)
 - **Convert:** document to PDF (Word files, HTML pages, Markdown, text and EPUB ebooks become PDFs with real text, links and bookmarks), scan to PDF (photograph paper pages: their edges are found, the pages straightened and cleaned up), images to PDF (JPG, PNG, WebP, HEIC where the browser opens it), Convert PDF to Word, Excel or CSV, PowerPoint, Markdown, text or images, extract images
 - **Edit:** read and annotate (find words, contents list, highlight, underline or strike through text, notes and pen drawing, saved as real PDF comments other apps can edit), edit PDF (change the words that are there, line by line, in the file's own font where it has the letters; add text, pictures, white-out, highlight and shapes; undo), page numbers and headers, watermark, crop, bookmarks, metadata
 - **Fill and sign:** fill forms (printed ones with no fields too: MossPDF finds the lines and boxes), create fillable forms, sign (draw, type or upload; initials, date and text; optionally kept on this device; a visual signature, not a certified one), flatten

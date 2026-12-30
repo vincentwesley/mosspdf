@@ -382,3 +382,13 @@ Symptom: a `worker-src` CSP violation on page load in Firefox, seen twice in a f
 - **Not tried:** PDFs from Word itself, InDesign or Acrobat (no such files here).
 - **Found on the way:** taking a file away while its pages were still opening left an error in the console (`ui/pageview.ts`).
 - **Budgets:** JS 3350 to 3385 KB (3,381), CSS 89 to 91 KB (90.1); boot JS unchanged.
+
+## D56. Search a whole folder of PDFs (2026-12-31, Inbox 434)
+- **What:** a tool of its own, "Search many PDFs". It never changes a file, so it keeps its own list and doesn't touch the working file.
+- **Which browsers:** the idea was Chrome and Edge only, because of their folder dialog. The older folder field (`webkitdirectory`) works in Firefox and Safari as well, and so does dropping a folder, so every desktop browser gets it. That field's dialog may say "upload", so the page says that nothing leaves the device. Phones only get "Choose files".
+- **Reading:** one file at a time, never more than one open; only the words are kept (in memory, gone with the tab), not the files. 300 files with 6,000 pages took 25 seconds here and about 70 MB. Stop and "Go on reading" work in the middle of a file.
+- **Searching:** `findText` from Redact and Read, so all three agree on what counts (line ends, hyphens, curly quotes, whole words). Slices of 12 ms, so typing stays smooth: about half a second for 6,000 pages, no pause longer than 30 ms.
+- **Opening a place:** the file goes to Read with the words and the place (`core/jump.ts`). They are not in the address, or the words would stay in the browser's history. The next one opened from here takes its place unless it was changed. Back shows the results as they were, without reading again.
+- **Limits:** 200 places kept per file (all are counted), 800 MB per file, 120 million letters in all, 20,000 files looked at. Hidden files and a Mac's `__MACOSX` copies are left out.
+- **The table** is a CSV with a leading `'` where a cell could run as a formula (`buildCsv`).
+- **Budgets:** JS 3385 to 3395 KB (3,393), CSS 91 to 92 KB (91.5); boot JS unchanged.

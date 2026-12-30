@@ -9,9 +9,11 @@ type Chooser = (accept: string | undefined, take: FilesHandler, fallback: () => 
 let chooser: Chooser | undefined;
 /** The tools chunk (loaded before the seal) brings the file-handle picker (ui/pickfiles.ts). */
 export const setChooser = (c: Chooser) => { chooser = c; };
+/** A tool that takes whole folders (Search many PDFs) sets this while it is open; the entries have to be asked for during the drop. */
+let folders: ((entries: FileSystemEntry[]) => void) | undefined;
+export const setFolderDrop = (f: typeof folders) => { folders = f; };
 /** Hands files to the current view as if they were dropped (the camera buttons). */
 export const intakeFiles: FilesHandler = (files) => handler(files);
-
 
 const hasFiles = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].includes("Files");
 
@@ -21,6 +23,8 @@ export function initGlobalIntake(): void {
     if (!hasFiles(e)) return;
     e.preventDefault();
     document.body.classList.remove("is-dropping");
+    const entries = folders ? [...(e.dataTransfer?.items ?? [])].map((i) => i.webkitGetAsEntry()).filter((x): x is FileSystemEntry => !!x) : [];
+    if (entries.length) { folders!(entries); return; }
     const files = [...(e.dataTransfer?.files ?? [])];
     if (!files.length) return;
     // Chromium: keep each dropped file's handle for "Save to <name>" (D44). It has to be asked during the event.

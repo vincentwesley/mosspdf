@@ -58,6 +58,12 @@ test("read, scan, document to PDF, Bates numbers, signatures and translate all w
     const out = await save(page);
     expect((await readPdf(out.bytes))[0].text).toContain("Привет");
   });
+  await test.step("Search many PDFs", async () => {
+    await go(page, "/find");
+    await page.getByTestId("fd-input").setInputFiles(pdf("plain-3p"));
+    await page.getByTestId("fd-q").fill("page");
+    await expect(page.getByTestId("fd-hit").first()).toBeVisible();
+  });
   await test.step("Scan to PDF", async () => {
     await go(page, "/scan");
     const url = await page.evaluate(() => {

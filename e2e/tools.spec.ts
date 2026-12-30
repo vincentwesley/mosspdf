@@ -154,6 +154,7 @@ test.describe("tools", () => {
     await expect(page.getByTestId("tip-merge")).toHaveAttribute("href", "#/merge");
     await toast.getByTestId("toast-action").click();
     await expect(page.getByTestId("bench-name")).toHaveText("plain-3p.pdf");
+    await expect(toast).toHaveCount(0); // it fades for a moment, and the next one must be the only one
     await add(page, "rotated");
     await page.getByTestId("toast-close").click();
     await expect(page.getByTestId("toast")).toHaveCount(0);

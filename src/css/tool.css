@@ -491,3 +491,26 @@ body:has(.is-desk) .top { padding-block: var(--s1); }
 .dtp-sum { margin: 0; padding: var(--s2) var(--s3); border-left: 4px solid var(--accent); background: var(--bg-elev); overflow-wrap: anywhere; }
 .dtp-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
 .dtp-paste { width: 100%; font-family: var(--font-mono); font-size: 0.9rem; resize: vertical; }
+
+/* ---- search many PDFs ---- */
+.fd { display: grid; gap: var(--s3); min-width: 0; }
+.fd p, .fd h3, .fd ul { margin: 0; padding: 0; }
+.fd__pick, .fd__state, .fd__q { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.fd__count { overflow-wrap: anywhere; min-width: 0; }
+.fd__body { display: grid; gap: var(--s3); min-width: 0; }
+.fd__q { align-items: end; }
+.fd__q > :first-child { flex: 1 1 14rem; margin: 0; }
+.fd__said { font-weight: 600; min-height: 1.5em; }
+.fd__list, .fd__list ul { list-style: none; display: grid; gap: var(--s4); min-width: 0; }
+.fd__list ul { gap: 0; border-block-start: 1px solid var(--border-soft); }
+.fd__name { font: 600 1rem/1.4 var(--font-body); overflow-wrap: anywhere; margin-block-end: var(--s1) !important; }
+.fd__dir, .fd__n { font-weight: 400; color: var(--fg-muted); }
+.fd__hit { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: var(--s2); width: 100%; min-height: 44px; align-items: baseline; padding: var(--s2); border: 0; border-block-end: 1px solid var(--border-soft); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.fd__hit:hover { background: var(--bg-elev); }
+.fd__pg { color: var(--accent); white-space: nowrap; }
+.fd__txt { overflow-wrap: anywhere; }
+.fd mark { background: var(--accent); color: var(--accent-fg); padding-inline: 2px; }
+.fd__probs summary { cursor: pointer; padding-block: 10px; }
+.fd__probs h3 { font: 600 0.95rem/1.4 var(--font-body); }
+.fd__probs ul { padding-inline-start: 1.25rem; overflow-wrap: anywhere; color: var(--fg-muted); margin-block-end: var(--s2); }
+@media (max-width: 30rem) { .fd__hit { grid-template-columns: minmax(0, 1fr); gap: 0; } }
