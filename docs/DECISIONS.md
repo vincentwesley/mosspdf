@@ -354,3 +354,12 @@ Symptom: a `worker-src` CSP violation on page load in Firefox, seen twice in a f
 - **No sample** for Check signatures: a signed file needs a certificate, and a made-up one would only teach people to trust the wrong thing. Document to PDF and My workflows have no drop zone.
 - **The letterhead has a white edge** on purpose: with a coloured band to the edge, Scan to PDF took the band for the desk.
 - **Budgets:** JS 3330 to 3340 KB (3,336.6). The home page's own sample moved out of the first load, which is 0.5 KB smaller (15.3 of 17).
+
+## D53. Fill in a form that has no form fields (2026-12-31, Inbox 432)
+- **Why:** most forms people are sent are flat: Word saved as PDF, or a scan. Fill forms said "no form fields" and sent them to Sign, one text box at a time.
+- **How:** each page is drawn at 150 dpi and read as a picture (`src/core/formfind.ts`), so vector lines, underscores, dots and scans all go through one path. No library, no model, about 0.1 s a page. Names come from the page's own words: beside, inside, above or below a place. A scan has no words, so its places are "Field 1", "Field 2".
+- **It guesses, and leans towards leaving a place out.** A table row with something printed at its right end, a rule across the whole page and the line under a heading are not places. The tests hold a letter, a bank statement and a scan of it to zero places.
+- **Saved as real fields with no look of their own** (no border, no white background: the form has its lines already), all of them, so the file can be finished later. Flattened, only the answers go in.
+- **Signature lines are left to Sign.** At most 40 pages and 400 places are looked for, and the hint says when pages were left out.
+- **Not found:** white boxes on a coloured background with no outline, and round tick boxes. Edit PDF covers those.
+- **Budgets:** JS 3340 to 3350 KB (3,345.8), boot JS unchanged.

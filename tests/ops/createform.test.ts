@@ -1,6 +1,6 @@
 import { PDFDocument, PDFCheckBox, PDFDropdown, PDFTextField } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
-import { createForm, readForm, type NewField } from "../../src/ops";
+import { createForm, fillBlanks, readForm, type NewField } from "../../src/ops";
 import { corpus, engines, opts } from "../helpers/env";
 import { qpdfCheck } from "../helpers/qpdf";
 
@@ -83,4 +83,35 @@ describe("createForm", () => {
     await expect(createForm(corpus("forms-2p"), { fields: [f({ name: (await readForm(corpus("forms-2p"), {}, engines)).fields[0].name })] }, opts(), engines)).rejects.toMatchObject({ message: expect.stringContaining("share the name") });
     await expect(createForm(corpus("risk-xfa"), { fields: [f({})] }, opts(), engines)).rejects.toMatchObject({ message: expect.stringContaining("XFA") });
   });
+});
+
+describe("fillBlanks", () => {
+  const fields: NewField[] = [
+    { kind: "text", name: "Name", page: 0, ...box, size: 11 },
+    { kind: "text", name: "Number", page: 0, x: 0.1, y: 0.3, w: 0.4, h: 0.03, cells: 8 },
+    { kind: "checkbox", name: "Yearly", page: 0, x: 0.1, y: 0.4, w: 0.02, h: 0.014 },
+    { kind: "multiline", name: "Remarks", page: 1, ...box },
+  ];
+  const go = (values: Record<string, string | boolean>, flatten = false) => fillBlanks(corpus("plain-3p"), { fields, values, flatten }, opts(), engines);
+
+  it("saves the answers, and keeps the empty places for later without drawing anything over the page", async () => {
+    const r = await go({ Name: "Mira", Number: "20261231", Yearly: true });
+    qpdfCheck(r.bytes);
+    expect(r.name).toBe("plain-3p-filled.pdf");
+    const info = await readForm(inf(r), opts(), engines);
+    expect(info.fields.map((f) => [f.name, f.value])).toEqual([["Name", "Mira"], ["Number", "20261231"], ["Yearly", true], ["Remarks", ""]]);
+    const form = (await PDFDocument.load(r.bytes)).getForm();
+    expect(form.getTextField("Number").isCombed()).toBe(true);
+    expect(form.getTextField("Number").getMaxLength()).toBe(8);
+    for (const f of form.getFields()) for (const w of f.acroField.getWidgets()) {
+      expect(w.getAppearanceCharacteristics()?.getBackgroundColor()).toBeUndefined(); // white would hide the printed line or box
+      expect(w.getAppearanceCharacteristics()?.getBorderColor()).toBeUndefined();
+    }
+  });
+  it("flattened, only the answers go in", async () => {
+    const r = await go({ Name: "Mira", Number: "", Yearly: false }, true);
+    qpdfCheck(r.bytes);
+    expect((await readForm(inf(r), opts(), engines)).fields).toEqual([]);
+  });
+  it("says so when nothing is filled in", async () => { await expect(go({ Name: "", Yearly: false })).rejects.toThrow(/Nothing is filled in yet/); });
 });
