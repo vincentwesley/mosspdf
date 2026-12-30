@@ -20,7 +20,7 @@ for (const theme of ["dark", "light"] as Theme[]) {
     await setTheme(page, theme);
     await expect(page.locator(".cat__group h2")).toHaveText(GROUPS);
     expect(VISIBLE.length).toBeGreaterThanOrEqual(25);
-    for (const id of VISIBLE) await expect(page.getByTestId(`tile-${id}`)).toHaveAttribute("href", `#/${id}`);
+    for (const id of VISIBLE) await expect(page.getByTestId(`tile-${id}`).or(page.getByTestId(`pop-${id}`)), "once: as a card or in the list").toHaveAttribute("href", `#/${id}`);
     for (const id of HIDDEN) await expect(page.getByTestId(`tile-${id}`)).toHaveCount(0);
     await checkA11y(page, `home map ${theme}`);
   });
