@@ -46,6 +46,10 @@ test("phone: Options is a sheet over the page; a tap that needs something from i
   await open(page, "edit");
   const side = page.locator(".sg-side"), btn = page.getByTestId("desk-options");
   await expect(side).not.toBeInViewport();
+  await btn.click();
+  await page.getByTestId("ed-kind-text").check();
+  await btn.click();
+  await expect(side).not.toBeInViewport();
   await page.getByTestId("pv-overlay").first().click({ position: { x: 100, y: 150 } }); // no text typed yet
   await expect(page.getByTestId("ed-msg")).toHaveText("Type the text to add first.");
   await expect(side).toBeInViewport();

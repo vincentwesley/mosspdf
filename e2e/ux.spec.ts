@@ -168,6 +168,7 @@ test.describe("contrast themes", () => {
     await loadApp(page, "/#/edit");
     await add(page, corpus("plain-3p"));
     await readyRows(page, 1);
+    await page.getByTestId("ed-kind-text").check();
     await page.getByLabel("Text to add").fill("Hello there");
     await page.getByTestId("pv-overlay").first().click({ position: { x: 60, y: 160 } });
     await expect(page.locator(".sg-item__text").first()).toHaveCSS("color", "rgb(0, 0, 0)");

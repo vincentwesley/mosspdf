@@ -1,6 +1,7 @@
-// Edit PDF: add text, white-out boxes, highlights, rectangles and lines to the pages (sign.ts machinery: page viewer, click to place,
-// drag to move, drag the corner or +/- to resize, arrows nudge, Delete removes). Nothing already on the page is changed or removed (D27).
+// Edit PDF: change the words that are there (ui/textlines.ts, D55), and add text, white-out boxes, highlights, rectangles and lines to the pages
+// (sign.ts machinery: page viewer, click to place, drag to move, drag the corner or +/- to resize, arrows nudge, Delete removes; D27).
 import type { EditInput, EditItem } from "../ops/edit";
+import type { Keep, PageText, TextEdit } from "../ops/retext";
 import type { OpResult } from "../ops/types";
 import type { Rect } from "../core/textpos";
 import { badChars, WIN_ANSI, ZH_HINT, zhWouldHelp } from "../core/winansi";
@@ -10,15 +11,17 @@ import { checkField, cjkNote, numberField, radioGroup, textField } from "../ui/f
 import { formInfo, SIGNED_WARNING } from "../ui/formstate";
 import { pageView, type Slot } from "../ui/pageview";
 import { toPng } from "../ui/sigmaker";
+import { textLines, type Change } from "../ui/textlines";
 import { baselineRatio } from "./sign";
 import type { Ctx, ToolDef } from "./types";
 
-type Kind = "text" | "image" | "whiteout" | "highlight" | "rect" | "line";
-const NAMES: Record<Kind, string> = { text: "Text", image: "Picture", whiteout: "White-out", highlight: "Highlight", rect: "Rectangle", line: "Line" };
+type Kind = "change" | "text" | "image" | "whiteout" | "highlight" | "rect" | "line";
+const NAMES: Record<Kind, string> = { change: "Change text", text: "Text", image: "Picture", whiteout: "White-out", highlight: "Highlight", rect: "Rectangle", line: "Line" };
 const COLOURS: Record<string, string> = { black: "#000000", blue: "#1a3a8a", red: "#c62828", white: "#ffffff" };
 /** Default box size (fractions of the page) for each shape. A line lower than FLAT is level; taller, it runs corner to corner. */
 const SIZES: Record<string, [number, number]> = { whiteout: [0.3, 0.04], highlight: [0.3, 0.025], rect: [0.25, 0.1], line: [0.3, 0.01] };
 const FLAT = 0.012;
+const LARGE = 60 * 1024 * 1024; // bytes: lines of such a file are only read when asked for
 const PIC_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const PIC_MAX = 15 * 1024 * 1024; // bytes
 const PIC_SIDE = 2400; // px, longest side kept
@@ -34,6 +37,8 @@ interface Item {
   r: Rect; // top-left and size as fractions of the shown page (text: only x and y count)
   size: number; // text: pt
   text?: string;
+  /** change: which line, what it said, and which end stays. */
+  line?: { n: number; was: string; keep: Keep };
   bold?: boolean;
   pic?: Pic;
   color: string;
@@ -43,14 +48,17 @@ interface Item {
 }
 
 let nextId = 1;
+const CHANGE_HELP = "Click a line on the page to change its words. It keeps its place, size and colour.";
+const asEdit = (it: Item): TextEdit => ({ page: it.page, line: it.line!.n, was: it.line!.was, text: it.text!, keep: it.line!.keep });
 
 const ui = (ctx: Ctx) => ctx.local(() => {
   const s = {
     fileId: undefined as number | undefined,
+    chosen: false, // what to do was picked by hand for this file
     signed: false,
     items: [] as Item[],
     els: new Map<number, HTMLElement>(),
-    kind: radioGroup({ name: "ed-kind", legend: "What to add", value: "text", testid: (v) => `ed-kind-${v}`, onChange: () => ctx.refresh(), options: (Object.keys(NAMES) as Kind[]).map((k) => [k, NAMES[k]]) }),
+    kind: radioGroup({ name: "ed-kind", legend: "What to do", value: "change", testid: (v) => `ed-kind-${v}`, onChange: () => { s.chosen = true; ctx.refresh(); }, options: (Object.keys(NAMES) as Kind[]).map((k) => [k, k === "text" ? "Add text" : NAMES[k]]) }),
     text: textField({ id: "ed-text", label: "Text to add", testid: "ed-text", msgTestId: "ed-text-msg", reserve: true, onInput: () => ctx.refresh() }),
     size: numberField({ id: "ed-size", label: "Text size", value: 14, min: 6, max: 200, step: 1, testid: "ed-size" }),
     bold: checkField({ id: "ed-bold", label: "Bold", testid: "ed-bold", onChange: () => ctx.refresh() }),
@@ -70,19 +78,30 @@ const ui = (ctx: Ctx) => ctx.local(() => {
     list: h("ul", { class: "sg-list", attrs: { role: "list", "data-testid": "ed-list" } }),
     hint: h("p", { class: "hs-banner hs-banner--info", attrs: { role: "status", "data-testid": "edit-hint" } }),
     cover: h("p", { class: "hs-banner hs-banner--info", attrs: { role: "note", "data-testid": "ed-cover" } }, "White-out only covers what is under it. The words are still in the file and can be copied. To remove them for good, use ", h("a", { href: "#/redact", text: "Redact" }), "."),
-    pv: pageView({ onSlot: (slot) => paint(slot) }),
+    pv: pageView({ onSlot: (slot): void => { paint(slot); s.lines.add(slot); } }),
+    lines: textLines({
+      read: (page) => ctx.call<PageText>("textPage", { file: ctx.input(ctx.file!), page }),
+      draw: (single, edits, seen) => ctx.call("retextPreview", { single, edits, seen }),
+      show: (page, doc): Promise<void> => s.pv.swap(page, doc),
+      get: (page): TextEdit[] => s.items.filter((it) => it.kind === "change" && it.page === page).map(asEdit),
+      set: setChange,
+      ready: (page): void => { if (s.pv.slots[page]) void s.pv.ensure(page).catch(() => undefined); },
+      onRead,
+    }),
+    changeHelp: h("p", { class: "sg-help", attrs: { role: "status", "data-testid": "ed-change-help" } }),
     root: h("div", { class: "sign ed" }),
+    placeStep: undefined as HTMLElement | undefined,
   };
   const step = (n: number, title: string, ...kids: HTMLElement[]) => h("section", { class: "sg-step" }, h("h3", { text: `${n}. ${title}` }), ...kids);
   const picField = h("div", { class: "field" }, h("label", { text: "Picture (JPG, PNG or WebP)", attrs: { for: "ed-pic" } }), s.picFile, s.picMsg);
-  const placed = h("section", { class: "sg-placed", attrs: { "aria-labelledby": "ed-placed-h" } }, h("h3", { id: "ed-placed-h", text: "Added items" }),
+  const placed = h("section", { class: "sg-placed", attrs: { "aria-labelledby": "ed-placed-h" } }, h("h3", { id: "ed-placed-h", text: "Changes" }),
     h("div", { class: "sg-where" }, s.undoBtn, s.redoBtn), s.list);
   s.root.append(
     s.hint,
     h("div", { class: "sg-layout" },
       h("div", { class: "sg-side" },
-        step(1, "Choose what to add", s.kind.el, s.text.el, s.size.el, s.bold.el, s.boldHint, picField, s.colour.el, s.stroke.el, s.cover),
-        step(2, "Place it",
+        step(1, "Choose what to do", s.kind.el, s.changeHelp, s.text.el, s.size.el, s.bold.el, s.boldHint, picField, s.colour.el, s.stroke.el, s.cover),
+        s.placeStep = step(2, "Place it",
           h("p", { class: "sg-help", text: "Click or tap a page to place it there. Drag to move, drag the corner or press + and - to resize, arrow keys nudge (Shift for bigger steps), Delete removes." }),
           h("div", { class: "sg-where" }, s.pageNo.el, s.place), s.msg),
         placed),
@@ -102,7 +121,26 @@ const ui = (ctx: Ctx) => ctx.local(() => {
     e.preventDefault();
   };
   document.addEventListener("keydown", keys);
-  return Object.assign(s, { add, renderList, begin, reset, updateUndo, stop: () => document.removeEventListener("keydown", keys) });
+  return Object.assign(s, { add, renderList, begin, reset, updateUndo, stop: () => { document.removeEventListener("keydown", keys); s.lines.destroy(); } });
+
+  // ---- changed lines: items like the others, with no box of their own on the page ----
+
+  function setChange(c: Change): void {
+    const i = s.items.findIndex((it) => it.kind === "change" && it.page === c.page && it.line!.n === c.line);
+    if (c.text === c.was.trim()) { if (i < 0) return; s.items.splice(i, 1); } else {
+      const it: Item = { id: nextId++, kind: "change", page: c.page, r: { x: 0, y: 0, w: 0, h: 0 }, size: 0, text: c.text, line: { n: c.line, was: c.was, keep: c.keep }, color: "", stroke: 0, flip: false, pw: 1, ph: 1 };
+      if (i < 0) s.items.push(it); else s.items[i] = it;
+    }
+    changed();
+    renderList();
+    ctx.refresh();
+  }
+  /** A page's lines are known. A scan has none: adding is all that is left, so that is offered unless something was picked by hand. */
+  function onRead(page: number, lines: number, hidden: number): void {
+    const p = `Page ${page + 1}`;
+    s.changeHelp.textContent = lines ? CHANGE_HELP : hidden ? `${p} is a picture with hidden search text, so its words can't be changed. Cover them with White-out and add your own.` : `${p} has no text to change. It may be a picture: cover words with White-out and add your own.`;
+    if (!lines && !page && !s.chosen && !s.items.length && s.kind.value() === "change") { s.kind.set("text"); ctx.refresh(); }
+  }
 
   // ---- undo / redo: snapshots of the items array. `base` is the state after the last change, so the first change of a gesture can push it. ----
 
@@ -125,9 +163,10 @@ const ui = (ctx: Ctx) => ctx.local(() => {
     s.els.clear();
     s.items.splice(0, s.items.length, ...target.map((it) => ({ ...it, r: { ...it.r } })));
     s.pv.slots.forEach(paint);
+    s.lines.sync();
     base = snap(); last = 0;
     renderList(); updateUndo();
-    announce(`${dir < 0 ? "Undone" : "Redone"}. ${s.items.length} item${s.items.length === 1 ? "" : "s"} added.`);
+    announce(`${dir < 0 ? "Undone" : "Redone"}. ${s.items.length} change${s.items.length === 1 ? "" : "s"}.`);
     ctx.refresh();
   }
 
@@ -155,7 +194,7 @@ const ui = (ctx: Ctx) => ctx.local(() => {
     ctx.refresh();
   }
 
-  function label(it: Item) { return `${NAMES[it.kind]}${it.text ? `: ${it.text}` : ""}, page ${it.page + 1}`; }
+  function label(it: Item) { return it.kind === "change" ? `${it.text ? `"${it.line!.was.trim()}" is now "${it.text}"` : `"${it.line!.was.trim()}" removed`}, page ${it.page + 1}` : `${NAMES[it.kind]}${it.text ? `: ${it.text}` : ""}, page ${it.page + 1}`; }
   function describe(it: Item) { return `${NAMES[it.kind]} on page ${it.page + 1}. Arrow keys move it, plus and minus resize it, Delete removes it.`; }
 
   function layout(it: Item, el: HTMLElement): void {
@@ -176,7 +215,7 @@ const ui = (ctx: Ctx) => ctx.local(() => {
   }
 
   function paint(slot: Slot): void {
-    for (const it of s.items) if (it.page === slot.index && !s.els.has(it.id) && slot.vp) mount(it, slot);
+    for (const it of s.items) if (it.kind !== "change" && it.page === slot.index && !s.els.has(it.id) && slot.vp) mount(it, slot);
   }
   function mount(it: Item, slot: Slot): void {
     const el = h("div", { class: `sg-item ed-${it.kind}`, attrs: { tabindex: 0, role: "group", "aria-label": describe(it), "data-testid": "sg-item", "data-kind": it.kind } });
@@ -261,8 +300,9 @@ const ui = (ctx: Ctx) => ctx.local(() => {
     s.els.delete(it.id);
     changed(true);
     renderList();
-    announce(`${NAMES[it.kind]} removed.`);
-    s.place.focus();
+    if (it.kind === "change") s.lines.sync();
+    announce(it.kind === "change" ? "The line is back as it was." : `${NAMES[it.kind]} removed.`);
+    (s.placeStep!.hidden ? s.list.querySelector<HTMLElement>("button") ?? s.kind.el.querySelector<HTMLElement>(":checked") : s.place)?.focus();
     ctx.refresh();
   }
 
@@ -270,7 +310,7 @@ const ui = (ctx: Ctx) => ctx.local(() => {
     s.list.replaceChildren(...s.items.map((it, k) => h("li", { class: "sg-row", attrs: { "data-testid": "ed-row" } },
       h("span", { class: "sg-row__what", text: label(it) }),
       it.kind === "line" && h("button", { class: "hs-btn hs-btn--secondary", type: "button", text: "Flip", attrs: { "aria-label": `Flip line ${k + 1} (page ${it.page + 1})` }, on: { click: () => { it.flip = !it.flip; changed(true); const el = s.els.get(it.id); if (el) layout(it, el); } } }),
-      h("button", { class: "hs-btn hs-btn--secondary", type: "button", text: "Remove", attrs: { "aria-label": `Remove ${NAMES[it.kind].toLowerCase()} ${k + 1} (page ${it.page + 1})`, "data-testid": "ed-row-remove" }, on: { click: () => remove(it) } }))));
+      h("button", { class: "hs-btn hs-btn--secondary", type: "button", text: it.kind === "change" ? "Put back" : "Remove", attrs: { "aria-label": it.kind === "change" ? `Put back "${it.line!.was.trim()}" (page ${it.page + 1})` : `Remove ${NAMES[it.kind].toLowerCase()} ${k + 1} (page ${it.page + 1})`, "data-testid": "ed-row-remove" }, on: { click: () => remove(it) } }))));
   }
 
   /** Puts the chosen thing on `slot` at (cx, cy), fractions of the page. Says why when it can't. */
@@ -279,6 +319,7 @@ const ui = (ctx: Ctx) => ctx.local(() => {
     s.msg.textContent = "";
     if (!vp) return;
     const kind = s.kind.value() as Kind;
+    if (kind === "change") { s.lines.close(); return; }
     const it: Item = { id: nextId++, kind, page: slot.index, r: { x: 0, y: 0, w: 0, h: 0 }, size: 14, color: COLOURS[s.colour.value()], stroke: Number(s.stroke.value()), flip: false, pw: vp.width, ph: vp.height };
     if (kind === "text") {
       const text = s.text.input.value.trim();
@@ -323,9 +364,9 @@ const ui = (ctx: Ctx) => ctx.local(() => {
 
 export const edit: ToolDef = {
   id: "edit", title: "Edit PDF", heading: "Edit a PDF", group: "Edit",
-  blurb: "Add text, highlights and shapes.",
-  lede: "Click a page to add text, a highlight, a rectangle or a line. White-out covers what is under it, but does not remove it.",
-  how: "Add a PDF, click a page to add text or shapes, then save the edited copy.",
+  blurb: "Change the text, add more, highlight.",
+  lede: "Click a line of text to change it, or add text, a highlight, a picture, a rectangle or a line of your own.",
+  how: "Add a PDF, click a line to change it or a page to add something, then save the edited copy.",
   accepts: "pdf",
   next: ["sign", "compress", "password", "page-numbers"],
   options(ctx) {
@@ -347,6 +388,10 @@ export const edit: ToolDef = {
       u.items.length = 0;
       u.els.clear();
       u.reset();
+      u.lines.reset();
+      u.chosen = false;
+      u.changeHelp.textContent = CHANGE_HELP;
+      if (f && f.bytes.length > LARGE && u.kind.value() === "change") u.kind.set("text");
       u.renderList();
       u.msg.textContent = "";
       u.pv.setFile(f);
@@ -358,13 +403,17 @@ export const edit: ToolDef = {
     u.hint.textContent = "Add a PDF above to start.";
     const k = u.kind.value() as Kind;
     u.root.querySelectorAll<HTMLElement>(".sg-side, .vw").forEach((e) => (e.hidden = !f));
+    u.lines.mode(!!f && k === "change");
+    u.root.classList.toggle("is-change", k === "change");
+    u.changeHelp.hidden = k !== "change";
+    u.placeStep!.hidden = k === "change";
     u.text.el.hidden = u.size.el.hidden = u.bold.el.hidden = k !== "text";
     u.picFile.parentElement!.hidden = k !== "image";
     const noBold = [...u.text.input.value].some((c) => !WIN_ANSI.test(c));
     u.bold.input.disabled = noBold;
     u.boldHint.hidden = k !== "text" || !noBold;
     u.boldHint.textContent = noBold ? "Bold is only for Latin text. Greek, Cyrillic and Chinese use a font with no bold." : "";
-    u.colour.el.hidden = k === "whiteout" || k === "highlight";
+    u.colour.el.hidden = k === "change" || k === "whiteout" || k === "highlight";
     u.stroke.el.hidden = k !== "rect" && k !== "line";
     u.cover.hidden = k !== "whiteout" && !u.items.some((it) => it.kind === "whiteout");
     const bad = badChars(u.text.input.value);
@@ -373,13 +422,16 @@ export const edit: ToolDef = {
   },
   warnings(ctx) { return ui(ctx).signed ? [SIGNED_WARNING] : []; },
   ready(ctx) { return !!ctx.file && ui(ctx).items.length > 0; },
-  whyDisabled: (ctx) => (ctx.file ? "Click a page to add something first." : "Add a PDF first."),
+  whyDisabled: (ctx) => (ctx.file ? "Change a line or add something first." : "Add a PDF first."),
   primaryLabel: () => "Save edited copy",
   destroy(ctx) { const u = ui(ctx); u.stop(); u.pv.destroy(); },
   async run(ctx) {
     const u = ui(ctx);
     const pics: Pic[] = [];
-    const items: EditItem[] = u.items.map((it): EditItem => {
+    const edits: TextEdit[] = u.items.filter((it) => it.kind === "change").map(asEdit);
+    const o = { producerCredit: ctx.producerCredit };
+    const words = edits.length ? await ctx.call<OpResult>("retext", { file: ctx.input(ctx.file!), edits, seen: u.lines.seen(), o }) : undefined;
+    const items: EditItem[] = u.items.filter((it) => it.kind !== "change").map((it): EditItem => {
       const { x, y, w, h: hh } = it.r;
       if (it.kind === "image") { let i = pics.indexOf(it.pic!); if (i < 0) i = pics.push(it.pic!) - 1; return { kind: "image", page: it.page, image: i, x, y, w, h: hh }; }
       if (it.kind === "text") return { kind: "text", page: it.page, text: it.text!, size: it.size, color: it.color, bold: it.bold, x, y: y + (baselineRatio() * it.size) / it.ph };
@@ -388,9 +440,12 @@ export const edit: ToolDef = {
         return { kind: "line", page: it.page, color: it.color, stroke: it.stroke, x1: x, x2: x + w, y1: flat ? y + hh / 2 : it.flip ? y + hh : y, y2: flat ? y + hh / 2 : it.flip ? y : y + hh };
       }
       if (it.kind === "rect") return { kind: "rect", page: it.page, color: it.color, stroke: it.stroke, x, y, w, h: hh };
-      return { kind: it.kind, page: it.page, x, y, w, h: hh };
+      return { kind: it.kind as "whiteout" | "highlight", page: it.page, x, y, w, h: hh };
     });
+    if (words && !items.length) return [words];
+    const file = words ? { name: ctx.file!.name, bytes: words.bytes } : ctx.input(ctx.file!); // what is added goes on top of the changed words
     const input: EditInput = { items, images: pics.map((p) => ({ bytes: p.bytes, jpeg: p.jpeg })) };
-    return [await ctx.call<OpResult>("editPages", { file: ctx.input(ctx.file!), input, o: { producerCredit: ctx.producerCredit } })];
+    const r = await ctx.call<OpResult>("editPages", { file, input, o });
+    return [words ? { ...r, warnings: words.warnings } : r];
   },
 };

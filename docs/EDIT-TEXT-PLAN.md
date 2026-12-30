@@ -1,6 +1,6 @@
 # Plan: edit the text that is already in a PDF (2026-12-24)
 
-Not started. Vin's roadmap lists this for "later", in a limited version. Today Edit PDF adds things on top (D27); it never changes what is there.
+**Built on 31 December 2026 (D55), all five steps.** What follows is the plan as written; D55 says what came out differently. Still open from it: Arabic, Hebrew, Tamil and Hindi stay read-only (no text shaping), and no Word or InDesign file was at hand to try.
 
 ## Why only a limited version is honest
 A PDF doesn't hold paragraphs. It holds "draw these glyphs, in this font, at this point". Two facts decide everything:

@@ -33,9 +33,9 @@ describe("seo pages", () => {
     expect(files["tools/merge/index.html"]).toContain('href="/#/merge">Open Merge<');
   });
   it("each newer tool has a help section, its page links straight to it, and the help page's own list matches", () => {
-    expect(helpIds).toEqual(["read", "scan", "doc-to-pdf", "same-file", "bates", "signatures", "translate"]);
+    expect(helpIds).toEqual(["read", "edit-text", "scan", "doc-to-pdf", "same-file", "bates", "signatures", "translate"]);
     expect(new Set([...files["help/index.html"].matchAll(/<li><a href="#([a-z-]+)">/g)].map((m) => m[1]))).toEqual(new Set(helpIds));
-    for (const [tool, id] of [["read", "read"], ["scan", "scan"], ["doc-to-pdf", "doc-to-pdf"], ["page-numbers", "bates"], ["bates-numbers", "bates"], ["verify", "signatures"], ["translate-pdf", "translate"]])
+    for (const [tool, id] of [["read", "read"], ["edit", "edit-text"], ["scan", "scan"], ["doc-to-pdf", "doc-to-pdf"], ["page-numbers", "bates"], ["bates-numbers", "bates"], ["verify", "signatures"], ["translate-pdf", "translate"]])
       expect(files[`tools/${tool}/index.html`], tool).toContain(`href="/help/#${id}"`);
     expect(files["tools/merge/index.html"]).toContain('href="/help/">help page<');
   });

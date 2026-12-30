@@ -2,7 +2,7 @@
 // each in a positioned wrapper with an overlay layer for HTML (form controls, placed signatures).
 // Overlay items are positioned in percent of the page (`style.left = "12.5%"`), so they follow resizing without any code;
 // text inside them sizes with `cqw` (the wrapper is a size container), so a point size on the page is `size / vp.width * 100` cqw.
-import type { PageViewport } from "pdfjs-dist/build/pdf.mjs";
+import type { PageViewport, PDFDocumentProxy } from "pdfjs-dist/build/pdf.mjs";
 import { renderThumb } from "../core/render";
 import { store, type LoadedFile } from "../core/store";
 import { h } from "./dom";
@@ -30,6 +30,7 @@ export function pageView(o: { onSlot?: (s: Slot) => void } = {}) {
   let slots: Slot[] = [];
   let file: LoadedFile | undefined;
   const drawn = new Map<Slot, { width: number; cancel: () => void }>();
+  const instead = new Map<Slot, PDFDocumentProxy>(); // pages shown from another document of one page (Edit: the page with its changes)
 
   const ensure = async (s: Slot): Promise<PageViewport> => {
     if (s.vp) return s.vp;
@@ -49,9 +50,10 @@ export function pageView(o: { onSlot?: (s: Slot) => void } = {}) {
     if (!file || !width || drawn.get(s)?.width === width) return;
     drawn.get(s)?.cancel();
     const f = file;
-    await ensure(s);
+    try { await ensure(s); } catch (e) { console.warn("page failed", e); return; } // the file was taken away while its page was opening
     if (f !== file) return;
-    const r = renderThumb(await store.doc(f), s.index + 1, 0, canvas, width);
+    const other = instead.get(s);
+    const r = renderThumb(other ?? (await store.doc(f)), other ? 1 : s.index + 1, 0, canvas, width);
     drawn.set(s, { width, cancel: r.cancel });
     r.done.then(() => s.wrap.classList.add("is-drawn")).catch((e) => { console.warn("page failed", e); drawn.delete(s); });
   }
@@ -83,8 +85,23 @@ export function pageView(o: { onSlot?: (s: Slot) => void } = {}) {
     get slots() { return slots; },
     /** Resolves the page's viewport (and fires `onSlot`) without drawing it. */
     ensure: (i: number) => ensure(slots[i]),
+    /** Shows the only page of `doc` in place of page `i`, or the page itself again. The old picture stays until the new one is ready. */
+    async swap(i: number, doc: PDFDocumentProxy | undefined): Promise<void> {
+      const s = slots[i], f = file;
+      if (!s || !f) return;
+      if (doc) instead.set(s, doc); else instead.delete(s);
+      const width = drawn.get(s)?.width;
+      if (!width) return; // off screen: drawn when it comes back
+      const next = document.createElement("canvas");
+      await renderThumb(doc ?? (await store.doc(f)), doc ? 1 : i + 1, 0, next, width).done;
+      if (instead.get(s) !== doc || drawn.get(s)?.width !== width || !next.width) return;
+      const canvas = s.wrap.querySelector("canvas")!;
+      canvas.width = next.width; canvas.height = next.height;
+      canvas.getContext("2d")!.drawImage(next, 0, 0);
+    },
     setFile(f: LoadedFile | undefined) {
       if (f === file) return;
+      instead.clear();
       drawn.forEach((d) => d.cancel());
       drawn.clear();
       slots.forEach((s) => io.unobserve(s.wrap));

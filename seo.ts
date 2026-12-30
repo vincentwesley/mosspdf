@@ -74,6 +74,11 @@ const GUIDES: { id: string; title: string; for: string[]; text: string[] }[] = [
     "What you add is saved as real PDF annotations, so other PDF apps show them and can remove them. To fix them into the page for good, use Flatten PDF afterwards.",
     "Keyboard: search for a word, then press Mark this match or Mark all.",
   ] },
+  { id: "edit-text", title: "Edit PDF", for: ["edit"], text: [
+    "Open a PDF and click a line of text to type over it. The page shows the changed line as you type. It keeps its place, size and colour, and the file's own font when that font has the letters; if not, a similar one is used and MossPDF says so.",
+    "Lines don't wrap: each one is changed by itself, and the lines under it stay where they are. Choose what stays in place, the start, the middle, the end or both ends, if the line should grow another way.",
+    "Words in a scan are part of a picture and can't be changed. Cover them with White-out and add your own on top. To take private details out of a file for good, use Redact, which also looks in the places you can't see.",
+  ] },
   { id: "scan", title: "Scan to PDF", for: ["scan"], text: [
     "On a phone, press Take a photo; on a computer, add photos you already have. MossPDF finds the edges of the paper. If it got a corner wrong, drag it, or select it and use the arrow keys.",
     "Grey suits most pages. Black and white is sharpest for plain text, and Colour keeps photos and stamps.",

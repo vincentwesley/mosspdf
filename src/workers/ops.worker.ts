@@ -6,6 +6,7 @@ import type { FlowInput } from "../core/flow";
 import { addTextLayer, cleanCopy, protect, repair, safetyScan, unprotect } from "../ops";
 import type { OcrPage } from "../ops";
 import { annotate, compareReport, createForm, fillBlanks, editPages, fillForm, readForm, stampPage } from "../ops";
+import { retext, retextPreview, textPage, type TextEdit } from "../ops";
 import type { ReportData } from "../core/compare";
 import type { AnnotInput, CreateFormInput, EditInput, NewField, FormValues, StampInput } from "../ops";
 import { checkSignatures } from "../ops/signatures";
@@ -48,6 +49,9 @@ const m4 = {
 // Edit PDF
 const edit = {
   annotate: async ({ file, input, o }: { file: InFile; input: AnnotInput; o: { producerCredit: boolean } }, ctx: Ctx) => out(await annotate(file, input, opts(o, ctx), eng())),
+  textPage: async ({ file, page }: { file: InFile; page: number }, ctx: Ctx) => { const r = await textPage(file, page, opts({ producerCredit: false }, ctx), eng()); return new Transfer(r, [r.single.buffer as ArrayBuffer]); },
+  retextPreview: async ({ single, edits, seen }: { single: Uint8Array; edits: TextEdit[]; seen: number[][] }) => { const r = await retextPreview(single, edits, seen); return new Transfer(r, [r.bytes.buffer as ArrayBuffer]); },
+  retext: async ({ file, edits, seen, o }: { file: InFile; edits: TextEdit[]; seen: Record<number, number[][]>; o: O }, ctx: Ctx) => out(await retext(file, edits, seen, opts(o, ctx), eng())),
   editPages: async ({ file, input, o }: { file: InFile; input: EditInput; o: { producerCredit: boolean } }, ctx: Ctx) => out(await editPages(file, input, opts(o, ctx), eng())),
 };
 

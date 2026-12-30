@@ -13,6 +13,7 @@ MossPDF column updated for v2.0 (2026-11-26): 36 tools and 4 workflows. Competit
 | Merge, split, organize, compress, convert | Yes | Yes | Yes | Yes | Yes | Yes |
 | PDF to Word, Excel, PowerPoint | Yes, in the browser (Word keeps text, pictures, bold and italic; PowerPoint pages are pictures) | Yes (server) | Yes (server) | Yes (server) | Yes | Yes |
 | PDF to Markdown or text | Yes | Not checked | Not checked | Not checked | Not checked | Not checked |
+| Change the text that is there | Yes, one line at a time, in the browser | Not checked | Not checked | Not checked | Not checked | Not checked |
 | Edit PDF (add text, pictures, shapes) | Yes, with undo | Yes | Yes | Yes | Not checked | Not checked |
 | Create fillable forms | Yes (text, checkbox, date, dropdown, signature area) | Not checked | Not checked | Not checked | Not checked | Not checked |
 | Bookmarks editor | Yes | Not checked | Not checked | Not checked | Not checked | Not checked |
