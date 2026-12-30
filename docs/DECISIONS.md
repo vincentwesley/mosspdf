@@ -347,3 +347,10 @@ Symptom: a `worker-src` CSP violation on page load in Firefox, seen twice in a f
 - **The sheet opens by itself** when something in it takes the focus, or when a tap on the page needs something from it ("Type the text to add first"). A tap on the page or Escape closes it. Closed, it is only moved off the screen, so a keyboard or screen reader still reaches every option.
 - **Not done:** no zoom buttons (a phone pinches, a computer has the browser's zoom), and Fill forms keeps its layout.
 - **Budgets:** CSS 86 to 89 KB. JS stays inside 3330 KB (3,329.4), boot JS unchanged.
+
+## D52. Try with a sample (2026-12-31, Inbox 430)
+- **What:** a second button in every tool's drop zone. `src/ui/samples.ts` says which sample a tool gets (`FOR`; the letter when it isn't listed); `src/ops/sample.ts` draws the PDFs with pdf-lib in the ops worker, and the scan and the photo are the letter's first page drawn on a canvas. Nothing is fetched, so the page stays sealed.
+- **Made up, and it says so** on every page: example.com addresses, 000 numbers, S1234567D (the ID that guides use as their example), a photo taken at 0 N 0 E. Don't put a real bank, street or number in it.
+- **No sample** for Check signatures: a signed file needs a certificate, and a made-up one would only teach people to trust the wrong thing. Document to PDF and My workflows have no drop zone.
+- **The letterhead has a white edge** on purpose: with a coloured band to the edge, Scan to PDF took the band for the desk.
+- **Budgets:** JS 3330 to 3340 KB (3,336.6). The home page's own sample moved out of the first load, which is 0.5 KB smaller (15.3 of 17).

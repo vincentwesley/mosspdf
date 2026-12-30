@@ -3,6 +3,8 @@
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+- **Try with a sample:** every tool that takes a file has a button that opens a made-up one that suits it: a bank letter to redact or convert, two versions to compare, a form to fill in, a scan to read, a damaged file to repair, a photo with a place in it to clean. They are drawn on your device, so nothing is downloaded. It replaces the three nearly blank pages of the old sample.
+- The small picture of page 1 beside the file's name shows on every tool page; on some it stayed an empty white box.
 - **More room for the page:** in Read and annotate, Edit, Redact, Sign, Create form and Clean a photo, the heading and the file card fold into one slim bar once a file is open, and the page takes the rest of the screen. The options stand beside it on a computer; on a phone they are one tap away under Options.
 - **Merge and Bookmarks:** a file name or bookmark with a bracket in it, such as "Step 1) Setup", no longer damages the contents list. Bookmarks keep their exact place on the page, their web links and which ones are folded.
 - **Document to PDF:** Word files keep their clause numbers (1.1, (a), Schedule 2), footnotes, text boxes, tick boxes, moved text and everything inside table cells; table rows longer than a page no longer lose their end; wide tables keep every column; line breaks stay; saved web pages with a form aren't empty; old text files and pages in other encodings show the right letters; Markdown lists go on counting.

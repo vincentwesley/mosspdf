@@ -25,7 +25,7 @@ test("home without a file: drop zone, sample link, catalogue of groups; no old f
 test("a sample PDF turns home into the workbench: bench bar plus suggestions, catalogue stays", async ({ page }) => {
   await loadApp(page);
   await loadSample(page);
-  await expect(page.getByTestId("bench-name")).toContainText("MossPDF sample");
+  await expect(page.getByTestId("bench-name")).toContainText("Sample letter");
   await expect(page.getByTestId("bench-meta")).toContainText("3 pages");
   await expect(page.getByTestId("view-heading")).toHaveText("Your file");
   await expect(page.getByTestId("suggested")).toBeVisible();

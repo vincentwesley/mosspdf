@@ -95,10 +95,12 @@ initInstall(menu);
 let defs: Map<string, ToolDef> | undefined;
 let workspace: typeof import("./tools/all").workspace;
 let benchBar: (() => HTMLElement) | undefined;
+let trySample: typeof import("./tools/all").trySample;
 const toolsReady = Promise.all([import("./tools/all"), import("./ui/benchbar")]).then(([m, b]) => {
   defs = m.defs;
   workspace = m.workspace;
   benchBar = b.benchBar;
+  trySample = m.trySample;
   const r = routeOf(location.hash); // saved workflows were not known when home or their own route first drew
   if ((m.SAVED.length && (!r || m.SAVED.includes(r))) || (!r && files.files.length)) render(); // home also redraws when files arrived first: the bench bar ships with the tools
 });
@@ -116,7 +118,7 @@ function resolve(): { el: HTMLElement; destroy: () => void } {
   if (pages && route === "ifc-to-pdf") return view("page", pages.converterLoader("ifc"));
   const tool = defs?.get(route);
   if (tool) return view("tool", workspace(tool));
-  return view("home", homeView((h) => { location.hash = h; }, { get defs() { return defs; }, get benchBar() { return benchBar; } })); // getters: the tool chunk may land after home first draws
+  return view("home", homeView((h) => { location.hash = h; }, { get defs() { return defs; }, get benchBar() { return benchBar; }, sample: () => void toolsReady.then(() => trySample("home")) })); // getters: the tool chunk may land after home first draws
 }
 
 let first = true;

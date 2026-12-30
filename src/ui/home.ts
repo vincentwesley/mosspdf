@@ -5,7 +5,7 @@ import { handCad } from "../cad/handoff";
 import { getRecent } from "../core/recent";
 import { CATALOG, TOOLS, type ToolMeta } from "../tools";
 import type { ToolDef } from "../tools/types";
-import { announce, h } from "./dom";
+import { h } from "./dom";
 import { dropzone, setFilesHandler } from "./dropzone";
 import { toolBox } from "./toolicons";
 
@@ -14,23 +14,8 @@ export interface HomeDeps {
   defs?: Map<string, ToolDef>;
   /** The working-file bar (ui/benchbar, shipped with the tool chunk). */
   benchBar?: () => HTMLElement;
-}
-
-/** A 3-page PDF written by hand (Helvetica, ASCII only), so the sample needs no library and no network. */
-export function samplePdf(): File {
-  const pages = [1, 2, 3];
-  const objs: string[] = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Kids [${pages.map((p) => `${3 + p - 1} 0 R`).join(" ")}] /Count 3 >>`];
-  for (const p of pages) objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 6 0 R >> >> /Contents ${6 + p} 0 R >>`);
-  objs.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
-  for (const p of pages) {
-    const s = `BT /F1 28 Tf 72 740 Td (MossPDF sample page ${p} of 3) Tj 0 -40 Td /F1 14 Tf (Made on your device. Nothing was downloaded.) Tj ET`;
-    objs.push(`<< /Length ${s.length} >>\nstream\n${s}\nendstream`);
-  }
-  let out = "%PDF-1.4\n";
-  const off = objs.map((o, i) => { const at = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return at; });
-  const xref = out.length;
-  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${off.map((n) => `${String(n).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return new File([out], "MossPDF sample (3 pages).pdf", { type: "application/pdf" });
+  /** Makes the sample letter (ui/samples, shipped with the tool chunk). */
+  sample?: () => void;
 }
 
 // First page without text = probably a scan. Checked once per file, off the render path.
@@ -139,10 +124,10 @@ export function homeView(navigate: (hash: string) => void, deps: HomeDeps = {}):
   const paint = () => {
     const files = store.files;
     if (!files.length) {
-      const sample = h("button", { class: "hs-btn hs-btn--secondary", type: "button", text: "Try a sample PDF", attrs: { "data-testid": "sample-pdf" }, on: { click: () => { announce("Loaded a sample PDF."); void store.add([samplePdf()], "pdf"); } } });
+      const sample = h("button", { class: "hs-btn hs-btn--secondary", type: "button", text: "Try a sample PDF", attrs: { "data-testid": "sample-pdf" }, on: { click: () => deps.sample?.() } });
       el.replaceChildren(
         h("header", { class: "home__hero" }, h("h1", { text: "PDF tools that stay on your device.", attrs: { tabindex: -1, "data-testid": "view-heading" } })),
-        h("div", { class: "home__drop" }, dropzone({ hint: "PDFs or pictures. You can also paste a file.", actions: sample })),
+        h("div", { class: "home__drop" }, dropzone({ hint: "PDFs or pictures. You can also paste a file.", actions: [sample] })),
         cards("pop-h", "Popular tools", POPULAR.map((id) => TOOLS.find((t) => t.id === id)).filter((t): t is ToolMeta => !!t).map((t) => card(t, t.blurb, `pop-${t.id}`)), "popular"),
         ...(recentRow ? [recentRow] : []), catalogue(files));
       return;

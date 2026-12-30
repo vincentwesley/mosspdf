@@ -34,7 +34,7 @@ async function saveFlow(flow: Flow): Promise<boolean> {
 
 export function benchBar(opts: { only?: () => LoadedFile[] } = {}): HTMLElement {
   const el = h("section", { class: "bench", hidden: true, attrs: { "aria-label": "Your file", "data-testid": "bench" } });
-  const thumbs = new Map<string, HTMLCanvasElement>(); // keyed by file id + bytes identity so a redraw keeps the picture
+  const thumbs = new Map<string, HTMLCanvasElement>(); // keyed by file id + bytes identity so a redraw keeps the picture; only once the file is ready, or the empty one drawn while it loads would stay
   const opened = new Set<string>(); // history lists the user opened stay open across redraws
   let saving = "";
   let seen = false;
@@ -49,8 +49,7 @@ export function benchBar(opts: { only?: () => LoadedFile[] } = {}): HTMLElement 
     let c = thumbs.get(key);
     if (!c) {
       c = h("canvas", { class: "bench__thumb", attrs: { role: "img", "aria-label": `Preview of page 1 of ${f.name}` } });
-      thumbs.set(key, c);
-      if (f.status === "ready") { const cv = c; void store.doc(f).then((d) => renderThumb(d, 1, 0, cv, 56).done).catch(() => cv.remove()); }
+      if (f.status === "ready") { thumbs.set(key, c); const cv = c; void store.doc(f).then((d) => renderThumb(d, 1, 0, cv, 56).done).catch(() => cv.remove()); }
     }
     return c;
   }
