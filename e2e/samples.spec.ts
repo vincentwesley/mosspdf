@@ -13,10 +13,11 @@ const sample = (page: Page) => page.getByTestId("dz-sample");
 const start = async (page: Page, tool: string) => { await loadApp(page, `/#/${tool}`); await sample(page).click(); };
 const save = async (page: Page) => { await page.getByTestId("primary-action").click(); return downloadAndCheck(page, () => page.getByTestId("result-download").first().click()); };
 
-test("every tool that takes a file has a sample that it can open", async ({ page }) => {
+const ALL = [...ONE, ...TWO], PART = Math.ceil(ALL.length / 3);
+for (const part of [0, 1, 2]) test(`every tool that takes a file has a sample that it can open (${part + 1} of 3)`, async ({ page }) => {
   test.setTimeout(180_000);
   await loadApp(page);
-  for (const tool of [...ONE, ...TWO]) await test.step(tool, async () => {
+  for (const tool of ALL.slice(part * PART, (part + 1) * PART)) await test.step(tool, async () => {
     await page.evaluate((t) => { location.hash = `#/${t}`; }, tool);
     await expect(page.locator("body")).toHaveAttribute("data-view", "tool");
     await sample(page).click();
@@ -25,7 +26,10 @@ test("every tool that takes a file has a sample that it can open", async ({ page
     await page.getByTestId("clear-all").first().click();
     await expect(page.locator(READY).filter({ visible: true })).toHaveCount(0);
   });
-  await page.evaluate(() => { location.hash = "#/verify"; }); // a signed sample would need a certificate
+});
+
+test("Check signatures has no sample: a signed one would need a certificate", async ({ page }) => {
+  await loadApp(page, "/#/verify");
   await expect(page.getByTestId("dropzone").first()).toBeVisible();
   await expect(sample(page)).toHaveCount(0);
 });
