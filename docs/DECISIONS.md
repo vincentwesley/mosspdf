@@ -339,3 +339,11 @@ Symptom: a `worker-src` CSP violation on page load in Firefox, seen twice in a f
 - **Turned pages** (`core/turn.ts`): Word, Excel, Text, Markdown, Translate and Compare read a page whose text runs sideways in the file (landscape sheets are often stored that way) as the reader sees it; before, every word was its own line. Compare's boxes go back to where the words lie. Pictures for Word come out upright, and are waited for: large ones arrive after the page's drawing steps.
 - **Excel:** numbers over 15 digits (cards, accounts, parcels) stay text, because Excel turns the rest into zeros.
 - **Budgets:** raw JS 3320 to 3330 KB (3,327.8 now; the Word reading above). Boot JS unchanged at 15.8 KB gzip.
+
+## D51. The page gets the screen (2026-12-31, Inbox 429)
+- **When:** a tool whose options hold a `.sg-layout` (options beside a page) goes to the "desk" as soon as its file is ready, and leaves it for the result card. An undo that re-reads the file keeps the desk, so the page doesn't jump.
+- **Top bar:** one sticky row with the tool's name (still the page's h1, still where focus goes), the file, Undo and History when there are steps, and Change PDF (Add more for photos). The heading and the bench bar are the same elements as before, laid out with `display: contents`; nothing is drawn twice.
+- **Options:** beside the page from 64rem, with the save button under them, so nothing lies over the page. Below that they are a sheet over the lower half, opened by the Options button next to Save. The lede, the tray and "Using your last settings" move in with them; warnings stay above the page on a phone, where a closed sheet would hide them.
+- **The sheet opens by itself** when something in it takes the focus, or when a tap on the page needs something from it ("Type the text to add first"). A tap on the page or Escape closes it. Closed, it is only moved off the screen, so a keyboard or screen reader still reaches every option.
+- **Not done:** no zoom buttons (a phone pinches, a computer has the browser's zoom), and Fill forms keeps its layout.
+- **Budgets:** CSS 86 to 89 KB. JS stays inside 3330 KB (3,329.4), boot JS unchanged.

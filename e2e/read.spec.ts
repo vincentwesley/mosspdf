@@ -70,9 +70,9 @@ test("R-E2E-1 find, mark all matches, drag a highlight, add a note, draw, undo a
 
   // draw on page 3
   await mode(page, "draw");
-  await overlay(page, 2).scrollIntoViewIfNeeded();
+  await overlay(page, 2).evaluate((e) => e.scrollIntoView({ block: "start" }));
   const b3 = (await overlay(page, 2).boundingBox())!;
-  const cy = b3.y + Math.min(b3.height, 500) / 2 + 120;
+  const cy = b3.y + 300;
   await page.mouse.move(b3.x + 100, cy);
   await page.mouse.down();
   for (const [dx, dy] of [[140, 60], [180, 20], [220, 70]]) await page.mouse.move(b3.x + dx, cy + dy, { steps: 5 });

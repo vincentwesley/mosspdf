@@ -148,6 +148,7 @@ test.describe("Sign", () => {
     await loadApp(page, "/#/sign");
     await add(page, "plain-3p");
     await ready(page);
+    await page.getByTestId("sg-sig-tab-draw").click(); // on a phone this also opens Options
     const pad = page.getByTestId("sg-sig-pad");
     await pad.scrollIntoViewIfNeeded();
     const b = (await pad.boundingBox())!;
