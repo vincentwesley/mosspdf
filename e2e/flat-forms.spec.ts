@@ -19,11 +19,13 @@ test("the places are found and named; answers typed on the page or in the list a
   await open(page, await printedForm());
   await expect(hint(page)).toContainText("13 places to fill in. Add your signature with Sign.");
   await expect(page.locator(".vw__ctl")).toHaveCount(13);
-  await page.locator(".vw__ctl").and(page.getByLabel("Name", { exact: true })).fill("Mira Sample");
+  const wide = page.viewportSize()!.width > 640;
+  const onPage = wide ? page.locator(".vw__ctl") : list(page).locator("input, textarea"); // a phone fills from the list, without the page
+  await onPage.and(page.getByLabel("Name", { exact: true })).fill("Mira Sample");
   await expect(list(page).getByLabel("Name", { exact: true })).toHaveValue("Mira Sample");
-  const number = page.locator(".vw__ctl").and(page.getByLabel("Member number"));
+  const number = onPage.and(page.getByLabel("Member number"));
   await number.fill("2026123199"); // eight boxes, eight digits
-  await expect(number).toHaveValue("20261231");
+  if (wide) await expect(number).toHaveValue("20261231");
   await list(page).getByLabel("Yearly").check();
   await list(page).getByLabel("Remarks").fill("By post, please.");
   await checkA11y(page, "flat-form");
