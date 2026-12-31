@@ -37,6 +37,7 @@ import { bookmarks } from "./bookmarks";
 import { extractImagesTool } from "./extract-images";
 import { registerSaved, registry, wfCustom } from "./wf-custom";
 import type { ToolDef } from "./types";
+export { trySample } from "../ui/samples";
 export { workspace } from "../ui/workspace"; // tool-page shell: only needed once a tool opens, so it rides with the tools (D25)
 
 export const DEFS: ToolDef[] = [convert, password, pages, wfEmail, wfShare, wfApply, wfCustom, merge, split, imagesToPdf, scan, docToPdf, compress, pageNumbers, watermark, metadata, safetyScan, repair, fill, createFormTool, sign, ocr, redact, photo, compare, a11yCheck, verify, edit, read, rotate, crop, nup, addPages, flatten, bookmarks, extractImagesTool];

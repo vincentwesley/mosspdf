@@ -9,12 +9,12 @@ import { annotate, compareReport, createForm, editPages, fillForm, readForm, sta
 import type { ReportData } from "../core/compare";
 import type { AnnotInput, CreateFormInput, EditInput, FormValues, StampInput } from "../ops";
 import { checkSignatures } from "../ops/signatures";
-import { redact, accessibilityCheck, rotatePages, cropPages, flatten, nupPages, addBlankPages } from "../ops";
+import { samplePdf, redact, accessibilityCheck, rotatePages, cropPages, flatten, nupPages, addBlankPages } from "../ops";
 import { readOutline, setOutline, extractImages } from "../ops";
 import type { ExtractImagesOptions } from "../ops";
 import type { BookmarkItem } from "../ops";
 import type { RotateOptions, CropOptions, FlattenOptions, NupOptions, AddPagesOptions } from "../ops";
-import type { RedactInput } from "../ops";
+import type { RedactInput, SampleKind } from "../ops";
 import type { CleanOptions, ProtectOptions, UnprotectOptions } from "../ops/types-m3";
 import { createEngines } from "../engines";
 import type { Engines, InFile, OpOptions, OpResult, PageSpec, SplitMode } from "../ops/types";
@@ -82,6 +82,7 @@ serve({
   ...m6,
   ...m4,
   ...m3,
+  samplePdf: ({ kind }: { kind: SampleKind }) => samplePdf(kind),
   init: async ({ qpdfWasm, jpegDecWasm, jpegEncWasm, font, zhFont }: { qpdfWasm: Uint8Array; jpegDecWasm: Uint8Array; jpegEncWasm: Uint8Array; font: Uint8Array; zhFont?: Uint8Array }) => {
     engines = await createEngines({ qpdf: qpdfWasm, jpegDec: jpegDecWasm, jpegEnc: jpegEncWasm, font, zhFont });
     return true;

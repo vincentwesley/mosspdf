@@ -37,5 +37,6 @@ export { inkRatio, isBlank, BLANK_LIMIT, type Sensitivity } from "./blank";
 export { nupPages, bookletOrder, type NupOptions } from "./nup";
 export { addBlankPages, type AddPagesOptions } from "./addpages";
 export { extractImages, type ExtractImagesOptions } from "./extractimages";
+export { samplePdf, type SampleKind } from "./sample";
 // Bookmarks
 export { readOutline, setOutline, type BookmarkItem, type OutlineInfo } from "./outline";

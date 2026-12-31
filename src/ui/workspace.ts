@@ -24,6 +24,7 @@ import { toolBox } from "./toolicons";
 import { icon } from "./icons";
 import { benchBar, benchId } from "./benchbar";
 import { previewFor, type Preview } from "./preview";
+import { sampleButton } from "./samples";
 import { tray } from "./tray";
 
 setChooser(pickFiles); // Choose files on Chromium keeps a file handle (D44)
@@ -124,7 +125,7 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     });
   };
   setFilesHandler(intake);
-  const dz = dropzone({ title: tool.dropTitle ?? DROP_TITLE[tool.accepts], accept: ACCEPT[kind === "image" ? "images" : "pdf"], label: CHOOSE[tool.accepts], hint: takes(tool), actions: tool.dropActions?.() });
+  const dz = dropzone({ title: tool.dropTitle ?? DROP_TITLE[tool.accepts], accept: ACCEPT[kind === "image" ? "images" : "pdf"], label: CHOOSE[tool.accepts], hint: takes(tool), actions: [tool.dropActions?.(), sampleButton(tool)] });
   const soon = h("p", { class: "hs-banner hs-banner--info", text: "Coming soon. This tool is not built yet, so nothing here will run.", hidden: !!tool.run, attrs: { "data-testid": "coming-soon" } });
   const notice = h("p", { class: "hs-banner hs-banner--info", attrs: { role: "status", "data-testid": "notice" }, hidden: true });
   const fl = fileList({

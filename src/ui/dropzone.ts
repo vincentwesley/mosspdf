@@ -36,8 +36,8 @@ export function initGlobalIntake(): void {
   });
 }
 
-/** `actions`: more buttons beside "Choose files" (home: the sample PDF). */
-export function dropzone(o: { compact?: boolean; title?: string; accept?: string; label?: string; hint?: string; extra?: Node; actions?: Node }): HTMLElement {
+/** `actions`: more buttons beside "Choose files" (a camera, a sample). */
+export function dropzone(o: { compact?: boolean; title?: string; accept?: string; label?: string; hint?: string; extra?: Node; actions?: (Node | null | undefined)[] }): HTMLElement {
   const input = h("input", { type: "file", class: "sr-only", attrs: { multiple: true, accept: o.accept ?? ".pdf,application/pdf,image/*", "data-testid": "file-input", "aria-hidden": "true", tabindex: -1 } }); // aria-hidden: the visible "Choose files" button is the only control assistive tech announces
   input.addEventListener("change", () => {
     const files = [...(input.files ?? [])];
@@ -55,6 +55,6 @@ export function dropzone(o: { compact?: boolean; title?: string; accept?: string
       // Chromium's own picker gives a file handle, for "Save to <name>" later (D44; ui/pickfiles.ts registers it with the tools).
       if (chooser && "showOpenFilePicker" in window && !navigator.webdriver) chooser(o.accept, handler, () => input.click());
       else input.click();
-    }, { class: "hs-btn", attrs: { "data-testid": "choose-files" } }), o.actions));
+    }, { class: "hs-btn", attrs: { "data-testid": "choose-files" } }), ...(o.actions ?? [])));
 }
 
