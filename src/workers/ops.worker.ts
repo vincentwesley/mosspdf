@@ -5,9 +5,9 @@ import type { CompressLevel, FlowOptions, ImageInput, ImagesToPdfOptions, Metada
 import type { FlowInput } from "../core/flow";
 import { addTextLayer, cleanCopy, protect, repair, safetyScan, unprotect } from "../ops";
 import type { OcrPage } from "../ops";
-import { annotate, compareReport, createForm, editPages, fillForm, readForm, stampPage } from "../ops";
+import { annotate, compareReport, createForm, fillBlanks, editPages, fillForm, readForm, stampPage } from "../ops";
 import type { ReportData } from "../core/compare";
-import type { AnnotInput, CreateFormInput, EditInput, FormValues, StampInput } from "../ops";
+import type { AnnotInput, CreateFormInput, EditInput, NewField, FormValues, StampInput } from "../ops";
 import { checkSignatures } from "../ops/signatures";
 import { samplePdf, redact, accessibilityCheck, rotatePages, cropPages, flatten, nupPages, addBlankPages } from "../ops";
 import { readOutline, setOutline, extractImages } from "../ops";
@@ -52,6 +52,7 @@ const edit = {
 };
 
 const forms = {
+  fillBlanks: async ({ file, input, o }: { file: InFile; input: { fields: NewField[]; values: FormValues; flatten?: boolean }; o: { producerCredit: boolean } }, ctx: Ctx) => out(await fillBlanks(file, input, opts(o, ctx), eng())),
   createForm: async ({ file, input, o }: { file: InFile; input: CreateFormInput; o: { producerCredit: boolean } }, ctx: Ctx) => out(await createForm(file, input, opts(o, ctx), eng())),
 };
 

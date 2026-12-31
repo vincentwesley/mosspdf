@@ -152,8 +152,13 @@
 .vw .vw__ctl { position: absolute; box-sizing: border-box; margin: 0; padding: 0 2px; min-height: 0; min-width: 0; max-width: none; color: #111; background: rgb(79 224 160 / 0.18); border: 1px solid #14673a; border-radius: 0; line-height: 1.1; }
 .vw .vw__ctl:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; background: rgb(255 255 255 / 0.92); }
 .vw .vw__ctl:disabled { background: rgb(120 120 120 / 0.2); }
+.vw .vw__ctl--cells { font-family: var(--font-mono, monospace); }
 .vw textarea.vw__ctl { resize: none; padding: 2px; line-height: 1.2; }
-.vw .vw__ctl--checkbox, .vw .vw__ctl--radio { padding: 0; accent-color: #14673a; min-width: 24px; min-height: 24px; } /* WCAG 2.2 target size on phones */
+.vw .vw__ctl--checkbox, .vw .vw__ctl--radio { padding: 0; accent-color: #14673a; min-width: 24px; min-height: 24px; translate: -50% -50%; } /* WCAG 2.2 target size on phones */
+.vw .vw__ctl--checkbox::before { background: #14673a; }
+/* A tick box found on a printed form: its own printed square shows, tinted, inside the larger spot to press. */
+.vw .vw__ctl--printed { border-color: transparent; background: linear-gradient(rgb(79 224 160 / 0.4) 0 0) center / var(--bw) var(--bh) no-repeat; }
+.vw .vw__ctl--printed::before { inset: calc(50% - var(--bh) / 2) calc(50% - var(--bw) / 2); }
 .fill__list { display: grid; gap: var(--s4); }
 .fill__note, .sg-note, .sg-help { color: var(--fg-muted); font-size: var(--step--1); }
 .fill .field textarea { min-height: 5rem; }

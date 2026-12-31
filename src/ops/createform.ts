@@ -6,6 +6,7 @@ import { FIELD_NAME, WIN_ANSI } from "../core/winansi";
 import { safeName } from "./assemble";
 import { loadPdf, prepare } from "./common";
 import { applyCredit } from "./metadata";
+import { fillForm, type FormValues } from "./forms";
 import { checkAbort } from "./open";
 import { toUser, view } from "./stamp";
 import { PdfError, type Engines, type InFile, type OpOptions, type OpResult } from "./types";
@@ -19,8 +20,13 @@ export interface NewField {
   required?: boolean;
   size?: number; // text size in pt; 0 = automatic
   options?: string[]; // dropdown
+  cells?: number; // text: a printed row of boxes, one letter each
 }
-export interface CreateFormInput { fields: NewField[] }
+export interface CreateFormInput {
+  fields: NewField[];
+  /** The page already has its lines and boxes printed: add none. */
+  plain?: boolean;
+}
 
 const TIPS: Partial<Record<NewFieldKind, string>> = { date: "Date, for example 31/12/2026", signature: "Sign here" };
 
@@ -49,7 +55,7 @@ export async function createForm(file: InFile, input: CreateFormInput, o: OpOpti
     const v = view(page);
     const [ax, ay] = toUser(v, f.x * v.w, (1 - f.y - f.h) * v.h), [bx, by] = toUser(v, (f.x + f.w) * v.w, (1 - f.y) * v.h);
     // pdf-lib grows the widget by half the border on every side, so shrink the request by that much
-    const look = { x: Math.min(ax, bx) + 0.5, y: Math.min(ay, by) + 0.5, width: Math.max(1, Math.abs(bx - ax) - 1), height: Math.max(1, Math.abs(by - ay) - 1), borderWidth: 1, borderColor: rgb(0.35, 0.35, 0.35), backgroundColor: rgb(0.94, 0.97, 0.95), font };
+    const look = { x: Math.min(ax, bx) + 0.5, y: Math.min(ay, by) + 0.5, width: Math.max(1, Math.abs(bx - ax) - 1), height: Math.max(1, Math.abs(by - ay) - 1), ...(input.plain ? { borderWidth: 0, borderColor: undefined, backgroundColor: undefined } /* named, or pdf-lib paints white */ : { borderWidth: 1, borderColor: rgb(0.35, 0.35, 0.35), backgroundColor: rgb(0.94, 0.97, 0.95) }), font };
     // the rectangle is already in user space; /MK /R turns the text upright on a rotated page (passing `rotate` to addToPage would turn the rectangle itself)
     let field: PDFField;
     if (f.kind === "checkbox") { const c = form.createCheckBox(f.name); c.addToPage(page, look); field = c; }
@@ -63,6 +69,7 @@ export async function createForm(file: InFile, input: CreateFormInput, o: OpOpti
     } else {
       const t = form.createTextField(f.name);
       if (f.kind === "multiline") t.enableMultiline();
+      if (f.cells) { t.setMaxLength(f.cells); t.enableCombing(); }
       t.addToPage(page, look); t.setFontSize(size); field = t;
     }
     if (v.rot) for (const w of field.acroField.getWidgets()) w.getOrCreateAppearanceCharacteristics().setRotation(v.rot);
@@ -74,4 +81,16 @@ export async function createForm(file: InFile, input: CreateFormInput, o: OpOpti
   if (!had) form.acroForm.dict.set(PDFName.of("NeedAppearances"), PDFBool.False);
   if (o.producerCredit) applyCredit(doc);
   return { bytes: await doc.save({ useObjectStreams: false, updateFieldAppearances: false }), name: `${safeName(file.name, "document").slice(0, -4)}-form.pdf`, warnings: p.warnings };
+}
+
+/**
+ * Fills in a printed form that has no fields of its own. The places become fields that show nothing until they are typed in, so the rest can
+ * be filled in later; flattened, only the answers go in.
+ */
+export async function fillBlanks(file: InFile, input: { fields: NewField[]; values: FormValues; flatten?: boolean }, o: OpOptions, e: Engines): Promise<OpResult> {
+  const answered = input.fields.filter((f) => { const v = input.values[f.name]; return v === true || (typeof v === "string" && v !== ""); });
+  if (!answered.length) throw new PdfError("unsupported", "Nothing is filled in yet. Type into a place on the page, then save.", file.name);
+  const made = await createForm(file, { fields: input.flatten ? answered : input.fields, plain: true }, o, e);
+  const r = await fillForm({ name: file.name, bytes: made.bytes }, Object.fromEntries(answered.map((f) => [f.name, input.values[f.name]])), { flatten: input.flatten }, o, e);
+  return { ...r, warnings: [...made.warnings, ...r.warnings] };
 }

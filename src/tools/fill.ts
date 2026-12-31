@@ -3,9 +3,10 @@
 import { errorMessage } from "../core/store";
 import type { FieldValue, FormField, FormInfo, FormWidget } from "../ops/forms";
 import type { OpResult } from "../ops/types";
-import { h } from "../ui/dom";
+import { h, plural } from "../ui/dom";
 import { checkField } from "../ui/fields";
 import { pageView, rectToFractions, type Slot } from "../ui/pageview";
+import { findBlanks, type Blanks } from "../ui/blanks";
 import { formInfo, SIGNED_WARNING } from "../ui/formstate";
 import type { Ctx, ToolDef } from "./types";
 
@@ -17,6 +18,9 @@ const ui = (ctx: Ctx) => ctx.local(() => {
   const s = {
     fileId: undefined as number | undefined,
     info: undefined as FormInfo | undefined,
+    /** The form has no fields: these are the lines and boxes found on its pages. */
+    found: undefined as Blanks | undefined,
+    looking: "",
     loading: false,
     error: "",
     values: new Map<string, FieldValue>(),
@@ -27,7 +31,7 @@ const ui = (ctx: Ctx) => ctx.local(() => {
     list: h("div", { class: "fill__list", attrs: { "data-testid": "fields-list" } }),
     listBox: h("details", { class: "more fill__listbox", attrs: { open: true } }, h("summary", { text: "Fields list" })),
     flatten: checkField({ id: "fill-flatten", label: "Make the answers part of the page (flatten), so they can't be edited later", testid: "fill-flatten" }),
-    phone: h("p", { class: "hs-banner hs-banner--info fill__phone", text: "On a small screen, fill in the form in the fields list below the pages." }),
+    phone: h("p", { class: "hs-banner hs-banner--info fill__phone", text: "On a small screen, fill in the form in the fields list below." }),
     root: h("div", { class: "fill" }),
   };
   s.listBox.append(h("p", { class: "fill__note", text: "The same fields as on the pages, in order. Use this list with a screen reader or on a small screen." }), s.list);
@@ -53,6 +57,12 @@ const ui = (ctx: Ctx) => ctx.local(() => {
       const el = f.multiline ? h("textarea", { class: "hs-input", attrs: { "aria-label": lab } }) : h("input", { class: "hs-input", type: "text", attrs: { "aria-label": lab, autocomplete: "off" } });
       el.value = cur(f) as string;
       if (f.maxLength) el.maxLength = f.maxLength;
+      if (w && s.found && f.maxLength) { // a printed row of boxes: a letter in each
+        const vp = s.pv.slots[w.page]?.vp, cell = vp ? (rectToFractions(vp, w.rect).width * 100) / f.maxLength : 0;
+        el.classList.add("vw__ctl--cells");
+        el.style.letterSpacing = `calc(${cell}cqw - 1ch)`;
+        el.style.paddingLeft = `calc((${cell}cqw - 1ch) / 2)`;
+      }
       el.disabled = ro;
       el.addEventListener("input", () => change(f, el.value));
       track(f, (v) => { if (el.value !== v) el.value = v as string; });
@@ -95,8 +105,14 @@ const ui = (ctx: Ctx) => ctx.local(() => {
         const aria = f.type === "radio" ? `${label(f)}: ${w.onValue}` : undefined;
         const el = control(f, w, aria, radioName);
         el.classList.add("vw__ctl", `vw__ctl--${f.type}`);
-        el.style.left = `${r.left * 100}%`;
-        el.style.top = `${r.top * 100}%`;
+        const dot = f.type === "checkbox" || f.type === "radio"; // may be shown larger than it is printed (24px for a finger): grows from its middle
+        el.style.left = `${(r.left + (dot ? r.width / 2 : 0)) * 100}%`;
+        el.style.top = `${(r.top + (dot ? r.height / 2 : 0)) * 100}%`;
+        if (dot && s.found) {
+          el.classList.add("vw__ctl--printed");
+          el.style.setProperty("--bw", `${r.width * 100}cqw`);
+          el.style.setProperty("--bh", `${((r.height * vp.height) / vp.width) * 100}cqw`);
+        }
         el.style.width = `${r.width * 100}%`;
         el.style.height = `${r.height * 100}%`;
         if (f.type === "text" || f.type === "dropdown") el.style.fontSize = `${(Math.min(Math.max(r.height * vp.height * 0.6, 6), 14) / vp.width) * 100}cqw`;
@@ -132,9 +148,19 @@ const ui = (ctx: Ctx) => ctx.local(() => {
   /** The file changed or its form was read: start over. */
   function load(f: NonNullable<typeof ctx.file>) {
     s.loading = true;
-    s.error = "";
-    formInfo(ctx, f).then((info) => {
-      if (s.fileId !== f.id) return;
+    s.error = s.looking = "";
+    s.found = undefined;
+    const here = () => s.fileId === f.id;
+    formInfo(ctx, f).then(async (info) => {
+      if (here() && !info.hasXFA && !info.fields.some(FILLABLE)) {
+        s.looking = "Looking for lines and boxes to fill in...";
+        ctx.refresh();
+        const found = await findBlanks(f, here, (p, of) => { s.looking = `Looking for lines and boxes to fill in, page ${p} of ${of}...`; ctx.refresh(); });
+        if (here() && found.fields.length) { s.found = found; info = { ...info, fields: [...info.fields, ...found.fields] }; }
+      }
+      return info;
+    }).then((info) => {
+      if (!here()) return;
       s.loading = false;
       s.info = info;
       s.values.clear();
@@ -145,7 +171,7 @@ const ui = (ctx: Ctx) => ctx.local(() => {
       for (const i of pages) { const slot = s.pv.slots[i]; if (slot?.vp) buildSlot(slot); else if (slot) void s.pv.ensure(i); }
       ctx.refresh();
     }, (e: unknown) => {
-      if (s.fileId !== f.id) return;
+      if (!here()) return;
       s.loading = false;
       s.error = errorMessage(e);
       ctx.refresh();
@@ -153,12 +179,19 @@ const ui = (ctx: Ctx) => ctx.local(() => {
   }
 });
 
+const link = (id: string, text: string) => h("a", { href: `#/${id}`, text, attrs: { "data-testid": `fill-to-${id}` } });
+/** What was found on a form that has no fields, and where to go for the rest. */
+function foundHint(b: Blanks, n: number, pages = 0): (string | Node)[] {
+  return [`This form has no fields of its own, so MossPDF looked for printed lines and boxes: ${plural(n, "place")} to fill in. `,
+    ...(b.signs ? ["Add your signature with ", link("sign", "Sign"), ". "] : []), "Missed one? Type anywhere with ", link("edit", "Edit PDF"), ".",
+    ...(b.skipped && pages ? [` Only the first ${pages - b.skipped} pages were searched.`] : [])];
+}
 const editable = (u: ReturnType<typeof ui>) => u.info?.fields.filter(FILLABLE) ?? [];
 
 export const fill: ToolDef = {
   id: "fill", title: "Fill forms", heading: "Fill in a form", group: "Fill and sign",
   blurb: "Fill in a PDF form.",
-  lede: "Type into the fields of a PDF form, on the page or in the list below, then save a filled copy.",
+  lede: "Type into the fields of a PDF form, on the page or in the list below, then save a filled copy. A printed form with no fields works too: MossPDF finds its lines and boxes.",
   how: "Add a PDF form, type into its fields, then save the filled copy.",
   next: ["sign", "flatten", "compress", "password"],
   accepts: "pdf",
@@ -176,13 +209,14 @@ export const fill: ToolDef = {
     }
     const n = editable(u).length;
     const none = !!u.info && n === 0;
-    u.hint.hidden = !!u.info && n > 0;
-    u.hint.replaceChildren(
+    u.hint.hidden = !!u.info && n > 0 && !u.found;
+    u.hint.replaceChildren(h("span", {}, // one child: the banner lays its children out in columns
       ...(!f ? ["Add a PDF form above to start."]
         : u.error ? [u.error]
-        : u.loading || !u.info ? ["Reading the form..."]
-        : none ? ["This PDF has no form fields MossPDF can fill. To put your name, a date or a signature anywhere on a page, use ", h("a", { href: "#/sign", text: "Sign", attrs: { "data-testid": "fill-to-sign" } }), "."]
-        : []));
+        : u.loading || !u.info ? [u.looking || "Reading the form..."]
+        : u.found ? foundHint(u.found, n, ctx.file?.info?.pageCount)
+        : none ? ["This PDF has no form fields MossPDF can fill, and no printed lines or boxes were found. To type anywhere on a page, use ", link("edit", "Edit PDF"), ". To put your name, a date or a signature on it, use ", link("sign", "Sign"), "."]
+        : [])));
     u.flatten.el.hidden = u.pv.el.hidden = u.phone.hidden = u.listBox.hidden = !u.info || n === 0;
   },
   warnings(ctx) {
@@ -207,6 +241,7 @@ export const fill: ToolDef = {
   async run(ctx) {
     const u = ui(ctx);
     const values = Object.fromEntries([...u.changed].map((n) => [n, u.values.get(n)!]));
+    if (u.found) return [await ctx.call<OpResult>("fillBlanks", { file: ctx.input(ctx.file!), input: { fields: u.found.make, values, flatten: u.flatten.input.checked }, o: { producerCredit: ctx.producerCredit } })];
     return [await ctx.call<OpResult>("fillForm", { file: ctx.input(ctx.file!), values, flatten: u.flatten.input.checked, o: { producerCredit: ctx.producerCredit } })];
   },
 };
