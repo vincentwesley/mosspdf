@@ -92,6 +92,13 @@ test.describe("desktop", () => {
     await expect(html(page)).toHaveAttribute("data-logo", "short");
   });
 
+  test("the logo never starts the browser's own link drag (Firefox did, and the logo stayed put)", async ({ page }) => {
+    await open(page);
+    await expect(link(page)).toHaveAttribute("draggable", "false");
+    const stopped = await link(page).evaluate((el) => !el.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true })));
+    expect(stopped).toBe(true);
+  });
+
   test("dragging the logo right snaps to long, left to short, and never navigates", async ({ page }) => {
     await open(page);
     const url = page.url();
