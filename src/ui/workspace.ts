@@ -103,6 +103,9 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
 
   // ---- skeleton ----
   const h1 = h("h1", { text: tool.heading ?? tool.title, attrs: { tabindex: -1, "data-testid": "view-heading" } });
+  const lede = h("p", { class: "view__lede", text: tool.lede });
+  const head = h("header", { class: "view__head" }, toolBox(tool.id, true), h1, lede);
+  const more = h("button", { class: "hs-btn hs-btn--secondary hs-btn--sm desk__more", type: "button", text: multi ? "Add more" : "Change PDF", attrs: { "data-testid": "desk-more" }, on: { click: () => (multi ? fl.el : dz).querySelector<HTMLElement>("[data-testid=add-more], [data-testid=choose-files]")!.click() } });
   const intake = (list: File[]) => {
     if (single) {
       // One PDF at a time: a new one replaces the current one, with an undo.
@@ -159,7 +162,10 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
   const memOk = h("button", { class: "hs-btn hs-btn--secondary", type: "button", text: "Try anyway", attrs: { "data-testid": "mem-try-anyway" } });
   const memBox = h("p", { class: "hs-banner hs-banner--warn", hidden: true, attrs: { role: "alert", "data-testid": "mem-warning" } }, memText, " ", memOk);
   let memKey = ""; // the files the owner already said "try anyway" for
-  const bar = h("div", { class: "actionbar" }, h("div", { class: "actionbar__in" }, memBox, prog, status, errBox, why, h("div", { class: "actionbar__btns" }, primary, cancel, clearAll)));
+  // Desk: the page tools (their options hold a .sg-layout) give the screen to the page once a file is open: one slim bar on top, the options beside
+  // the page (a sheet over its lower half on a small screen), and the lede, the tray and "last settings" in with the options.
+  const optBtn = h("button", { class: "hs-btn hs-btn--secondary desk__opt", type: "button", text: "Options", attrs: { "aria-expanded": "false", "data-testid": "desk-options" }, on: { click: () => sheet(!el.classList.contains("is-sheet")) } });
+  const bar = h("div", { class: "actionbar" }, h("div", { class: "actionbar__in" }, memBox, prog, status, errBox, why, h("div", { class: "actionbar__btns" }, primary, cancel, optBtn, clearAll)));
 
   const kbd = h("details", { class: "kbd", attrs: { "data-testid": "kbd-help" } },
     h("summary", { text: "Keyboard shortcuts" }),
@@ -179,6 +185,26 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
   if (grid) gridBox.append(grid.el, kbd);
   if (tool.run) pushRecent(tool.id);
   if (tool.options) optSet.append(tool.options(ctx));
+  const lay = optSet.querySelector<HTMLElement>(".sg-layout"), side = lay?.querySelector<HTMLElement>(".sg-side");
+  const sheet = (open: boolean) => {
+    el.classList.toggle("is-sheet", open); optBtn.setAttribute("aria-expanded", String(open));
+    const at = document.activeElement as HTMLElement;
+    if (!open && optBtn.offsetParent && side?.contains(at)) at.blur(); // a list drawn again gives the focus back to its field, which would open the sheet again; also puts a phone's keyboard away
+  };
+  let tapped = 0;
+  if (lay && side) {
+    for (const t of ["pointerdown", "change"]) lay.addEventListener(t, (e) => { if (!side.contains(e.target as Node)) { sheet(false); tapped = e.timeStamp; } }, true); // the page, or Read's modes above it
+    side.addEventListener("focusin", () => sheet(true));
+    new MutationObserver((ms) => { if (performance.now() - tapped < 1500 && ms.some((m) => (m.target as Element).matches("p.field__msg") && m.target.textContent)) sheet(true); }).observe(side, { childList: true, subtree: true }); // a tap on the page that asks for something ("Type the text to add first") shows it
+    new ResizeObserver(() => el.style.setProperty("--act-h", `${bar.offsetHeight}px`)).observe(bar);
+  }
+  function desk(on: boolean) {
+    if (!side || on === el.classList.contains("is-desk")) return;
+    el.classList.toggle("is-desk", on);
+    sheet(false);
+    if (on) side.prepend(lede, ...(matchMedia("(min-width: 64rem)").matches ? [warnBox] : []), tr.el, memBar, ...(multi ? [fl.el] : []));
+    else { head.append(lede); dz.after(tr.el); optSum.after(memBar); optBox.before(warnBox); if (multi) tip.before(fl.el); }
+  }
 
   // ---- logic ----
   function syncItems() {
@@ -234,6 +260,8 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     bar.hidden = !has;
     bar.classList.toggle("is-busy", busy);
     resultBox.hidden = results.length === 0;
+    more.disabled = busy;
+    desk(!fold && mine().some((f) => f.status === "ready" || (f.status === "loading" && el.classList.contains("is-desk")))); // loading: an undo re-reads the file, the page stays
   }
 
   async function run() {
@@ -417,8 +445,9 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
   addEventListener("mosspdf:save", onSave);
 
   const el = h("div", { class: "view tool" },
-    h("header", { class: "view__head" }, toolBox(tool.id, true), h1, h("p", { class: "view__lede", text: tool.lede })),
-    dz, tr.el, soon, notice, carryBox, ...(bb ? [bb] : []), fl.el, tip, warnBox, optBox, gridBox, resultBox, bar);
+    ...(side ? [h("div", { class: "desk__top" }, head, bb, more)] : [head]),
+    dz, tr.el, soon, notice, carryBox, side ? null : bb, fl.el, tip, warnBox, optBox, gridBox, resultBox, bar);
+  el.addEventListener("keydown", (e) => { if (e.key === "Escape" && el.classList.contains("is-sheet") && optBtn.offsetParent) { e.preventDefault(); sheet(false); optBtn.focus(); } });
   // Last-used options come back unless the route carries a preset (#/convert?to=docx) or the tool opts out; Reset returns to the panel's own defaults.
   const remember = !!tool.options && remembers(tool.id, toolById(tool.id)?.remember);
   if (remember && !ctx.params.size) {

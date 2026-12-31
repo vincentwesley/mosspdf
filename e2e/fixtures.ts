@@ -70,6 +70,32 @@ export const test = base.extend<{ allowedErrors: RegExp[] }>({
   },
 });
 
+/** On a small screen the page tools keep their options in a closed sheet (D51). A person opens Options before using one and closes it to reach the page under it, so a click on either does too. */
+base.beforeEach(({ page }) => {
+  const proto = Object.getPrototypeOf(page.locator("body")) as Record<string, ((...a: unknown[]) => Promise<unknown>) & { sheet?: true }>;
+  for (const m of ["click", "check", "uncheck", "setChecked", "tap", "selectOption"]) {
+    const own = proto[m];
+    if (own.sheet) continue;
+    proto[m] = Object.assign(async function (this: Locator, ...a: unknown[]) {
+      const move = async (): Promise<boolean> => {
+        const moved = await this.evaluate((e) => {
+          const b = document.querySelector<HTMLElement>("[data-testid=desk-options]");
+          const wrong = e.closest(".is-sheet") ? e.closest(".sg-layout") && !e.closest(".sg-side") : e.closest(".is-desk .sg-side");
+          return !!wrong && !!b?.offsetParent && (b.click(), true);
+        }).catch(() => false); // a wrong or missing element is the action's own error to report
+        if (moved) await this.page().waitForTimeout(250); // it slides
+        return moved;
+      };
+      await move();
+      if ((this.page().viewportSize()?.width ?? 0) >= 1024) return own.apply(this, a);
+      // The options move into the sheet once the file has opened, which can be between the look above and the action.
+      const k = m === "selectOption" || m === "setChecked" ? 1 : 0;
+      const quick = [...a]; quick[k] = { timeout: 2500, ...(a[k] as object | undefined) };
+      try { return await own.apply(this, quick); } catch (e) { if (await move()) return own.apply(this, a); if (!/Timeout/.test(String(e))) throw e; return own.apply(this, a); }
+    }, { sheet: true as const });
+  }
+});
+
 /** Resolves once the page has fired `mosspdf:sealed` (and the fixture has recorded it). Requests from then on fail the test. */
 export async function waitForSeal(page: Page, timeout = 45_000): Promise<void> {
   await page.waitForFunction(() => (window as unknown as Win).__phSealed === true, undefined, { timeout });
