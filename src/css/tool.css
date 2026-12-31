@@ -316,7 +316,7 @@ body:has(.is-desk) .top { padding-block: var(--s1); }
 
 /* ---- redact, photo clean, edit, create form ---- */
 .rd .sg-list:empty::before, .ph .sg-list:empty::before { content: none; }
-.ed .sg-list:empty::before { content: "Nothing added yet."; }
+.ed .sg-list:empty::before { content: "Nothing changed yet."; }
 .cf .sg-list:empty::before { content: "No fields yet."; }
 .rd-box { position: absolute; box-sizing: border-box; border: 2px dashed #e9a07f; background: transparent; }
 .rd-box--on { background: rgb(8 8 8 / 0.86); border: 2px solid #e9a07f; }
@@ -333,6 +333,22 @@ body:has(.is-desk) .top { padding-block: var(--s1); }
 .ph-stage { position: relative; width: min(100%, 820px); margin-inline: auto; border: 1px solid var(--border); line-height: 0; background: #fff; }
 .ph-canvas { display: block; width: 100%; height: auto; }
 .ph .vw__overlay, .ph-overlay { position: absolute; inset: 0; cursor: crosshair; }
+/* Change text: a spot over each line of the page, and the editor under the picked one. */
+.ed.is-change .vw__overlay { cursor: default; }
+.tx[hidden] { display: none; }
+.tx__line { position: absolute; margin: 0; padding: 0; min-width: 6px; min-height: 6px; background: transparent; border: 0; border-bottom: 1px dashed rgb(20 103 58 / 0.45); cursor: text; }
+.tx__line::after { content: ""; position: absolute; inset: -4px -2px; } /* a finger's worth more */
+.tx__line:is(:hover, .is-open) { background: rgb(79 224 160 / 0.24); outline: 2px solid #14673a; }
+.tx__line:focus-visible { outline: 3px solid #14673a; outline-offset: 2px; }
+.tx__line.is-changed { border-bottom: 2px solid #14673a; }
+.tx__line.is-fixed { border-bottom-color: transparent; cursor: help; }
+.tx__line.is-fixed:is(:hover, .is-open) { background: rgb(0 0 0 / 0.07); outline-color: #6b6b6b; }
+.tx-ed { --w: min(100% - 8px, 27rem); position: absolute; left: max(4px, min(var(--x), 100% - var(--w) - 4px)); width: var(--w); z-index: 3; display: grid; gap: var(--s2); padding: var(--s3); box-sizing: border-box; cursor: auto; color: var(--fg); background: var(--bg-elev); border: 2px solid var(--accent); box-shadow: 4px 4px 0 0 rgb(0 0 0 / 0.35); forced-color-adjust: auto; }
+.tx-ed .field { max-width: none; }
+.tx-ed .field__msg { margin: 0; }
+.field__long { resize: none; overflow: hidden; line-height: 1.35; max-height: 9rem; }
+.tx-ed__row { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: end; justify-content: flex-end; }
+.tx-ed__row .field { flex: 1 1 11rem; }
 .ed-whiteout { background: #fff; outline: 1px dashed #777; box-sizing: border-box; }
 .ed-highlight { background: rgb(255 235 51 / 0.45); mix-blend-mode: multiply; box-sizing: border-box; }
 .ed-rect { box-sizing: border-box; border: 2px solid #000; }

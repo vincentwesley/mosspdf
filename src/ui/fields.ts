@@ -44,6 +44,13 @@ export function textField(o: Base & { value?: string; placeholder?: string; inpu
   return wrap(o, input);
 }
 
+/** A text field that shows a long line whole: it wraps and grows with what is typed. */
+export function longField(o: Base & { value?: string }): Field<HTMLTextAreaElement> {
+  const input = h("textarea", { class: "hs-input field__long", id: o.id, attrs: { rows: 1, autocomplete: "off", spellcheck: "true" } });
+  input.value = o.value ?? "";
+  return wrap(o, input);
+}
+
 export function numberField(o: Base & { value: number; min?: number; max?: number; step?: number; decimal?: boolean }): Field {
   const input = h("input", { class: "hs-input", id: o.id, type: "number", attrs: { min: o.min, max: o.max, step: o.step, value: o.value, inputmode: o.decimal ? "decimal" : "numeric" } });
   return wrap(o, input);

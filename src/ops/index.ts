@@ -25,6 +25,7 @@ export { accessibilityCheck, type A11yCheck, type A11yReport, type A11yStatus } 
 
 // Edit PDF
 export { editPages, type EditInput, type EditItem } from "./edit";
+export { retext, retextPreview, textPage, type Drawn, type Keep, type PageText, type TextEdit, type TextLine } from "./retext";
 export { annotate, type AnnotInput, type AnnotItem } from "./annotate";
 export { flowToPdf, type FlowOptions } from "./flow";
 // Tools 3: rotate, crop
