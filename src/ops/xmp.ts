@@ -32,9 +32,10 @@ export function xmpSet(xml: string, q: XmpKey, value: string | null): string {
   const body =
     q === "dc:title" || q === "dc:description" ? `<rdf:Alt><rdf:li xml:lang="x-default">${v}</rdf:li></rdf:Alt>` : q === "dc:creator" ? `<rdf:Seq><rdf:li>${v}</rdf:li></rdf:Seq>` : v;
   const prefix = q.split(":")[0];
-  const decl = out.includes(`xmlns:${prefix}=`) ? "" : ` xmlns:${prefix}="${NS[prefix]}"`;
   const m = /<rdf:Description\b([^>]*?)(\/?)>/.exec(out);
   if (!m) return xml; // nowhere to put it: leave the packet alone rather than break it
+  // Only a declaration on this block or around it counts: many programs write one block per namespace, each with its own.
+  const decl = out.slice(0, m.index + m[0].length).includes(`xmlns:${prefix}=`) ? "" : ` xmlns:${prefix}="${NS[prefix]}"`;
   const el = `<${q}>${body}</${q}>`;
   const open = `<rdf:Description${m[1]}${decl}`;
   out = out.slice(0, m.index) + (m[2] ? `${open}>${el}</rdf:Description>` : `${open}>${el}`) + out.slice(m.index + m[0].length);

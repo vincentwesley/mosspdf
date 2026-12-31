@@ -130,6 +130,9 @@ export interface ReportData {
   notes: string[];
   changes: { label: string; removed?: string; added?: string }[];
 }
+/** The day on this device ("2027-01-01"). toISOString() is the day in London: in Singapore yesterday until 8 in the morning. */
+export const localDay = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
 export function reportData(c: Comparison, nameA: string, nameB: string, date: string, pixelPages: number, extra: string[] = []): ReportData {
   return {
     nameA, nameB, date, summary: summaryLine(c, pixelPages), notes: [...notes(c), ...extra],

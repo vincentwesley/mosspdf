@@ -54,5 +54,7 @@ export interface Inspection {
   pageSizes: { w: number; h: number; rotate: number }[];
   title?: string;
   repaired: boolean;
+  /** The page list had a wrong page count, or a page without a usable size; `openPdf` corrected it (nothing on a page changes). */
+  pagesFixed?: boolean;
 }
 export type SplitMode = { kind: "ranges"; ranges: string } | { kind: "every"; n: number } | { kind: "size"; maxBytes: number } | { kind: "bookmarks" };

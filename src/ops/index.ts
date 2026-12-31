@@ -2,7 +2,7 @@ export { assemble, merge, split } from "./assemble";
 export { compress, type CompressLevel, type CompressResult } from "./compress";
 export { imagesToPdf, type ImageInput, type ImagesToPdfOptions } from "./images";
 export { readMetadata, writeMetadata, type Metadata, type MetadataEdit } from "./metadata";
-export { inspect } from "./open";
+export { inspect, openPdf } from "./open";
 export { parseRanges } from "./ranges";
 export { addPageNumbers, watermark, type NumberPosition, type PageNumberOptions, type WatermarkOptions } from "./stamp";
 export { PdfError } from "./types";
@@ -25,6 +25,8 @@ export { accessibilityCheck, type A11yCheck, type A11yReport, type A11yStatus } 
 
 // Edit PDF
 export { editPages, type EditInput, type EditItem } from "./edit";
+export { annotate, type AnnotInput, type AnnotItem } from "./annotate";
+export { flowToPdf, type FlowOptions } from "./flow";
 // Tools 3: rotate, crop
 export { rotatePages, type RotateOptions } from "./rotate";
 export { cropPages, type CropOptions } from "./crop";

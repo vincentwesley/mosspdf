@@ -1,7 +1,6 @@
 // Add blank pages: inserted into the file as it is (bookmarks and links stay), each the size of the page it follows
 // (the first page for "before the first"), as the viewer shows it.
-import { PDFDocument } from "@cantoo/pdf-lib";
-import { prepare } from "./common";
+import { loadPdf, prepare } from "./common";
 import { applyCredit } from "./metadata";
 import { view } from "./stamp";
 import { PdfError, type Engines, type InFile, type OpOptions, type OpResult } from "./types";
@@ -17,7 +16,7 @@ export interface AddPagesOptions {
 export async function addBlankPages(file: InFile, opts: AddPagesOptions, o: OpOptions, e: Engines): Promise<OpResult> {
   if (!Number.isInteger(opts.count) || opts.count < 1 || opts.count > 10) throw new PdfError("unsupported", "You can add 1 to 10 blank pages at a time. Change the number and try again.");
   const p = await prepare(file, o, e);
-  const doc = await PDFDocument.load(p.bytes, { updateMetadata: false });
+  const doc = await loadPdf(p.bytes);
   const n = doc.getPageCount();
   const sizes = doc.getPages().map((pg) => { const v = view(pg); return [v.w, v.h] as [number, number]; });
   // 0-based index of the page each batch follows (-1 = before the first), taken from the end so earlier indexes stay valid.

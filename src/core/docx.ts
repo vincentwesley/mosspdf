@@ -1,14 +1,17 @@
 // PDF text items to paragraphs, and paragraphs to a minimal .docx (zip of XML written by hand with fflate). Pure.
 import { strToU8, zipSync } from "fflate";
+import { hasRtl, readingOrder } from "./bidi";
+import { upright } from "./turn";
 
 /** The part of a pdf.js TextItem that is used here. */
-export interface DocxItem { str: string; hasEOL?: boolean; fontName?: string; height?: number; transform?: number[] }
+export interface DocxItem { str: string; hasEOL?: boolean; fontName?: string; height?: number; width?: number; transform?: number[] }
 export interface Run { text: string; bold: boolean; italic: boolean }
 /** A picture for the docx: png/jpg bytes and its size in EMU. */
 export interface DocImage { bytes: Uint8Array; ext: "png" | "jpg"; cx: number; cy: number }
 /** `y` is the top baseline of a text paragraph (PDF units, up is larger); `image` makes it a picture paragraph. */
-export interface Para { runs: Run[]; heading: 0 | 1 | 2; y?: number; image?: DocImage }
-export interface Line { runs: Run[]; x: number; y: number; size: number }
+export interface Para { runs: Run[]; heading: 0 | 1 | 2; y?: number; image?: DocImage; rtl?: boolean }
+/** `x` is where the line starts: its left edge, or its right edge counted leftwards for a right-to-left line. */
+export interface Line { runs: Run[]; x: number; y: number; size: number; rtl?: boolean }
 /** Font style lookup by pdf.js font id, when the real font is known. */
 export type FontStyle = (fontName: string) => { bold: boolean; italic: boolean } | undefined;
 
@@ -22,13 +25,14 @@ export function toLines(items: readonly DocxItem[], fontStyle?: FontStyle): Line
   const out: Line[] = [];
   let cur: Line | null = null;
   const flush = () => { if (cur && cur.runs.some((r) => r.text.trim())) out.push(cur); cur = null; };
-  for (const it of items) {
+  for (const it of readingOrder(upright(items))) {
     const t = it.transform ?? [];
     const y = t[5] ?? 0;
     const size = it.height || Math.abs(t[3] ?? 0) || 10;
     if (cur && Math.abs(y - cur.y) > 0.5 * Math.max(size, cur.size)) flush();
     if (!cur) cur = { runs: [], x: t[4] ?? 0, y, size };
     if (it.str) {
+      if (!cur.runs.length && hasRtl(it.str)) { cur.rtl = true; cur.x = -((t[4] ?? 0) + (it.width ?? 0)); }
       const f = it.fontName ?? "";
       const st = fontStyle?.(f);
       add(cur.runs, { text: it.str, bold: st?.bold ?? /bold/i.test(f), italic: st?.italic ?? /italic|oblique/i.test(f) });
@@ -51,11 +55,11 @@ export function toParas(lines: readonly Line[], flow: boolean): Para[] {
     const heading = med && l.size >= 1.7 * med ? 1 : med && l.size >= 1.3 * med ? 2 : 0;
     const last = out[out.length - 1];
     const gap = prev ? prev.y - l.y : 0;
-    const joins = flow && prev && last && last.heading === heading && gap > 0 && gap <= 1.5 * Math.max(prev.size, l.size) && l.x - prev.x <= l.size;
+    const joins = flow && prev && last && last.heading === heading && !!l.rtl === !!prev.rtl && gap > 0 && gap <= 1.5 * Math.max(prev.size, l.size) && l.x - prev.x <= l.size;
     if (joins) {
       last.runs[last.runs.length - 1].text += " ";
       l.runs.forEach((r) => add(last.runs, r));
-    } else out.push({ runs: l.runs.map((r) => ({ ...r })), heading, y: l.y });
+    } else out.push({ runs: l.runs.map((r) => ({ ...r })), heading, y: l.y, ...(l.rtl ? { rtl: true } : {}) });
     prev = l;
   }
   return out;
@@ -94,8 +98,8 @@ const drawing = (rid: string, n: number, im: DocImage) =>
   `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${im.cx}" cy="${im.cy}"/><wp:docPr id="${n}" name="Picture ${n}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${n}" name="image${n}.${im.ext}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${im.cx}" cy="${im.cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
 
 const paraXml = (p: Para, pageBreak: boolean, pic = "") => {
-  const pr = (p.heading ? `<w:pStyle w:val="Heading${p.heading}"/>` : "") + (pageBreak ? "<w:pageBreakBefore/>" : "");
-  const runs = pic || p.runs.map((r) => `<w:r>${r.bold || r.italic ? `<w:rPr>${r.bold ? "<w:b/>" : ""}${r.italic ? "<w:i/>" : ""}</w:rPr>` : ""}<w:t xml:space="preserve">${esc(r.text)}</w:t></w:r>`).join("");
+  const pr = (p.heading ? `<w:pStyle w:val="Heading${p.heading}"/>` : "") + (pageBreak ? "<w:pageBreakBefore/>" : "") + (p.rtl ? "<w:bidi/>" : "");
+  const runs = pic || p.runs.map((r) => `<w:r>${r.bold || r.italic || p.rtl ? `<w:rPr>${r.bold ? (p.rtl ? "<w:b/><w:bCs/>" : "<w:b/>") : ""}${r.italic ? (p.rtl ? "<w:i/><w:iCs/>" : "<w:i/>") : ""}${p.rtl ? "<w:rtl/>" : ""}</w:rPr>` : ""}<w:t xml:space="preserve">${esc(r.text)}</w:t></w:r>`).join("");
   return `<w:p>${pr ? `<w:pPr>${pr}</w:pPr>` : ""}${runs}</w:p>`;
 };
 

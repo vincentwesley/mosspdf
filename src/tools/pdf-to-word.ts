@@ -2,6 +2,7 @@
 import type { PDFPageProxy } from "pdfjs-dist/build/pdf.mjs";
 import { buildDocx, placeImages, toLines, toParas, type DocxItem, type FontStyle, type PagePic, type Para } from "../core/docx";
 import { store } from "../core/store";
+import { mulMat, textTurn, UPRIGHT, type Turn } from "../core/turn";
 import { PdfError, type OpResult } from "../ops/types";
 import { h, plural } from "../ui/dom";
 import { radioGroup } from "../ui/fields";
@@ -10,16 +11,15 @@ import { part, type Part } from "./parts";
 import type { Ctx } from "./types";
 
 // pdf.js operator codes (OPS in pdf.mjs; it is lazy-loaded so the values are copied here).
-const SAVE = 10, RESTORE = 11, TRANSFORM = 12, IMG = 85, IMG_INLINE = 86, IMG_REPEAT = 88;
+const SAVE = 10, RESTORE = 11, TRANSFORM = 12, IMG = 85, IMG_INLINE = 86, IMG_REPEAT = 88, FORM = 74, FORM_END = 75;
 const MIN_PX = 32;
 type Mat = number[];
-const mul = (m: Mat, n: Mat): Mat => [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3], m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5]];
 interface RawImg { width: number; height: number; kind?: number; data?: Uint8ClampedArray | Uint8Array; bitmap?: ImageBitmap }
 
-/** pdf.js image data to a PNG (canvas). RGB/RGBA/gray; null when the format is not one of those. */
-async function toPng(img: RawImg): Promise<Uint8Array | null> {
+/** pdf.js image data to a PNG (canvas), turned as it lies on the page. RGB/RGBA/gray; null when the format is not one of those. */
+async function toPng(img: RawImg, turn: number): Promise<Uint8Array | null> {
   const { width: w, height: hh } = img;
-  const c = document.createElement("canvas");
+  let c = document.createElement("canvas");
   c.width = w; c.height = hh;
   const g = c.getContext("2d");
   if (!g) return null;
@@ -33,31 +33,50 @@ async function toPng(img: RawImg): Promise<Uint8Array | null> {
     else return null;
     g.putImageData(new ImageData(rgba, w, hh), 0, 0);
   } else return null;
+  if (turn) {
+    const t = document.createElement("canvas"), side = turn % 180 !== 0;
+    t.width = side ? hh : w; t.height = side ? w : hh;
+    const tg = t.getContext("2d");
+    if (!tg) return null;
+    tg.translate(t.width / 2, t.height / 2);
+    tg.rotate((-turn * Math.PI) / 180);
+    tg.drawImage(c, -w / 2, -hh / 2);
+    c = t;
+  }
   const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/png"));
   return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
 }
 
-/** The pictures of a page with their upper edge and size in points, from the operator list. Duplicates of one object are kept once. */
-async function pagePics(page: PDFPageProxy, ops: { fnArray: number[]; argsArray: unknown[][] }): Promise<PagePic[]> {
+/** A picture by its pdf.js id. Large ones arrive after the page's drawing steps do, so wait for them (they used to be left out). */
+const picture = (page: PDFPageProxy, id: string) => new Promise<RawImg | null>((done) => {
+  const late = setTimeout(() => done(null), 20_000);
+  const got = (v: unknown) => { clearTimeout(late); done(v as RawImg | null); };
+  try { (id.startsWith("g_") ? page.commonObjs : page.objs).get(id, got); } catch { got(null); }
+});
+
+/** The pictures of a page with their upper edge and size in points, from the operator list, on the page as it reads (`turn`). Duplicates of one object are kept once. */
+async function pagePics(page: PDFPageProxy, ops: { fnArray: number[]; argsArray: unknown[][] }, turn: Turn): Promise<PagePic[]> {
   const out: PagePic[] = [];
   const seen = new Set<string>();
   const stack: Mat[] = [];
-  let ctm: Mat = [1, 0, 0, 1, 0, 0];
+  let ctm: Mat = [...UPRIGHT[turn]];
   for (let i = 0; i < ops.fnArray.length; i++) {
     const fn = ops.fnArray[i], a = ops.argsArray[i] as unknown[];
     if (fn === SAVE) stack.push(ctm);
-    else if (fn === RESTORE) ctm = stack.pop() ?? ctm;
-    else if (fn === TRANSFORM) ctm = mul(a as Mat, ctm);
+    else if (fn === FORM) { stack.push(ctm); if (a[0]) ctm = mulMat(a[0] as Mat, ctm); } // a drawing used as one object, with its own place
+    else if (fn === RESTORE || fn === FORM_END) ctm = stack.pop() ?? ctm;
+    else if (fn === TRANSFORM) ctm = mulMat(a as Mat, ctm);
     else if (fn === IMG || fn === IMG_REPEAT || fn === IMG_INLINE) {
-      const raw = fn === IMG_INLINE ? a[0] as RawImg : (typeof a[0] === "string" ? (page.objs.has(a[0]) ? page.objs.get(a[0]) as RawImg : page.commonObjs.has(a[0]) ? page.commonObjs.get(a[0]) as RawImg : null) : null);
+      const raw = fn === IMG_INLINE ? a[0] as RawImg : typeof a[0] === "string" ? await picture(page, a[0]) : null;
       if (!raw || raw.width < MIN_PX || raw.height < MIN_PX) continue;
       const key = typeof a[0] === "string" ? `${a[0]}@${ctm.join(",")}` : "";
       if (key && seen.has(key)) continue;
       if (key) seen.add(key);
       const [m0, m1, m2, m3, , f] = ctm;
-      const wPt = Math.hypot(m0, m1), hPt = Math.hypot(m2, m3);
+      const lie = ((Math.round(Math.atan2(m1, m0) / (Math.PI / 2)) + 4) % 4) * 90, side = lie % 180 !== 0;
+      const across = Math.hypot(m0, m1), up = Math.hypot(m2, m3), wPt = side ? up : across, hPt = side ? across : up;
       if (wPt < 8 || hPt < 8) continue;
-      const bytes = await toPng(raw);
+      const bytes = await toPng(raw, lie);
       if (bytes) out.push({ bytes, ext: "png", top: f + Math.max(0, m3) + Math.max(0, m1), wPt, hPt });
     }
   }
@@ -104,8 +123,10 @@ export const pdfToWord: Part = {
           return { bold: !!(f.bold || f.black) || /bold|black|heavy/i.test(n), italic: !!f.italic || /italic|oblique/i.test(n) };
         } catch { return undefined; }
       };
-      let paras = toParas(toLines(tc.items.filter((it) => "str" in it) as unknown as DocxItem[], style), flow);
-      if (pics) paras = placeImages(paras, await pagePics(page, ops as never), page.view[2] - page.view[0]);
+      const items = tc.items.filter((it) => "str" in it) as unknown as DocxItem[];
+      let paras = toParas(toLines(items, style), flow);
+      const turn = textTurn(items, page.rotate), w = page.view[2] - page.view[0], hh = page.view[3] - page.view[1];
+      if (pics) paras = placeImages(paras, await pagePics(page, ops as never, turn), turn % 180 ? hh : w);
       pages.push(paras);
       page.cleanup();
     }

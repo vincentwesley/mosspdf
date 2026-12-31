@@ -1,5 +1,5 @@
 // PDF to Word: a generated PDF with a heading and two paragraphs comes back as a .docx.
-import { PDFDocument, StandardFonts } from "@cantoo/pdf-lib";
+import { PDFDocument, StandardFonts, degrees } from "@cantoo/pdf-lib";
 import { strFromU8, unzipSync } from "fflate";
 import { encodePng } from "../src/ops/extractimages";
 import { test, expect, downloadAndCheck, loadApp } from "./fixtures";
@@ -48,6 +48,47 @@ test("pdf to word: bold heading and a picture", async ({ page }) => {
   expect(Object.keys(z).some((k) => /^word\/media\/image1\.(png|jpg)$/.test(k))).toBe(true);
   expect(xml.indexOf("<w:drawing>")).toBeGreaterThan(xml.indexOf("Bold Title"));
   expect(xml.indexOf("<w:drawing>")).toBeLessThan(xml.indexOf("Body text here"));
+});
+
+test("pdf to word: a landscape page stored turned gives whole lines, and its picture upright in its place (Inbox 610)", async ({ page }) => {
+  // left half red, right half blue, twice as wide as high
+  const px = new Uint8Array(100 * 50 * 3);
+  for (let i = 0; i < 5000; i++) px[i * 3 + (i % 100 < 50 ? 0 : 2)] = 220;
+  const pdf = await PDFDocument.create();
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const im = await pdf.embedPng(Buffer.from(encodePng(100, 50, 3, px)));
+  const p = pdf.addPage([595, 842]);
+  p.setRotation(degrees(90));
+  const at = (x: number, y: number) => ({ x: 595 - y, y: x, rotate: degrees(90) }); // a place on the page as it is shown
+  p.drawText("Stock list", { ...at(60, 540), size: 12, font });
+  p.drawText("for March", { ...at(400, 540), size: 12, font });
+  p.drawImage(im, { ...at(60, 300), width: 200, height: 100 });
+  p.drawText("Counted by hand", { ...at(60, 200), size: 12, font });
+  // the picture again, inside a drawing that is placed at half size
+  const inner = await PDFDocument.create();
+  inner.addPage([400, 400]).drawImage(await inner.embedPng(Buffer.from(encodePng(100, 50, 3, px))), { x: 0, y: 100, width: 200, height: 100 });
+  const q = pdf.addPage([595, 842]);
+  q.drawText("Above", { x: 60, y: 700, size: 12, font });
+  q.drawPage((await pdf.embedPdf(await inner.save()))[0], { x: 60, y: 400, xScale: 0.5, yScale: 0.5 });
+  q.drawText("Below", { x: 60, y: 350, size: 12, font });
+  await loadApp(page, "/#/convert?to=docx");
+  await page.getByTestId("file-input").setInputFiles({ name: "turned.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) });
+  await expect(page.locator(READY)).toHaveCount(1);
+  await page.getByTestId("primary-action").click();
+  const z = unzipSync(new Uint8Array((await downloadAndCheck(page, () => page.getByTestId("result-download").click())).bytes));
+  const xml = strFromU8(z["word/document.xml"]);
+  const seen = [...xml.matchAll(/<w:p>(.*?)<\/w:p>/g)].map((m) => (m[1].includes("<w:drawing>") ? "picture" : [...m[1].matchAll(/<w:t[^>]*>([^<]*)/g)].map((t) => t[1]).join("").replace(/\s+/g, " ")));
+  expect(seen).toEqual(["Stock list for March", "picture", "Counted by hand", "Above", "picture", "Below"]);
+  const sizes = [...xml.matchAll(/<wp:extent cx="(\d+)" cy="(\d+)"/g)].map((m) => [+m[1], +m[2]]);
+  expect(sizes[0][0] / sizes[0][1]).toBeCloseTo(2, 1);
+  expect(sizes[1][0]).toBeCloseTo(100 / 595 * 7560310, -3);
+  const colours = await page.evaluate(async (b64) => {
+    const bmp = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))]));
+    const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
+    const g = c.getContext("2d")!; g.drawImage(bmp, 0, 0);
+    return { w: bmp.width, h: bmp.height, left: [...g.getImageData(10, 25, 1, 1).data], right: [...g.getImageData(90, 25, 1, 1).data] };
+  }, Buffer.from(z["word/media/image1.png"]).toString("base64"));
+  expect(colours).toEqual({ w: 100, h: 50, left: [220, 0, 0, 255], right: [0, 0, 220, 255] });
 });
 
 // Convert: every format produces a valid file (zip signature for the Office formats, text for md and txt, a zip of PNGs for images).

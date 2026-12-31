@@ -1,10 +1,10 @@
 // Create form: adds AcroForm fields (text, multi-line, checkbox, date, dropdown, signature area) at placed rectangles. Existing fields stay as they are.
 // Positions are fractions of the displayed page (like edit.ts), turned into user space with stamp.view/toUser, so /Rotate and CropBox need no special case.
 // ponytail: no JavaScript is written (no AFDate_FormatEx), so a date field is a text field with a tooltip; a signature area is a text field, not a /Sig certificate field.
-import { PDFBool, PDFCheckBox, PDFDocument, PDFDropdown, PDFTextField, PDFHexString, PDFName, StandardFonts, rgb, type PDFField } from "@cantoo/pdf-lib";
+import { PDFBool, PDFCheckBox, PDFDropdown, PDFTextField, PDFHexString, PDFName, StandardFonts, rgb, type PDFField } from "@cantoo/pdf-lib";
 import { FIELD_NAME, WIN_ANSI } from "../core/winansi";
 import { safeName } from "./assemble";
-import { prepare } from "./common";
+import { loadPdf, prepare } from "./common";
 import { applyCredit } from "./metadata";
 import { checkAbort } from "./open";
 import { toUser, view } from "./stamp";
@@ -26,7 +26,7 @@ const TIPS: Partial<Record<NewFieldKind, string>> = { date: "Date, for example 3
 
 export async function createForm(file: InFile, input: CreateFormInput, o: OpOptions, e: Engines): Promise<OpResult> {
   const p = await prepare(file, o, e);
-  const doc = await PDFDocument.load(p.bytes, { updateMetadata: false, preserveXFA: true });
+  const doc = await loadPdf(p.bytes, { preserveXFA: true });
   const bad = (m: string) => new PdfError("unsupported", m, file.name);
   if (!input.fields.length) throw bad("No fields are placed yet. Click a page to place a field, then save.");
   const form = doc.getForm();

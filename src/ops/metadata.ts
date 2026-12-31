@@ -55,16 +55,18 @@ export async function readMetadata(file: InFile, e: Engines): Promise<Metadata> 
   const doc = await PDFDocument.load(p.bytes, { updateMetadata: false });
   const ref = xmpRef(doc);
   const xml = ref ? readXmp(doc, ref) : "";
-  const pick = (v: string | undefined, k: XmpKey) => v ?? (xml ? xmpGet(xml, k) : undefined);
+  // A date in another format or a detail stored as the wrong type is left out: it must not stop the rest from being read and edited.
+  const lenient = <T,>(get: () => T): T | undefined => { try { return get(); } catch { return undefined; } };
+  const pick = (get: () => string | undefined, k: XmpKey) => lenient(get) ?? (xml ? xmpGet(xml, k) : undefined);
   return {
-    title: pick(doc.getTitle(), "dc:title"),
-    author: pick(doc.getAuthor(), "dc:creator"),
-    subject: pick(doc.getSubject(), "dc:description"),
-    keywords: pick(doc.getKeywords(), "pdf:Keywords"),
-    creator: pick(doc.getCreator(), "xmp:CreatorTool"),
-    producer: pick(doc.getProducer(), "pdf:Producer"),
-    created: doc.getCreationDate()?.toISOString(),
-    modified: doc.getModificationDate()?.toISOString(),
+    title: pick(() => doc.getTitle(), "dc:title"),
+    author: pick(() => doc.getAuthor(), "dc:creator"),
+    subject: pick(() => doc.getSubject(), "dc:description"),
+    keywords: pick(() => doc.getKeywords(), "pdf:Keywords"),
+    creator: pick(() => doc.getCreator(), "xmp:CreatorTool"),
+    producer: pick(() => doc.getProducer(), "pdf:Producer"),
+    created: lenient(() => doc.getCreationDate()?.toISOString()),
+    modified: lenient(() => doc.getModificationDate()?.toISOString()),
     hasXmp: !!ref,
   };
 }

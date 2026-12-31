@@ -355,7 +355,7 @@ for (const theme of THEMES) {
     await loadApp(page);
     await setTheme(page, theme);
     await add(page, "plain-3p", "mixed-sizes");
-    await expect(page.getByTestId("suggested")).toBeVisible();
+    await page.getByTestId("suggested").waitFor({ timeout: 10_000 }); // not expect().toBeVisible(): that pairing crashes Firefox in the following axe run
     await checkA11y(page, `home workbench ${theme}`);
   });
   test(`A-E2E-3 axe: error state (${theme})`, async ({ page }) => {

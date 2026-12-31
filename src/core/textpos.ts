@@ -2,9 +2,11 @@
 // that are fractions of the displayed page from its top left, the same unit the page viewer overlays and the ops use.
 // Pure and isomorphic: the caller passes the items and the viewport's numbers, so Node tests need no canvas.
 
+import { readingOrder } from "./bidi";
+
 /** Box as fractions of the displayed page, origin top left. */
 export interface Rect { x: number; y: number; w: number; h: number }
-export interface TextItem { str: string; transform: number[]; width: number; hasEOL?: boolean; fontName?: string }
+export interface TextItem { str: string; transform: number[]; width: number; hasEOL?: boolean; fontName?: string; /** first character at the right end (set by readingOrder) */ rtl?: boolean }
 export interface PageWord { text: string; r: Rect }
 export interface PageText {
   /** The page's text in reading order; lines are joined with "\n". */
@@ -33,7 +35,7 @@ export function layoutText(items: TextItem[], vt: number[], vw: number, vh: numb
   const words: PageWord[] = [];
   let prev: { end: [number, number]; dir: [number, number]; fs: number } | undefined;
   const sep = (ch: string, item: number) => { text += ch; chars.push({ item }); };
-  items.forEach((it, k) => {
+  readingOrder(items, measure && ((s, it) => measure({ ...it, str: s })?.at(-1) ?? 0)).forEach((it, k) => {
     const n = it.str.length;
     if (!n) { if (it.hasEOL && text && !text.endsWith("\n")) sep("\n", k); return; }
     const m = mul(vt, it.transform);
@@ -48,7 +50,8 @@ export function layoutText(items: TextItem[], vt: number[], vw: number, vh: numb
       else if (along > prev.fs * 0.25 && !/\s$/.test(text) && !/^\s/.test(it.str)) sep(" ", k);
     }
     const cum = measure?.(it);
-    const at = (i: number) => (cum && cum.length === n + 1 && cum[n] > 0 ? cum[i] / cum[n] : i / n);
+    const from0 = (i: number) => (cum && cum.length === n + 1 && cum[n] > 0 ? cum[i] / cum[n] : i / n);
+    const at = (i: number) => (it.rtl ? 1 - from0(i) : from0(i));
     const box = (i0: number, i1: number): Rect => {
       const xs: number[] = [], ys: number[] = [];
       for (const t of [at(i0), at(i1)]) for (const u of [-0.22, 1]) {

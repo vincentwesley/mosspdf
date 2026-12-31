@@ -76,6 +76,10 @@ test.describe("UX batch", () => {
     await expect(page.locator("body")).toHaveAttribute("data-view", "home");
     await expect(page.locator(".creator")).toBeVisible();
     await expect(page.locator(".studio-signoff")).toBeVisible();
+    // the tool cards' styles once took the credits card too: its title beside it, its words cut off on phones
+    const [head, body, text] = await Promise.all([".card__head", ".card__body", ".creator__text"].map(async (c) => (await page.locator(`.creator ${c}`).boundingBox())!));
+    expect(body!.y).toBeGreaterThanOrEqual(head!.y + head!.height - 1);
+    expect(text!.x + text!.width).toBeLessThanOrEqual(body!.x + body!.width);
     await page.evaluate(() => { location.hash = "#/merge"; });
     await expect(page.locator("body")).toHaveAttribute("data-view", "tool");
     await expect(page.locator(".creator")).toBeHidden();
@@ -114,5 +118,58 @@ test.describe("UX batch", () => {
     await page.getByTestId("install-btn").click();
     expect(await page.evaluate(() => (window as unknown as { __p: number }).__p)).toBe(1);
     await expect(page.getByTestId("install-btn")).toHaveCount(0);
+  });
+
+  test("the drop area says how many PDFs a tool takes", async ({ page }) => {
+    await loadApp(page, "/#/merge");
+    const hint = page.locator(".dz__hint:visible");
+    await expect(hint).toHaveText("Takes two or more PDFs.");
+    for (const [id, says] of [["compress", "Takes one PDF, or several at once."], ["watermark", "Takes one PDF, or several at once."], ["pages", "Takes one or more PDFs."], ["split", "Takes one PDF."], ["compare", "Takes two PDFs: the original and the changed one."]]) {
+      await page.evaluate((h) => { location.hash = h; }, `#/${id}`);
+      await expect(hint, id).toHaveText(says!);
+    }
+  });
+});
+
+// Windows contrast themes replace every background and drop shadows: what is chosen, and what lies on a page, must still show.
+test.describe("contrast themes", () => {
+  test.use({ serviceWorkers: "block" });
+  test.beforeEach(async ({ page, browserName }) => {
+    test.skip(browserName === "webkit", "Safari has no contrast themes");
+    await page.emulateMedia({ forcedColors: "active" });
+  });
+  const look = (page: Page, sel: string, pseudo?: string) => page.locator(sel).first().evaluate((el, ps) => {
+    const s = getComputedStyle(el, ps ?? null);
+    return [s.backgroundColor, s.borderTopColor, s.outlineStyle, s.outlineColor, s.visibility].join(" ");
+  }, pseudo);
+
+  test("a chosen option, page, tab and place look different from the rest", async ({ page }) => {
+    await loadApp(page, "/#/compress");
+    await add(page, corpus("plain-3p"));
+    await readyRows(page, 1);
+    expect(await look(page, ".radios--cards .radios__opt:has(:checked)")).not.toBe(await look(page, ".radios--cards .radios__opt:not(:has(:checked))"));
+    const tick = await page.locator(".hs-check:checked").first().evaluate((el) => [getComputedStyle(el, "::before").backgroundColor, getComputedStyle(el).backgroundColor]);
+    expect(tick[0]).not.toBe(tick[1]);
+
+    await page.evaluate(() => { location.hash = "#/page-numbers"; });
+    await expect(page.locator(".pos__dot").first()).toBeAttached();
+    expect(await look(page, ".pos__cell:has(:checked) .pos__dot")).not.toBe(await look(page, ".pos__cell:not(:has(:checked)) .pos__dot"));
+
+    await page.evaluate(() => { location.hash = "#/pages"; });
+    await page.locator(".pg__chk").first().click();
+    await expect(page.locator(".pg.is-selected")).toHaveCount(1);
+    expect(await look(page, ".pg.is-selected")).not.toBe(await look(page, ".pg:not(.is-selected)"));
+    expect(await look(page, ".pg__chk input:checked + .pg__chk__box")).not.toBe(await look(page, ".pg__chk input:not(:checked) + .pg__chk__box"));
+    await expect(page.locator(".pg__chk input:not(:checked) + .pg__chk__box .ico").first()).toBeHidden();
+    expect(await look(page, ".pg-size label:has(:checked)")).not.toBe(await look(page, ".pg-size label:not(:has(:checked))"));
+  });
+
+  test("what is put on a page keeps its own colours", async ({ page }) => {
+    await loadApp(page, "/#/edit");
+    await add(page, corpus("plain-3p"));
+    await readyRows(page, 1);
+    await page.getByLabel("Text to add").fill("Hello there");
+    await page.getByTestId("pv-overlay").first().click({ position: { x: 60, y: 160 } });
+    await expect(page.locator(".sg-item__text").first()).toHaveCSS("color", "rgb(0, 0, 0)");
   });
 });

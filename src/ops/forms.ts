@@ -1,7 +1,7 @@
 // Reading and filling AcroForm fields. Text goes in with Helvetica, or Noto Sans when a value has characters beyond WinAnsi (D20); anything else gets a plain error.
-import { PDFCheckBox, PDFDocument, PDFDropdown, PDFOptionList, PDFRadioGroup, PDFSignature, PDFTextField, type PDFDict } from "@cantoo/pdf-lib";
+import { PDFCheckBox, PDFDropdown, PDFOptionList, PDFRadioGroup, PDFSignature, PDFTextField, type PDFDict } from "@cantoo/pdf-lib";
 import { safeName } from "./assemble";
-import { prepare } from "./common";
+import { loadPdf, prepare } from "./common";
 import { applyCredit } from "./metadata";
 import { checkAbort } from "./open";
 import { pickFont } from "./ufont";
@@ -38,7 +38,9 @@ const looksSigned = (bytes: Uint8Array) => {
   return /\/ByteRange\s*\[/.test(s) && /\/Sig\b/.test(s);
 };
 
-const load = (bytes: Uint8Array) => PDFDocument.load(bytes, { updateMetadata: false, preserveXFA: true });
+/** pdf-lib refuses an empty field that allows formatted text; to us it is simply empty. */
+const textOf = (f: PDFTextField) => { try { return f.getText() ?? ""; } catch { return ""; } };
+const load = (bytes: Uint8Array) => loadPdf(bytes, { preserveXFA: true });
 
 export async function readForm(file: InFile, o: Pick<OpOptions, "signal">, e: Engines): Promise<FormInfo> {
   const p = await prepare(file, o, e);
@@ -50,7 +52,7 @@ export async function readForm(file: InFile, o: Pick<OpOptions, "signal">, e: En
   const fields: FormField[] = [];
   for (const f of form.getFields()) {
     let type: FieldType | undefined, value: FieldValue = "", options: string[] | undefined, multiline = false, maxLength: number | undefined;
-    if (f instanceof PDFTextField) { type = "text"; value = f.getText() ?? ""; multiline = f.isMultiline(); maxLength = f.getMaxLength(); }
+    if (f instanceof PDFTextField) { type = "text"; value = textOf(f); multiline = f.isMultiline(); maxLength = f.getMaxLength(); }
     else if (f instanceof PDFCheckBox) { type = "checkbox"; value = f.isChecked(); }
     else if (f instanceof PDFRadioGroup) { type = "radio"; value = f.getSelected() ?? ""; options = f.getOptions(); }
     else if (f instanceof PDFDropdown) { type = "dropdown"; value = f.getSelected()[0] ?? ""; options = f.getOptions(); }

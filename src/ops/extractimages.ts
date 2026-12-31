@@ -1,6 +1,6 @@
 // Extract images: the pictures inside a PDF as files. JPEG (DCTDecode) streams are saved byte for byte; plain 8-bit Gray/RGB/Indexed images
 // (Flate) are decoded and written as PNG, with an /SMask of the same size as alpha. Anything else is skipped and counted.
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, decodePDFRawStream, type PDFObject } from "@cantoo/pdf-lib";
+import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, decodePDFRawStream, type PDFObject } from "@cantoo/pdf-lib";
 import { zlibSync } from "fflate";
 import { prepare } from "./common";
 import { checkAbort } from "./open";
@@ -55,7 +55,7 @@ function decode(s: PDFRawStream): Pix | null {
   const w = num(d, "Width"), h = num(d, "Height");
   const f = filters(d);
   if (!w || !h || num(d, "BitsPerComponent") !== 8 || f.some((x) => x !== "FlateDecode" && x !== "Fl")) return null;
-  if (d.lookup(N("ImageMask")) || d.lookup(N("Mask"))) return null;
+  if (d.lookup(N("ImageMask")) === PDFBool.True || d.lookup(N("Mask"))) return null;
   const dec = d.lookup(N("Decode"));
   if (dec instanceof PDFArray && (dec.lookup(0) as PDFNumber | undefined)?.asNumber() === 1) return null; // inverted
   let cs: PDFObject | undefined = d.lookup(N("ColorSpace"));
@@ -140,7 +140,7 @@ export async function extractImages(file: InFile, opts: ExtractImagesOptions, o:
     o.onProgress?.(pi + 1, pages.length);
   }
   if (!out.length) {
-    throw new PdfError("unsupported", skipped ? `The ${skipped === 1 ? "picture" : `${skipped} pictures`} in this PDF can't be saved here because of their format. Use PDF to images to save whole pages instead.` : opts.skipTiny ? "No pictures of 64 px or more were found. Choose \"All pictures\" and try again." : "This PDF has no pictures to save. Text and drawings do not count as pictures.", file.name);
+    throw new PdfError("unsupported", skipped ? `The ${skipped === 1 ? "picture" : `${skipped} pictures`} in this PDF can't be saved here because of ${skipped === 1 ? "its" : "their"} format. Use PDF to images to save whole pages instead.` : opts.skipTiny ? "No pictures of 64 px or more were found. Choose \"All pictures\" and try again." : "This PDF has no pictures to save. Text and drawings do not count as pictures.", file.name);
   }
   if (skipped) out[0].warnings.push({ code: "skipped-images", message: `${skipped} ${skipped === 1 ? "picture was" : "pictures were"} skipped because ${skipped === 1 ? "its" : "their"} format isn't supported.` });
   return out;

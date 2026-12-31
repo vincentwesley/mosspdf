@@ -1,7 +1,8 @@
 // Pages per sheet: 2-up, 4-up and a saddle-stitch booklet. Each source page is embedded as a form XObject and drawn scaled to fit and
 // centred in its cell, turned by its own /Rotate (an embedded page ignores it) so it shows the way the viewer shows it.
 import { PDFDocument, PDFName, radians, rgb } from "@cantoo/pdf-lib";
-import { prepare } from "./common";
+import { bakeAnnotations } from "./flatten";
+import { loadPdf, prepare } from "./common";
 import { applyCredit } from "./metadata";
 import { checkAbort } from "./open";
 import { view } from "./stamp";
@@ -33,7 +34,10 @@ export function bookletOrder(n: number): ([number | null, number | null])[] {
 export async function nupPages(file: InFile, opts: NupOptions, o: OpOptions, e: Engines): Promise<OpResult> {
   if (!["2", "4", "booklet"].includes(opts.layout)) throw new PdfError("unsupported", "Choose 2 per sheet, 4 per sheet or booklet, then try again.");
   const p = await prepare(file, o, e);
-  const src = await PDFDocument.load(p.bytes, { updateMetadata: false });
+  const src = await loadPdf(p.bytes);
+  // Answers in form fields, notes and stamps are not part of the page itself, so placing the page alone would leave them out.
+  if (p.info.hasForms) try { src.getForm().updateFieldAppearances(); } catch { /* keep the appearances the file already has */ }
+  bakeAnnotations(src);
   const pages = src.getPages();
   for (const pg of pages) if (!pg.node.Contents()) pg.node.set(PDFName.of("Contents"), src.context.register(src.context.stream(""))); // pdf-lib cannot embed a page with no content
   const views = pages.map(view);

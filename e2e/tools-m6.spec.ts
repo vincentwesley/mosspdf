@@ -255,7 +255,8 @@ const VIEWS: { name: string; route: string; open: (page: Page) => Promise<void> 
     await page.getByTestId("rd-hitbox").first().waitFor({ state: "attached" });
   } },
   { name: "photo", route: "/#/photo", open: async (page) => {
-    await add(page, "photo-gps.jpg"); await expect(page.getByTestId("ph-exif")).toContainText("PagerCam");
+    await add(page, "photo-gps.jpg");
+    await page.getByTestId("ph-exif").filter({ hasText: /PagerCam/ }).waitFor({ timeout: 10_000 }); // not expect(): that pairing crashes Firefox in the following axe run
     await page.getByTestId("ph-add").click();
     await page.getByTestId("ph-box").waitFor({ state: "attached" });
   } },

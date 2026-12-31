@@ -100,8 +100,35 @@ export async function pageAction(card: Locator, testid: string): Promise<void> {
   await expect(menu).toBeHidden();
 }
 
+/**
+ * Waits until the page has stopped changing for half a second (at most 5 s). Page pictures are still being drawn for a
+ * moment after files are added; axe reads every pixel box at that point, and on a busy machine Firefox's page process now
+ * and then died doing both at once ("Page crashed" in 3 of 10 CI runs, always on the page with the most pictures).
+ */
+async function settled(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        const end = (): void => {
+          clearTimeout(quiet);
+          clearTimeout(limit);
+          seen.disconnect();
+          done();
+        };
+        let quiet = setTimeout(end, 500);
+        const limit = setTimeout(end, 5000);
+        const seen = new MutationObserver(() => {
+          clearTimeout(quiet);
+          quiet = setTimeout(end, 500);
+        });
+        seen.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+      }),
+  );
+}
+
 export async function checkA11y(page: Page, name: string, exclude: string[] = []): Promise<void> {
   await page.waitForTimeout(800); // entrance animations
+  await settled(page);
   const axe = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]);
   for (const sel of exclude) axe.exclude(sel); // optional 3rd param: CSS selectors to skip (use only for a reported bug)
   const { violations } = await axe.analyze();

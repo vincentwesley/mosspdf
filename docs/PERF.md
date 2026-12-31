@@ -31,7 +31,18 @@ An earlier run with a 458 MB variant of (b): compress 144 s, repair 6.6 s at 2.6
 
 - `src/engines/qpdf.ts`: `FS.writeFile(..., { Cb: true })` is Emscripten's `canOwn` (key minified in qpdf-wasm 0.3.1, pinned): the virtual file borrows the caller's buffer, saving one input-sized copy per qpdf call. Inputs are only ever read.
 - Scan already used `--json` without stream data (default `--json-stream-data=none`), so no stream bytes reach JS.
-- Left: repair still holds qpdf's output in MEMFS (grows by 12.5% steps, so about 2x transiently) plus the `FS.readFile` copy. Avoiding that needs a streaming output, not possible with this qpdf build's minified FS.
+- Left then: repair still held qpdf's output in MEMFS (grows by 12.5% steps, so about 2x transiently) plus the `FS.readFile` copy.
+
+## Repair, second pass (2026-12-24)
+Same test, Linux cloud machine, 193 MB noise file, two runs each:
+
+| | Peak over baseline | Time |
+|---|---|---|
+| Before | +581 MB (3.0x the file) | 1.05 s |
+| After | +216 to 224 MB (1.1x) | 0.44 s |
+
+- `src/engines/qpdf.ts` now catches a single output as qpdf writes it, in one buffer of about the input's size, cut to length at the end with `ArrayBuffer.transfer` (no copy; browsers without it make one). The virtual file's `write` is replaced; its minified name is found by what it does, and if a future build looks different the old path is used. `tests/qpdf-output.test.ts` compares both paths byte for byte and fails if the new one stops being used.
+- Every tool that asks qpdf for one file gains the same (Repair, Password, the structure step of Compress). Split keeps the virtual disk: many small files.
 
 ## Findings
 - No crashes or failures.
@@ -91,3 +102,18 @@ Merged v2.0 build (`v200`), median of runs; first run before the fixes in bracke
 | `/help/` | desktop | 100 | 100 | 100 | 100 | 0.4 s | 0 |
 
 \* The one failing SEO audit on the app is "robots.txt is not valid: unable to download". robots.txt is served fine (see the static pages, and `e2e/headers.spec.ts`); Lighthouse fetches it from inside the page, and the app has sealed itself against the network by then (D14). That is the privacy model working, not a crawler problem, so it stays. Mobile performance on `/` varies 93-96 between runs (total blocking time).
+
+## Lighthouse after the big tools (2026-12-24)
+Lighthouse mobile, median of 5, headless Chromium on a Linux cloud machine against `dist/` served by `wrangler dev`. The machine differs from November's, so compare the shape, not the last point.
+
+| Page | Performance (all 5) | Accessibility | Best practices | SEO | LCP | CLS |
+|---|---|---|---|---|---|---|
+| `/` | 100 (99-100) | 100 | 100 | 92* | 0.9 s | 0 |
+| `/#/merge` | 99 (94-100) | 100 | 100 | 92* | 0.9 to 3.1 s | 0 |
+| `/#/read` | 94 (93-94) | 100 | 100 | 92* | 3.1 s | 0 |
+| `/#/scan` | 93 (93-94) | 100 | 100 | 92* | 3.0 s | 0 |
+| `/#/doc-to-pdf` | 93 (93-94) | 100 | 100 | 92* | 3.1 s | 0 |
+| `/tools/bates-numbers/` | 100 | 100 | 100 | 100 | 1.1 s | 0 |
+
+- **Found and fixed:** tool pages jumped while they loaded (CLS 0.25 to 0.30, `/#/read` scored 81, `/#/scan` 91). The empty page held a screen's height only until the tool appeared; a tool page is shorter than that before a file is added, so the footer jumped up into view. The space is now kept, and `e2e/shell.spec.ts` fails if a tool page jumps again.
+- **LCP on tool pages** is the tool's opening sentence, which waits for the tools chunk (347 KB, 116 KB compressed; every tool is in it). On Lighthouse's slow 4G that is about 3 s; on this machine, unthrottled, 0.2 s. Splitting the chunk per tool isn't possible with the seal (nothing may load later), so it stays.

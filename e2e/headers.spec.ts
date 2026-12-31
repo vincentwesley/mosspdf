@@ -74,3 +74,18 @@ test("sitemap.xml and robots.txt are served", async ({ request }) => {
   expect(await sm.text()).toContain("/tools/merge/</loc>");
   expect(await (await request.get("/robots.txt")).text()).toContain("Sitemap:");
 });
+
+test.describe("a wrong address", () => {
+  // The browser logs the missing page's own 404 as an error; nothing else is let through.
+  test.use({ allowedErrors: [/^console\.error: Failed to load resource: the server responded with a status of 404 \(Not Found\)$/] });
+
+  test("status 404 and the site's own page, with the usual headers", async ({ page, request }) => {
+    const res = await request.get("/no-such-page");
+    expect(res.status()).toBe(404);
+    for (const [k, v] of Object.entries(expected.global)) expect(res.headers()[k], k).toBe(v);
+    await page.goto("/tools/no-such-tool/");
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await page.getByRole("link", { name: "See all tools" }).click();
+    await expect(page).toHaveURL(/\/$/);
+  });
+});

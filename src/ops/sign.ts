@@ -1,9 +1,9 @@
 // Visual signatures, initials, dates and text placed on pages. This is a picture, not a certified digital signature (D15).
 // Positions are fractions of the page as the viewer shows it (after /Rotate and CropBox), measured from the top left, so the same
 // numbers work at any zoom and on pages of different sizes. The op turns them into user space for each page.
-import { PDFDocument, type PDFImage } from "@cantoo/pdf-lib";
+import { type PDFImage } from "@cantoo/pdf-lib";
 import { safeName } from "./assemble";
-import { prepare } from "./common";
+import { loadPdf, prepare } from "./common";
 import { applyCredit } from "./metadata";
 import { checkAbort } from "./open";
 import { hex, toUser, view } from "./stamp";
@@ -27,7 +27,7 @@ export interface StampInput {
 
 export async function stampPage(file: InFile, input: StampInput, o: OpOptions, e: Engines): Promise<OpResult> {
   const p = await prepare(file, o, e);
-  const doc = await PDFDocument.load(p.bytes, { updateMetadata: false });
+  const doc = await loadPdf(p.bytes);
   const pages = doc.getPages();
   if (!input.items.length) throw new PdfError("unsupported", "Nothing is placed yet. Click a page to place a signature or some text, then save.", file.name);
   const font = await pickFont(doc, input.items.flatMap((it) => (it.kind === "text" ? [it.text] : [])));

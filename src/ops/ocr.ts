@@ -3,7 +3,7 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import type { OcrWord } from "../engines/ocr";
 import { safeName } from "./assemble";
-import { prepare } from "./common";
+import { loadPdf, prepare } from "./common";
 import { applyCredit } from "./metadata";
 import { checkAbort } from "./open";
 import { toUser, view } from "./stamp";
@@ -24,7 +24,7 @@ export interface OcrPage {
 export async function addTextLayer(file: InFile, pages: OcrPage[], o: OpOptions, e: Engines): Promise<OpResult> {
   if (!pages.length) throw new PdfError("unsupported", "No text was found to add. Try again, or use a clearer scan.", file.name);
   const p = await prepare(file, o, e);
-  const doc = await PDFDocument.load(p.bytes, { updateMetadata: false });
+  const doc = await loadPdf(p.bytes);
   for (const pg of pages) {
     if (!pg.image || pg.page >= doc.getPageCount()) continue;
     const img = await (pg.image.jpeg ? doc.embedJpg(pg.image.bytes) : doc.embedPng(pg.image.bytes));

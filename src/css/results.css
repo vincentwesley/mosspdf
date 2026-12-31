@@ -33,6 +33,7 @@
 .out__size { color: var(--fg-muted); }
 .out__dl { min-height: 56px; padding: 0 var(--s6); font-size: var(--step-1); }
 .out__share { min-height: 56px; padding: 0 var(--s5); }
+.out__back { min-height: 56px; padding: 0 var(--s5); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* after a result: options fold into one line */
 .opts--done > :not(.opts__sum) { display: none; }

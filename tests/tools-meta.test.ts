@@ -7,7 +7,7 @@ import { GROUPS } from "../src/tools/types";
 
 /** Tool ids whose module file has another name (pagehelp.ts is a helper file). */
 /** Files in src/tools that are not tools: helpers, and the format modules behind Convert and Password. */
-const HELPERS = ["index", "all", "types", "pagehelp", "pagesel", "parts", "wf-store", "aliases", "protect", "unprotect", "pdf-to-word", "pdf-to-excel", "pdf-to-ppt", "pdf-to-markdown", "pdf-to-text", "pdf-to-images"];
+const HELPERS = ["index", "all", "types", "pagehelp", "pagesel", "parts", "wf-store", "aliases", "protect", "unprotect", "pdf-to-word", "pdf-to-excel", "pdf-to-ppt", "pdf-to-markdown", "pdf-to-text", "pdf-to-images", "translate"];
 const FILE: Record<string, string> = { pages: "page-editor" };
 
 test("every tool module has exactly one matching registry row", () => {

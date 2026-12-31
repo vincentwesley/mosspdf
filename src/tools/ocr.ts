@@ -3,6 +3,7 @@
 // terminated because a new one could not be created once the page is sealed.
 import { ocrLangs, ocrRpc } from "../core/engines";
 import { chosenLangs, hashFor, loadSize, OCR_LANGS, saveLangs } from "../core/ocrlangs";
+import { pageText as textOfItems, type StrItem } from "../core/pagetext";
 import { store } from "../core/store";
 import type { OcrPage } from "../ops";
 import type { OcrWord } from "../engines/ocr";
@@ -109,7 +110,7 @@ export const ocr: ToolDef = {
           const tc = await page.getTextContent();
           if (tc.items.some((it) => "str" in it && it.str.trim())) {
             skipped.push(i);
-            texts.push(tc.items.map((it) => ("str" in it ? it.str + (it.hasEOL ? "\n" : "") : "")).join("").trim());
+            texts.push(textOfItems(tc.items.filter((it) => "str" in it) as unknown as StrItem[]));
             page.cleanup();
             ctx.o.onProgress?.(i, total);
             continue;

@@ -1,6 +1,6 @@
 // Flatten: form fields via pdf-lib, and (optionally) every visible annotation's appearance stream (/AP /N) drawn into the page, then the annotation removed.
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRef, type PDFObject, PDFStream, concatTransformationMatrix, drawObject, popGraphicsState, pushGraphicsState } from "@cantoo/pdf-lib";
-import { prepare } from "./common";
+import { loadPdf, prepare } from "./common";
 import { applyCredit } from "./metadata";
 import { PdfError, type Engines, type InFile, type OpOptions, type OpResult } from "./types";
 
@@ -38,7 +38,8 @@ function appearance(annot: PDFDict): PDFStream | undefined {
   return n instanceof PDFStream ? n : undefined;
 }
 
-function bakeAnnotations(doc: PDFDocument): number {
+/** Draws every visible annotation (form answers, notes, stamps) into its page and removes it. Returns how many. */
+export function bakeAnnotations(doc: PDFDocument): number {
   let baked = 0;
   for (const page of doc.getPages()) {
     const annots = page.node.Annots();
@@ -73,7 +74,7 @@ function bakeAnnotations(doc: PDFDocument): number {
 
 export async function flatten(file: InFile, opts: FlattenOptions, o: OpOptions, e: Engines): Promise<OpResult> {
   const p = await prepare(file, o, e);
-  const doc = await PDFDocument.load(p.bytes, { updateMetadata: false });
+  const doc = await loadPdf(p.bytes);
   let fields = 0;
   if (opts.forms) {
     const form = doc.getForm();

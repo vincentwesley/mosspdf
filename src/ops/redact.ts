@@ -7,7 +7,7 @@ import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFString, type 
 import type { OcrWord } from "../engines/ocr";
 import { escRe, has } from "../core/detect";
 import { safeName } from "./assemble";
-import { prepare } from "./common";
+import { loadPdf, prepare } from "./common";
 import { checkAbort } from "./open";
 import { drawLayer } from "./ocr";
 import { toUser, view } from "./stamp";
@@ -112,7 +112,7 @@ function scrubNames(doc: PDFDocument, needles: string[]): void {
 export async function redact(file: InFile, input: RedactInput, o: OpOptions, e: Engines): Promise<OpResult> {
   if (!input.pages.length) throw new PdfError("unsupported", "Nothing is selected to redact. Tick at least one item and try again.", file.name);
   const p = await prepare(file, o, e);
-  const doc = await PDFDocument.load(p.bytes, { updateMetadata: false, throwOnInvalidObject: false });
+  const doc = await loadPdf(p.bytes);
   const pages = doc.getPages();
 
   for (const [k, pg] of input.pages.entries()) {
