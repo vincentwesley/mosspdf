@@ -5,6 +5,7 @@
 import type { PDFDocumentProxy } from "pdfjs-dist/build/pdf.mjs";
 import { store, type LoadedFile } from "../core/store";
 import { findText } from "../core/detect";
+import { takeJump, type Jump } from "../core/jump";
 import { layoutText, rangeRects, type PageText, type Rect, type TextItem } from "../core/textpos";
 import { dragRange, excerpt, lineRuns, passageRects, simplify, type Pt } from "../core/annot";
 import type { AnnotItem } from "../ops/annotate";
@@ -539,7 +540,18 @@ const ui = (ctx: Ctx) => ctx.local(() => {
   });
   s.goPage.input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); s.go.click(); } });
 
+  /** From Search many PDFs: the words already in the search box, and the place that was picked. Its page is read first, so a long file opens there at once. */
+  async function goTo(f: LoadedFile, j: Jump) {
+    s.q.input.value = j.q; s.whole.input.checked = j.whole;
+    await textOf(j.page).catch(() => undefined);
+    if (s.fileId !== f.id) return;
+    s.current = j.page;
+    search();
+    const at = s.hits.findIndex((x) => x.page === j.page && x.start === j.start);
+    if (at >= 0 && at !== s.at) { s.at = at; status(); paintAll(); reveal(); }
+  }
   function load(f: LoadedFile | undefined) {
+    const j = f && takeJump(f.id);
     s.fileId = f?.id;
     s.signed = false;
     s.marks = []; s.texts.clear(); s.done = []; s.scanned = 0; s.hits = []; s.at = -1; s.olds = []; s.current = 0;
@@ -553,7 +565,7 @@ const ui = (ctx: Ctx) => ctx.local(() => {
     s.tocBox.hidden = true;
     if (f) {
       void store.doc(f).then((doc) => loadOutline(doc, f.id)).catch(() => undefined);
-      void scan(f).catch((e) => { console.warn("scan failed", e); s.reading.textContent = "The text of this PDF could not be read. Notes and drawings still work."; });
+      void (j ? goTo(f, j) : Promise.resolve()).then(() => scan(f)).catch((e) => { console.warn("scan failed", e); s.reading.textContent = "The text of this PDF could not be read. Notes and drawings still work."; });
       formInfo(ctx, f).then((i) => { if (s.fileId === f.id && i.signed !== s.signed) { s.signed = i.signed; ctx.refresh(); } }, () => undefined);
     }
   }

@@ -94,6 +94,11 @@ const GUIDES: { id: string; title: string; for: string[]; text: string[] }[] = [
     "The message after saving has an Undo that puts the old version back. It goes away with the message, so keep a copy of anything important.",
     "Firefox and Safari don't allow this, so there you only see Download.",
   ] },
+  { id: "find", title: "Search many PDFs", for: ["find"], text: [
+    "Choose a folder, or drop one on the page, and type the words. MossPDF reads every PDF in it and in the folders inside it, on your own device, and lists each place with its page. Click a place to open the file there.",
+    "You can start typing while it is still reading. Capital letters don't matter, and a phrase is found even when it runs over the end of a line. Save the list gives you a table for Excel or any spreadsheet.",
+    "Pages that are pictures have no words to find: run OCR on them first. Files with a password are listed, not searched. Nothing is kept: close the tab and the words are gone.",
+  ] },
   { id: "bates", title: "Bates numbers", for: ["bates-numbers", "page-numbers"], text: [
     "Bates numbers give every page across a set of files its own number, such as ABC000001, so anyone can point to one page. Lawyers and auditors use them.",
     "Open Page numbers and headers and pick Bates numbers. Add all the files first and put them in order: the count carries on from one to the next. MossPDF works out every number before it stamps, and if one file fails nothing is saved, so there are no gaps.",

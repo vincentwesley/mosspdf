@@ -1,5 +1,6 @@
 // Inbox 296: the newer tools in use, at 320 px (WCAG 1.4.10 reflow), dark and light: nothing sticks out sideways, axe is clean in the
 // states the a11y-tools sweep doesn't reach (marks made, corners shown, signatures listed).
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
 import { test, checkA11y, expectNoOverflow, loadApp, setTheme, type Theme } from "./fixtures";
@@ -30,6 +31,12 @@ const STATES: { name: string; route: string; open: (page: Page) => Promise<void>
   { name: "document to PDF", route: "doc-to-pdf", open: async (page) => {
     await page.getByTestId("dtp-input").setInputFiles({ name: "a-very-long-file-name-that-has-no-spaces-in-it-at-all-2026-12-24.md", mimeType: "text/markdown", buffer: Buffer.from("# Notes\n\nSome **text**.\n") });
     await page.getByTestId("dtp-summary").waitFor();
+  } },
+  { name: "search many", route: "find", open: async (page) => {
+    await page.getByTestId("fd-input").setInputFiles(["a-very-long-file-name-that-has-no-spaces-in-it-at-all-2026-12-24.pdf", "locked-with-an-equally-long-name-and-no-spaces-in-it.pdf"].map((name, i) => ({ name, mimeType: "application/pdf", buffer: readFileSync(pdf(i ? "encrypted-user-owner" : "plain-3p")[0]) })));
+    await page.getByTestId("fd-q").fill("page");
+    await page.getByTestId("fd-hit").first().waitFor();
+    await page.getByTestId("fd-problems").locator("summary").click();
   } },
   { name: "Bates numbers", route: "page-numbers?do=bates", open: async (page) => {
     await files(page).setInputFiles(pdf("plain-3p", "rotated"));

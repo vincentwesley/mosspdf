@@ -43,6 +43,8 @@ const stem = (name: string) => name.replace(/\.[^.]+$/, "");
 /** Tool title last opened, and whether the next open follows a "Use in another tool" hand-off (then carried files are expected). */
 let lastTool = "";
 let handoff = false;
+/** The next tool gets a file from this one on purpose: no "carried over" note. */
+export const handOver = () => { handoff = true; };
 
 export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void } {
   const prevTool = lastTool;
@@ -428,8 +430,9 @@ export function workspace(tool: ToolDef): { el: HTMLElement; destroy: () => void
     location.hash = `#/${id}`;
   }
   function startOver() {
-    const snapshot = store.files.slice();
-    store.clear(); results = []; status.textContent = ""; errBox.textContent = ""; itemsKey = ""; ctx.items = []; grid?.sync(); update();
+    const snapshot = tool.onClear ? [] : store.files.slice();
+    if (tool.onClear) tool.onClear(ctx); else store.clear(); // a file open in another tool isn't this list's to close
+    results = []; status.textContent = ""; errBox.textContent = ""; itemsKey = ""; ctx.items = []; grid?.sync(); update();
     if (snapshot.length) toast(snapshot.length === 1 ? `Cleared ${snapshot[0].name}.` : `Cleared ${snapshot.length} files.`, { label: "Undo", run: () => store.restore(snapshot) });
   }
   primary.addEventListener("click", () => void run());

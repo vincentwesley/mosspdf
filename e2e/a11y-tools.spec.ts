@@ -26,6 +26,13 @@ async function addFiles(page: Page, id: string) {
     await expect(page.getByTestId("dtp-summary")).toContainText("Notes:");
     return;
   }
+  if (id === "find") { // its own chooser too, for whole folders
+    await page.getByTestId("fd-input").setInputFiles(["plain-3p.pdf", "forms.pdf", "encrypted-user-owner.pdf"].map(corpus));
+    await page.getByTestId("fd-q").fill("page");
+    await expect(page.getByTestId("fd-hit").first()).toBeVisible();
+    await page.evaluate(() => { const top = document.createElement("button"); document.body.prepend(top); top.focus(); top.remove(); }); // the tool puts the cursor in the search box: Tab from the top again
+    return;
+  }
   const names = filesFor(id);
   await page.getByTestId("file-input").setInputFiles(names.map(corpus));
   await expect(page.locator('[data-testid="file-row"][data-status="ready"]')).toHaveCount(names.length, { timeout: 30_000 });
