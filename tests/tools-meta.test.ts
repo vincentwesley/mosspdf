@@ -24,7 +24,7 @@ test("every tool module has exactly one matching registry row", () => {
 });
 
 test("groups, hidden tools and aliases", () => {
-  expect(GROUPS).toEqual(["Pages and files", "Convert", "Edit", "Fill and sign", "Protect", "Fix and check", "Workflows"]);
+  expect(GROUPS).toEqual(["Pages and files", "Edit", "Convert", "Fill and sign", "Protect", "Fix and check", "Workflows"]);
   for (const t of TOOLS) expect(GROUPS, t.id).toContain(t.group);
   expect(CATALOG.map((g) => g.name)).toEqual([...GROUPS]);
   expect(CATALOG.flatMap((g) => g.tools).some((t) => t.hidden)).toBe(false);

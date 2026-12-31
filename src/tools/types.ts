@@ -5,7 +5,7 @@ import type { InFile, OpResult, PdfError } from "../ops/types";
 import type { PageItem } from "../ui/pagegrid";
 
 /** Home groups in display order (sentence case labels; `ToolDef.group` and `ToolMeta.group` use the label). "Workflows" renders as its own row at the bottom. */
-export const GROUPS = ["Pages and files", "Convert", "Edit", "Fill and sign", "Protect", "Fix and check", "Workflows"] as const;
+export const GROUPS = ["Pages and files", "Edit", "Convert", "Fill and sign", "Protect", "Fix and check", "Workflows"] as const;
 export type GroupName = (typeof GROUPS)[number];
 /** Stable ids for the groups (CSS hooks, anchors, `data-group`): the label's slug. */
 export const GROUP_ID: Record<GroupName, string> = { "Pages and files": "pages", Convert: "convert", Edit: "edit", "Fill and sign": "fill", Protect: "protect", "Fix and check": "fix", Workflows: "workflows" };

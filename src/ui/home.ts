@@ -30,7 +30,7 @@ async function checkScanned(f: LoadedFile): Promise<void> {
 }
 
 interface Sug { href: string; id: string; why: string }
-/** The six tools most people come for: big cards above the full list on the empty home. */
+/** The six tools most people come for: big cards on the empty home, above the list of the others. */
 const POPULAR = ["merge", "compress", "split", "convert", "sign", "edit"];
 /** Tools worth offering for the loaded files, most relevant first (max 5). */
 export function suggestFor(files: LoadedFile[]): Sug[] {
@@ -104,13 +104,14 @@ export function homeView(navigate: (hash: string) => void, deps: HomeDeps = {}):
   const cards = (id: string, title: string, items: Node[], testid?: string) => h("section", { class: "home__cards", attrs: { "aria-labelledby": id, ...(testid ? { "data-testid": testid } : {}) } },
     h("h2", { id, class: "home__h", text: title }), h("ul", { class: "cards", attrs: { role: "list" } }, ...items));
 
-  const catalogue = (files: LoadedFile[]) => {
+  /** The grouped list. `shown`: the tools that stand as cards right above it, left out so that none appears twice. */
+  const catalogue = (files: LoadedFile[], shown: readonly string[] = []) => {
     const group = (g: (typeof CATALOG)[number], i: number) => h("section", { class: "cat__group", attrs: { "aria-labelledby": `g-${i}` } },
-      h("h2", { id: `g-${i}`, class: "cat__h", text: g.name }), h("ul", { class: "cat__list", attrs: { role: "list" } }, ...g.tools.map((t) => item(t, files))));
+      h("h2", { id: `g-${i}`, class: "cat__h", text: g.name }), h("ul", { class: "cat__list", attrs: { role: "list" } }, ...g.tools.filter((t) => !shown.includes(t.id)).map((t) => item(t, files))));
     const main = CATALOG.filter((g) => g.name !== "Workflows");
     const wf = CATALOG.find((g) => g.name === "Workflows");
-    return h("nav", { class: "cat", attrs: { "aria-labelledby": "all-h" } }, h("h2", { id: "all-h", class: "home__h", text: "All tools" }),
-      h("div", { class: "cat__cols" }, ...main.map((g) => group(g, CATALOG.indexOf(g)))),
+    return h("nav", { class: "cat", attrs: { "aria-labelledby": "all-h" } }, h("h2", { id: "all-h", class: "home__h", text: shown.length ? "More tools" : "All tools" }),
+      h("div", { class: "cat__cols" }, ...[0, 2, 4].map((i) => h("div", { class: "cat__col" }, ...main.slice(i, i + 2).map((g) => group(g, CATALOG.indexOf(g)))))), // two groups to a column, on a wide screen
       wf ? h("div", { class: "cat__wf" }, group(wf, CATALOG.indexOf(wf))) : null,
       h("p", { class: "cat__more" }, "Working with drawings or building models? ", h("a", { href: "#/cad", text: "CAD & BIM", attrs: { "data-testid": "home-cad" } })));
   };
@@ -129,7 +130,7 @@ export function homeView(navigate: (hash: string) => void, deps: HomeDeps = {}):
         h("header", { class: "home__hero" }, h("h1", { text: "PDF tools that stay on your device.", attrs: { tabindex: -1, "data-testid": "view-heading" } })),
         h("div", { class: "home__drop" }, dropzone({ hint: "PDFs or pictures. You can also paste a file.", actions: [sample] })),
         cards("pop-h", "Popular tools", POPULAR.map((id) => TOOLS.find((t) => t.id === id)).filter((t): t is ToolMeta => !!t).map((t) => card(t, t.blurb, `pop-${t.id}`)), "popular"),
-        ...(recentRow ? [recentRow] : []), catalogue(files));
+        ...(recentRow ? [recentRow] : []), catalogue(files, POPULAR));
       return;
     }
     const sug = suggestFor(files);

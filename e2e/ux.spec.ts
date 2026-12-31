@@ -101,7 +101,7 @@ test.describe("UX batch", () => {
       const el = document.querySelector(`[data-testid=${tid}]`)!;
       el.dispatchEvent(new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true }));
       return el.classList.contains("is-drop");
-    }, ["tile-compress", type]);
+    }, ["pop-compress", type]);
     expect(await drop("dragenter")).toBe(true);
     await drop("drop");
     await expect(page).toHaveURL(/#\/compress$/);

@@ -12,9 +12,11 @@ test("home without a file: drop zone, sample link, catalogue of groups; no old f
   await expect(page.getByTestId("view-heading")).toHaveText("PDF tools that stay on your device.");
   await expect(page.getByTestId("dropzone")).toBeVisible();
   await expect(page.getByTestId("sample-pdf")).toHaveText("Try a sample PDF");
-  await expect(page.locator(".cat__group h2")).toHaveText(["Pages and files", "Convert", "Edit", "Fill and sign", "Protect", "Fix and check", "Workflows"]);
-  await expect(page.getByTestId("tile-merge")).toHaveAttribute("href", "#/merge");
-  await expect(page.getByTestId("popular").getByRole("link")).toHaveCount(6); // popular tools as cards above the full list
+  await expect(page.locator(".cat__group h2")).toHaveText(["Pages and files", "Edit", "Convert", "Fill and sign", "Protect", "Fix and check", "Workflows"]);
+  await expect(page.getByTestId("tile-pages")).toHaveAttribute("href", "#/pages");
+  await expect(page.getByTestId("popular").getByRole("link")).toHaveCount(6); // popular tools as cards, and the list holds the others
+  await expect(page.locator("#all-h")).toHaveText("More tools");
+  await expect(page.getByTestId("tile-merge")).toHaveCount(0);
   await expect(page.getByTestId("pop-compress")).toHaveAttribute("href", "#/compress");
   await expect(page.getByTestId("tile-pdf-to-word")).toHaveCount(0); // merged into Convert
   await expect(page.getByTestId("tile-rotate")).toHaveCount(0); // hidden workflow step
@@ -31,6 +33,7 @@ test("a sample PDF turns home into the workbench: bench bar plus suggestions, ca
   await expect(page.getByTestId("suggested")).toBeVisible();
   await expect(page.getByTestId("suggest-sign")).toBeVisible();
   await expect(page.getByTestId("suggest-convert")).toBeVisible();
+  await expect(page.locator("#all-h")).toHaveText("All tools"); // with a file open the list is whole
   await expect(page.getByTestId("tile-merge")).toBeVisible();
   await page.getByTestId("bench-remove").click();
   await expect(page.getByTestId("bench")).toBeHidden();

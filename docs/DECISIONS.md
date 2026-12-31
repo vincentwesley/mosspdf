@@ -363,3 +363,9 @@ Symptom: a `worker-src` CSP violation on page load in Firefox, seen twice in a f
 - **Signature lines are left to Sign.** At most 40 pages and 400 places are looked for, and the hint says when pages were left out.
 - **Not found:** white boxes on a coloured background with no outline, and round tick boxes. Edit PDF covers those.
 - **Budgets:** JS 3340 to 3350 KB (3,345.8), boot JS unchanged.
+
+## D54. The home page lists each tool once (2026-12-31, Inbox 435)
+- **Why:** the six popular tools stood as cards and again in the list below, in four columns that left a hole of two cards; the group panels ended at six different heights; and Pages, Convert, Password and My workflows shared one picture (the fallback), so an icon told you nothing.
+- **How:** three cards to a row (two on a phone). While no file is open the list is "More tools" and leaves the cards' tools out; with a file open the cards make way for suggestions, so it is "All tools" and whole. Search (Ctrl K) always has all of them.
+- **Edit comes before Convert** (`GROUPS`), on the home page and in the plain list for browsers without scripts: two groups to a column then make three columns of eight tools, which end level by themselves. With a file open the lower panels stretch to the same line.
+- **Icons:** files, repeat, lock, blocks and map-pin from the same set (Pixelarticons 2.4.2, MIT). Ten drawings that no tool used any more were taken out.

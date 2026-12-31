@@ -8,7 +8,7 @@ import { test, expect, checkA11y, downloadAndCheck, expectNoOverflow, loadApp, s
 const corpus = (n: string) => resolve("tests/corpus/generated", `${n}.pdf`);
 const image = (n: string) => resolve("tests/fixtures/images", n);
 const input = (page: Page) => page.getByTestId("file-input");
-const GROUPS = ["Pages and files", "Convert", "Edit", "Fill and sign", "Protect", "Fix and check", "Workflows"];
+const GROUPS = ["Pages and files", "Edit", "Convert", "Fill and sign", "Protect", "Fix and check", "Workflows"];
 // Visible tools = the rows of src/tools/index.ts without `hidden`.
 const rows = readFileSync("src/tools/index.ts", "utf8").split(String.fromCharCode(10)).filter((l) => l.trimStart().startsWith("{ id: "));
 const VISIBLE = rows.filter((l) => !/hidden: true/.test(l)).map((l) => /id: "([^"]+)"/.exec(l)![1]);
@@ -20,7 +20,7 @@ for (const theme of ["dark", "light"] as Theme[]) {
     await setTheme(page, theme);
     await expect(page.locator(".cat__group h2")).toHaveText(GROUPS);
     expect(VISIBLE.length).toBeGreaterThanOrEqual(25);
-    for (const id of VISIBLE) await expect(page.getByTestId(`tile-${id}`)).toHaveAttribute("href", `#/${id}`);
+    for (const id of VISIBLE) await expect(page.getByTestId(`tile-${id}`).or(page.getByTestId(`pop-${id}`)), "once: as a card or in the list").toHaveAttribute("href", `#/${id}`);
     for (const id of HIDDEN) await expect(page.getByTestId(`tile-${id}`)).toHaveCount(0);
     await checkA11y(page, `home map ${theme}`);
   });
