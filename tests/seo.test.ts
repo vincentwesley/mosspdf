@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TOOLS } from "../src/tools/index";
 import { resolveAlias } from "../src/tools/aliases";
@@ -65,5 +66,36 @@ describe("seo pages", () => {
   it("sitemap lists every page; robots links it", () => {
     for (const [k] of pages) expect(files["sitemap.xml"]).toContain(`https://mosspdf.pages.dev/${k.replace("index.html", "")}</loc>`);
     expect(files["robots.txt"]).toContain("Sitemap: https://mosspdf.pages.dev/sitemap.xml");
+  });
+});
+
+// LinkedIn, Slack and other sites draw a card from these tags when MossPDF's address is shared (Inbox 672): a wide picture at an
+// absolute https address on the live site, its size, and a description that isn't the title again.
+describe("link cards", () => {
+  const card = readFileSync("public/social-card.jpg");
+  const jpegSize = (b: Buffer) => {
+    for (let i = 2; i < b.length; ) {
+      const len = b.readUInt16BE(i + 2);
+      if (b[i + 1] >= 0xc0 && b[i + 1] <= 0xc2) return { h: b.readUInt16BE(i + 5), w: b.readUInt16BE(i + 7) };
+      i += 2 + len;
+    }
+    return null;
+  };
+  const tag = (h: string, p: string) => new RegExp(`<meta (?:property|name)="${p}" content="([^"]*)">`).exec(h)?.[1];
+  it("the picture is 1200 x 630 and small", () => {
+    expect(jpegSize(card)).toEqual({ w: 1200, h: 630 });
+    expect(card.length).toBeLessThan(150_000);
+  });
+  it("the home page and every tool page point at it, with its size and a large card", () => {
+    const home = readFileSync("index.html", "utf8");
+    for (const [k, h] of [["index.html", home] as const, ...pages]) {
+      expect(tag(h, "og:image"), k).toBe("https://mosspdf.pages.dev/social-card.jpg");
+      expect(tag(h, "og:image:width"), k).toBe("1200");
+      expect(tag(h, "og:image:height"), k).toBe("630");
+      expect(tag(h, "og:image:alt")?.length, k).toBeGreaterThan(20);
+      expect(tag(h, "twitter:card"), k).toBe("summary_large_image");
+    }
+    expect(tag(home, "og:description")).not.toBe(tag(home, "og:title"));
+    expect(tag(home, "og:description")?.startsWith("MossPDF:")).toBe(false);
   });
 });

@@ -37,8 +37,13 @@ function shell(css: string[], p: Page): string {
 <meta property="og:title" content="${esc(p.title)}">
 <meta property="og:description" content="${esc(p.description)}">
 <meta property="og:url" content="${url}">
-<meta property="og:image" content="${ORIGIN}/icons/icon-512.png">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="${ORIGIN}/social-card.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MossPDF's home page: 'PDF tools that stay on your device', a box to drop PDFs into, and the popular tools.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="${ORIGIN}/social-card.jpg">
 <meta name="twitter:title" content="${esc(p.title)}">
 <meta name="twitter:description" content="${esc(p.description)}">
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
