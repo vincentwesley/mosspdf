@@ -2,6 +2,7 @@
 import { PDFCheckBox, PDFDropdown, PDFOptionList, PDFRadioGroup, PDFSignature, PDFTextField, type PDFDict } from "@cantoo/pdf-lib";
 import { safeName } from "./assemble";
 import { loadPdf, prepare } from "./common";
+import { flattenForm } from "./flatten";
 import { applyCredit } from "./metadata";
 import { checkAbort } from "./open";
 import { pickFont } from "./ufont";
@@ -106,7 +107,7 @@ export async function fillForm(file: InFile, values: FormValues, opts: { flatten
   if (odd.length) throw new PdfError("unsupported", `This form can't take characters like ${odd.slice(0, 3).map((c) => `"${c}"`).join(" ")} yet. Use Latin, Greek or Cyrillic letters, digits and basic punctuation.`, file.name);
   try {
     form.updateFieldAppearances(font);
-    if (opts.flatten) form.flatten({ updateFieldAppearances: false });
+    if (opts.flatten) flattenForm(doc);
   } catch {
     throw new PdfError("unsupported", "This form can't take some of those characters yet. Use Latin, Greek or Cyrillic letters, digits and basic punctuation.", file.name);
   }

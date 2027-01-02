@@ -1,6 +1,7 @@
 ﻿// Page assembly (merge, split, extract, reorder, rotate, delete) via qpdf `--empty --pages`, then a pdf-lib metadata pass. See D10.
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { prepare } from "./common";
+import { markLayers, writeLayers, type LayerState } from "./layers";
 import { checkAbort, classify, openPdf, type Opened } from "./open";
 import { readOutlineItems, writeOutlineItems, type BookmarkItem } from "./outline";
 import { parseRanges } from "./ranges";
@@ -40,10 +41,41 @@ function rangeArg(pages: number[]): string {
   return out.join(",");
 }
 
+interface Source extends Opened { layers?: LayerState }
+/** A file whose pages go into a new one: its named links point at pages, and its layers are marked (ops/layers.ts). */
+async function openSource(file: InFile, i: number, o: OpOptions, e: Engines): Promise<Source> {
+  const opened = await openPdf(file, e, o.signal, true);
+  if (!opened.info.hasLayers) return opened;
+  let bytes = opened.bytes;
+  if (opened.info.encrypted) {
+    const r = await e.qpdf([...(file.password ? [`--password=${file.password}`] : []), "--decrypt", "/in.pdf", "/out.pdf"], { "/in.pdf": bytes }, ["/out.pdf"]);
+    if (!r.files["/out.pdf"] || r.code === 2) throw classify(r.stderr, file);
+    bytes = r.files["/out.pdf"];
+  }
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  const layers = markLayers(doc, String(i));
+  return layers ? { ...opened, bytes: await doc.save({ useObjectStreams: false }), layers } : opened;
+}
+
+/** What only the finished file as a whole can hold. pdf-lib is the only engine here that writes it cleanly, so it is opened once for all of it. */
+async function finish(bytes: Bytes, sources: Source[], o: OpOptions, blanks: { at: number; w: number; h: number }[] = []): Promise<Bytes> {
+  const layers = sources.flatMap((s) => s.layers ?? []);
+  if (!o.producerCredit && !blanks.length && !layers.length) return bytes;
+  checkAbort(o.signal);
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  for (const b of blanks) doc.insertPage(b.at, [b.w, b.h]); // ascending, so each index is final once the earlier ones are in
+  if (layers.length) writeLayers(doc, layers);
+  if (o.producerCredit) {
+    doc.setProducer(PRODUCER);
+    doc.setCreator(CREATOR);
+  }
+  return doc.save({ useObjectStreams: false });
+}
+
 async function openUsed(files: InFile[], used: Set<number>, o: OpOptions, e: Engines, step: { n: number; total: number }) {
-  const opened: Opened[] = [];
+  const opened: Source[] = [];
   for (const i of used) {
-    opened[i] = await openPdf(files[i], e, o.signal);
+    opened[i] = await openSource(files[i], i, o, e);
     o.onProgress?.(++step.n, step.total);
   }
   return opened;
@@ -69,7 +101,7 @@ function partWarnings(files: InFile[], opened: Opened[], srcs: number[]): Warnin
   return warnings;
 }
 
-async function build(files: InFile[], opened: Opened[], allPages: PageSpec[], name: string, o: OpOptions, e: Engines): Promise<OpResult> {
+async function build(files: InFile[], opened: Source[], allPages: PageSpec[], name: string, o: OpOptions, e: Engines): Promise<OpResult> {
   const { real: pages, blanks } = splitBlanks(allPages);
   const segs: { src: number; pages: number[] }[] = [];
   for (const p of pages) {
@@ -91,26 +123,16 @@ async function build(files: InFile[], opened: Opened[], allPages: PageSpec[], na
   ];
   checkAbort(o.signal);
   const r = await e.qpdf(args, inputs, ["/out.pdf"]);
-  let bytes = r.files["/out.pdf"];
-  if (!bytes || r.code === 2) throw classify(r.stderr, files[segs[0].src]);
+  const made = r.files["/out.pdf"];
+  if (!made || r.code === 2) throw classify(r.stderr, files[segs[0].src]);
 
   const warnings = partWarnings(files, opened, segs.map((s) => s.src));
-  // Metadata: --empty leaves no Info, so only the credit needs writing. pdf-lib is the only engine here that sets Info cleanly.
-  if (o.producerCredit || blanks.length) {
-    checkAbort(o.signal);
-    const doc = await PDFDocument.load(bytes, { updateMetadata: false });
-    for (const b of blanks) doc.insertPage(b.at, [b.w, b.h]); // ascending, so each index is final once the earlier ones are in
-    if (o.producerCredit) {
-      doc.setProducer(PRODUCER);
-      doc.setCreator(CREATOR);
-    }
-    bytes = await doc.save({ useObjectStreams: false });
-  }
-  return { bytes, name, warnings };
+  // Metadata: --empty leaves no Info, so only the credit needs writing.
+  return { bytes: await finish(made, [...new Set(segs.map((s) => opened[s.src]))], o, blanks), name, warnings };
 }
 
 /** Equal parts in one go: qpdf reads the file once and writes every part. (A run per part read the whole file each time: minutes for a long one.) */
-async function splitEvery(file: InFile, op: Opened, n: number, base: string, label: (g: number[]) => string, o: OpOptions, e: Engines): Promise<OpResult[]> {
+async function splitEvery(file: InFile, op: Source, n: number, base: string, label: (g: number[]) => string, o: OpOptions, e: Engines): Promise<OpResult[]> {
   const count = op.info.pageCount;
   const pad = (p: number) => String(p).padStart(String(count).length, "0");
   const groups = Array.from({ length: Math.ceil(count / n) }, (_, i) => Array.from({ length: Math.min(n, count - i * n) }, (_, k) => i * n + k));
@@ -121,14 +143,9 @@ async function splitEvery(file: InFile, op: Opened, n: number, base: string, lab
   const out: OpResult[] = [];
   for (const [i, g] of groups.entries()) {
     if (i % 25 === 0) checkAbort(o.signal);
-    let bytes = r.files[paths[i]];
+    const made = r.files[paths[i]];
     delete r.files[paths[i]];
-    if (o.producerCredit) {
-      const doc = await PDFDocument.load(bytes, { updateMetadata: false });
-      doc.setProducer(PRODUCER);
-      doc.setCreator(CREATOR);
-      bytes = await doc.save({ useObjectStreams: false });
-    }
+    const bytes = await finish(made, [op], o);
     out.push({ bytes, name: `${base}-${label(g)}.pdf`, warnings: partWarnings([file], [op], [0]) });
     o.onProgress?.(i + 1, groups.length);
   }
@@ -226,7 +243,7 @@ export function bookmarkParts(items: BookmarkItem[], count: number): { name: str
 
 export async function split(file: InFile, mode: SplitMode, o: OpOptions, e: Engines): Promise<OpResult[]> {
   validate([file], [{ source: 0, page: 0, rotate: 0 }]);
-  const opened = [await openPdf(file, e, o.signal)];
+  const opened = [await openSource(file, 0, o, e)];
   const count = opened[0].info.pageCount;
   const base = stem(file.name);
   const spec = (idx: number[]) => idx.map((page): PageSpec => ({ source: 0, page, rotate: 0 }));

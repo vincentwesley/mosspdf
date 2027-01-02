@@ -392,3 +392,12 @@ Symptom: a `worker-src` CSP violation on page load in Firefox, seen twice in a f
 - **Limits:** 200 places kept per file (all are counted), 800 MB per file, 120 million letters in all, 20,000 files looked at. Hidden files and a Mac's `__MACOSX` copies are left out.
 - **The table** is a CSV with a leading `'` where a cell could run as a formula (`buildCsv`).
 - **Budgets:** JS 3385 to 3395 KB (3,393), CSS 91 to 92 KB (91.5); boot JS unchanged.
+
+## D57. What a file says about its pages goes with them (2027-01-03, Inbox 693)
+- **Why:** 16 PDFs made with seven programs went through every page tool, and qpdf and Poppler read the results. A file made from pages starts with an empty catalog (D10), so two things were lost without a word: where a link by name goes (LaTeX and WeasyPrint write every contents list that way) and which layers are hidden. Hidden things then showed.
+- **Links:** before the pages are taken, each link by name gets the page itself, from the names in the source (`namedLinkFixes` in `ops/open.ts`, fed back through qpdf like the page list fixes). A link whose page isn't taken goes nowhere, as before.
+- **qpdf 11 drops a changed object** that sits in a packed group (/ObjStm) when it reads another one of the group: with groups, `withFixes` hands over every object, not only the changed ones.
+- **Layers** (`ops/layers.ts`): each one is marked in its source, the marks travel with the pages, and the new file's list (hidden, locked, groups, view and print rules) is written from them; the marks are taken out again. Only files with layers pay for it: they are opened once more.
+- **Flatten is our own now** (`flattenForm`): pdf-lib's drew hidden fields into the page, ignored a look that is stretched to its field, and left a page that stands twice with fields that point to nothing.
+- **Not done:** notes saved without a picture of themselves (some of fpdf2's highlights) aren't drawn for the file; Flatten says so.
+- **Budgets:** JS 3395 to 3400 KB (3,398); boot JS unchanged.

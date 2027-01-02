@@ -119,15 +119,73 @@ function pageListFixes(j: J, noSize: boolean): J | null {
   return Object.keys(fixed).length ? fixed : null;
 }
 
-async function fixPageList(bytes: Bytes, json: J, noSize: boolean, f: InFile, e: Engines): Promise<Bytes | null> {
-  const fixes = pageListFixes(json, noSize);
+/**
+ * Links that go to a place by its name ("section.2"): LaTeX, WeasyPrint and others write a whole contents list this way. The names are kept in
+ * the file's catalog, which a new file made from pages doesn't get, so each link is given the page itself. Returns the corrected objects, or null.
+ */
+function namedLinkFixes(j: J): J | null {
+  const objs: J = j.qpdf[1];
+  const isRef = (v: J): v is string => typeof v === "string" && /^\d+ \d+ R$/.test(v);
+  const get = (v: J): J => (isRef(v) ? objs[`obj:${v}`]?.value : v);
+  const root = get(objs.trailer.value["/Root"]) ?? {};
+  const places = new Map<string, J>(); // "u:name" as in the name tree, "/name" as in the older list
+  const walk = (ref: J, depth: number) => {
+    const d = get(ref);
+    if (!d || typeof d !== "object" || depth > 32) return;
+    const names = get(d["/Names"]), kids = get(d["/Kids"]);
+    if (Array.isArray(names)) for (let i = 0; i + 1 < names.length; i += 2) { const k = get(names[i]); if (typeof k === "string" && !places.has(k)) places.set(k, names[i + 1]); }
+    if (Array.isArray(kids)) for (const k of kids) walk(k, depth + 1);
+  };
+  walk(get(root["/Names"])?.["/Dests"], 0);
+  for (const [k, v] of Object.entries(get(root["/Dests"]) ?? {})) places.set(k, v);
+  if (!places.size) return null;
+  const page = (name: J): J[] | null => {
+    const n = get(name);
+    if (typeof n !== "string") return null;
+    const hit = get(places.get(n) ?? places.get(n.startsWith("/") ? `u:${n.slice(1)}` : n.replace(/^u:/, "/")));
+    const dest = Array.isArray(hit) ? hit : get(hit?.["/D"]);
+    return Array.isArray(dest) && isRef(dest[0]) ? dest : null;
+  };
+  /** The same value with the names in it replaced, or undefined when there are none. Only what is written inside this object. */
+  const mend = (v: J, depth = 0): J => {
+    if (!v || typeof v !== "object" || depth > 16) return undefined;
+    let out: J;
+    for (const [k, x] of Object.entries(v)) {
+      const named = (k === "/Dest" && v["/Subtype"] === "/Link") || (k === "/D" && v["/S"] === "/GoTo");
+      const now = named ? page(x) : mend(x, depth + 1);
+      if (now) (out ??= Array.isArray(v) ? [...v] : { ...v })[k] = now;
+    }
+    return out;
+  };
+  const fixed: Record<string, J> = {};
+  for (const k in objs) {
+    const now = k.startsWith("obj:") ? mend(objs[k].value) : undefined;
+    if (now) fixed[k] = { value: now };
+  }
+  return Object.keys(fixed).length ? fixed : null;
+}
+
+async function withFixes(bytes: Bytes, json: J, fixes: J | null, f: InFile, e: Engines): Promise<Bytes | null> {
   if (!fixes) return null;
+  // qpdf forgets a changed object that sits in a packed group (/ObjStm) as soon as it reads another one of that group, so with groups it gets them all.
+  if (Object.values(json.qpdf[1]).some((o: J) => o?.stream?.dict?.["/Type"] === "/ObjStm")) {
+    const all: J = {};
+    for (const [k, o] of Object.entries(json.qpdf[1] as Record<string, J>)) if (k.startsWith("obj:") && o.value !== undefined) all[k] = { value: o.value };
+    fixes = { ...all, ...fixes };
+  }
   const update = { version: 2, qpdf: [{ jsonversion: 2, pushedinheritedpageresources: false, calledgetallpages: false, maxobjectid: json.qpdf[0].maxobjectid }, fixes] };
   const r = await e.qpdf([...pwArgs(f), "--update-from-json=/u.json", "/f.pdf", "/out.pdf"], { "/f.pdf": bytes, "/u.json": new TextEncoder().encode(JSON.stringify(update)) }, ["/out.pdf"]);
   return r.code !== 2 && r.files["/out.pdf"]?.length ? r.files["/out.pdf"] : null;
 }
 
-export async function openPdf(f: InFile, e: Engines, signal?: AbortSignal): Promise<Opened> {
+/** `forPages`: the pages go into a new file, so links by name get the page they go to. */
+export async function openPdf(f: InFile, e: Engines, signal?: AbortSignal, forPages = false): Promise<Opened> {
+  const { json, ...opened } = await openRead(f, e, signal);
+  const linked = forPages ? await withFixes(opened.bytes, json, namedLinkFixes(json), f, e) : null;
+  return linked ? { ...opened, bytes: linked } : opened;
+}
+
+async function openRead(f: InFile, e: Engines, signal?: AbortSignal): Promise<Opened & { json: J }> {
   if (f.bytes.length === 0) throw new PdfError("empty", `"${f.name}" is empty (0 bytes). Choose the right file and try again.`, f.name);
   if (!hasHeader(f.bytes)) throw new PdfError("not-pdf", `"${f.name}" isn't a PDF, even though its name says so. Open the original file and save it as a PDF, then add it again.`, f.name);
   checkAbort(signal);
@@ -147,12 +205,12 @@ export async function openPdf(f: InFile, e: Engines, signal?: AbortSignal): Prom
     const own = r.code !== 2 && r.files["/out.pdf"]?.length ? await tryInspect(r.files["/out.pdf"], f, e) : undefined;
     if (own && !("err" in own)) { bytes = r.files["/out.pdf"]; a = { ...own, warned: a.warned }; }
   }
-  const fixed = await fixPageList(bytes, a.json, !!a.noSize, f, e);
+  const fixed = await withFixes(bytes, a.json, pageListFixes(a.json, !!a.noSize), f, e);
   if (fixed) {
     const b = await tryInspect(fixed, f, e);
-    if (!("err" in b)) return { bytes: fixed, info: { ...readInfo(b.json, repaired || !!a.warned), pagesFixed: true } };
+    if (!("err" in b)) return { bytes: fixed, info: { ...readInfo(b.json, repaired || !!a.warned), pagesFixed: true }, json: b.json };
   }
-  return { bytes, info: readInfo(a.json, repaired || !!a.warned) };
+  return { bytes, info: readInfo(a.json, repaired || !!a.warned), json: a.json };
 }
 
 export async function inspect(f: InFile, e: Engines): Promise<Inspection> {
@@ -206,6 +264,7 @@ function readInfo(j: J, repaired: boolean): Inspection {
     hasXfa: acro["/XFA"] !== undefined,
     hasSignatures,
     hasOutline: root["/Outlines"] !== undefined,
+    hasLayers: !!value(value(root["/OCProperties"])?.["/OCGs"])?.length,
     hasJavaScript: hasJavaScript || (root["/OpenAction"] !== undefined && JSON.stringify(root["/OpenAction"]).includes("JavaScript")),
     pageSizes,
     title: typeof t === "string" && t.startsWith("u:") && t.length > 2 ? t.slice(2) : undefined,
