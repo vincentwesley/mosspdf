@@ -3,6 +3,7 @@
 import { PDFDocument, PDFName, radians, rgb } from "@cantoo/pdf-lib";
 import { bakeAnnotations } from "./flatten";
 import { loadPdf, prepare } from "./common";
+import { markLayers, writeLayers } from "./layers";
 import { applyCredit } from "./metadata";
 import { checkAbort } from "./open";
 import { view } from "./stamp";
@@ -36,7 +37,11 @@ export async function nupPages(file: InFile, opts: NupOptions, o: OpOptions, e: 
   const p = await prepare(file, o, e);
   const src = await loadPdf(p.bytes);
   // Answers in form fields, notes and stamps are not part of the page itself, so placing the page alone would leave them out.
-  if (p.info.hasForms) try { src.getForm().updateFieldAppearances(); } catch { /* keep the appearances the file already has */ }
+  if (p.info.hasForms) try {
+    src.getForm().updateFieldAppearances();
+    await src.flush(); // the font for them is written only now; without it the answers would come out empty
+  } catch { /* keep the appearances the file already has */ }
+  const layers = markLayers(src, "0");
   bakeAnnotations(src);
   const pages = src.getPages();
   for (const pg of pages) if (!pg.node.Contents()) pg.node.set(PDFName.of("Contents"), src.context.register(src.context.stream(""))); // pdf-lib cannot embed a page with no content
@@ -83,6 +88,10 @@ export async function nupPages(file: InFile, opts: NupOptions, o: OpOptions, e: 
       if (opts.border) sheet.drawRectangle({ x: cx + (cw - dw) / 2, y: cy + (ch - dh) / 2, width: dw, height: dh, borderColor: rgb(0.5, 0.5, 0.5), borderWidth: 0.5 });
     });
     o.onProgress?.(s + 1, sides.length);
+  }
+  if (layers) {
+    await out.flush(); // the placed pages are copied only now
+    writeLayers(out, [layers]);
   }
   if (o.producerCredit) applyCredit(out);
   return { bytes: await out.save({ useObjectStreams: false }), name: file.name, warnings: p.warnings };

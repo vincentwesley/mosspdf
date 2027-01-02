@@ -1,4 +1,4 @@
-// Flatten: form fields via pdf-lib, and (optionally) every visible annotation's appearance stream (/AP /N) drawn into the page, then the annotation removed.
+// Flatten: the look (/AP /N) of every visible form field, and (optionally) of every other annotation, drawn into the page, then the field or annotation removed.
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRef, type PDFObject, PDFStream, concatTransformationMatrix, drawObject, popGraphicsState, pushGraphicsState } from "@cantoo/pdf-lib";
 import { loadPdf, prepare } from "./common";
 import { applyCredit } from "./metadata";
@@ -38,8 +38,8 @@ function appearance(annot: PDFDict): PDFStream | undefined {
   return n instanceof PDFStream ? n : undefined;
 }
 
-/** Draws every visible annotation (form answers, notes, stamps) into its page and removes it. Returns how many. */
-export function bakeAnnotations(doc: PDFDocument): number {
+/** Draws every visible annotation (form answers, notes, stamps), or only the form's, into its page and removes it. Returns how many. */
+export function bakeAnnotations(doc: PDFDocument, formsOnly = false): number {
   let baked = 0;
   for (const page of doc.getPages()) {
     const annots = page.node.Annots();
@@ -53,7 +53,8 @@ export function bakeAnnotations(doc: PDFDocument): number {
       const stream = a && sub && !SKIP.has(sub) && !(flags & (HIDDEN | NOVIEW)) ? appearance(a) : undefined;
       const rect = a && nums(a.lookupMaybe(PDFName.of("Rect"), PDFArray), 4);
       const bbox = stream && nums(stream.dict.lookupMaybe(PDFName.of("BBox"), PDFArray), 4);
-      if (!a || !stream || !rect || !bbox) { keep.push(r); continue; }
+      if (formsOnly && sub !== "Widget") { keep.push(r); continue; }
+      if (!a || !stream || !rect || !bbox) { if (!formsOnly) keep.push(r); continue; } // a hidden or empty field just goes
       const m = (nums(stream.dict.lookupMaybe(PDFName.of("Matrix"), PDFArray), 6) as Mx | undefined) ?? [1, 0, 0, 1, 0, 0];
       const tag = page.node.newXObject("Fl", doc.context.getObjectRef(stream) ?? doc.context.register(stream));
       page.pushOperators(pushGraphicsState(), concatTransformationMatrix(...annotMatrix(bbox, m, rect)), drawObject(tag), popGraphicsState());
@@ -72,6 +73,22 @@ export function bakeAnnotations(doc: PDFDocument): number {
   return baked;
 }
 
+/**
+ * The form as the reader sees it, as part of the pages. pdf-lib's own flatten draws hidden fields too, ignores a look that is stretched to its
+ * field, and draws a page that stands in the file twice only once.
+ */
+export function flattenForm(doc: PDFDocument) {
+  bakeAnnotations(doc, true);
+  doc.catalog.delete(PDFName.of("AcroForm"));
+}
+
+/** Notes and marks a reader shows by itself, without a look in the file that could be drawn. */
+const withoutLook = (doc: PDFDocument) => doc.getPages().some((p) => p.node.Annots()?.asArray().some((r) => {
+  const a = doc.context.lookupMaybe(r as PDFRef, PDFDict);
+  const sub = a?.lookupMaybe(PDFName.of("Subtype"), PDFName)?.decodeText();
+  return !!a && !!sub && sub !== "Widget" && !SKIP.has(sub) && !appearance(a);
+}));
+
 export async function flatten(file: InFile, opts: FlattenOptions, o: OpOptions, e: Engines): Promise<OpResult> {
   const p = await prepare(file, o, e);
   const doc = await loadPdf(p.bytes);
@@ -81,10 +98,15 @@ export async function flatten(file: InFile, opts: FlattenOptions, o: OpOptions, 
     fields = form.getFields().length;
     if (fields) {
       try { form.updateFieldAppearances(); } catch { /* keep the appearances the file already has */ }
-      form.flatten({ updateFieldAppearances: false });
+      flattenForm(doc);
     } else if (!opts.annotations) throw new PdfError("unsupported", `"${file.name}" has no form fields to flatten. Choose "Forms and annotations" to flatten notes too, or pick another file.`, file.name);
   }
   const notes = opts.annotations ? bakeAnnotations(doc) : 0;
+  if (opts.annotations && withoutLook(doc)) {
+    const message = `Some notes or highlights in "${file.name}" were saved without a picture of themselves, so they can't be made part of the page`;
+    if (!fields && !notes) throw new PdfError("unsupported", `${message}. Open the file in the app that made them, save it again there, then try once more.`, file.name);
+    p.warnings.push({ code: "notes-kept", message: `${message}. They're still notes.` });
+  }
   if (opts.annotations && !fields && !notes) throw new PdfError("unsupported", `"${file.name}" has no form fields or notes to flatten, so there is nothing to do. Pick another file.`, file.name);
   if (o.producerCredit) applyCredit(doc);
   return { bytes: await doc.save({ useObjectStreams: false, updateFieldAppearances: false }), name: file.name, warnings: p.warnings };

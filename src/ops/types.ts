@@ -50,6 +50,8 @@ export interface Inspection {
   hasXfa: boolean;
   hasSignatures: boolean;
   hasOutline: boolean;
+  /** Parts of pages that a reader can show or hide (a plan's layers, a hidden mark). */
+  hasLayers?: boolean;
   hasJavaScript: boolean;
   pageSizes: { w: number; h: number; rotate: number }[];
   title?: string;
